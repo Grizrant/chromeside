@@ -46,9 +46,13 @@ a bottom. To add one, copy a spec in `source/player/`, change the garments but n
     python3 source/split.py FOLDER/female_top_vest.glb player/female_top_vest.glb top
     python3 source/split.py FOLDER/female_low_kilt.glb player/female_low_kilt.glb low --tights
 
+All parts of one body need the same body settings, or the seams open. Her body was given a clearer shape in build 17: change `proportions`,
+`muscle`, `weight` or the `modifiers` in every `source/player/female_*.json` alike (the swimwear too) and export all of them again.
+Before the split run `source/relax.py` on the exported techwear top (three times) and on racer, coat, tank, shearling and swimwear (once).
 Do the same for `male_`. Tops are exported over plain trousers, bottoms under a tank top. Dye whatever takes the player's colour white.
 Last, run `python3 source/share.py` on every model you added or exported again, passers-by included. It moves the pictures inside a model
 to `textures/`, where models that use the same picture share one file. Keep the `.import` files there: they turn mipmaps on.
 `split.py` cuts the body at one height, which every garment has to cover, and sorts garments into upper and lower by name (`LOW`).
 `--tights` puts tights on the legs; for a passer-by in a skirt use the part `all`. Below the waist a
-top is cut into surfaces named "... band", "... hem" and "... tail". `_tuck` in `character.gd` says which of them a skirt draws in or hides.
+top is cut into surfaces named "... band", "... hem" and "... tail". `_tuck` in `character.gd` says which of them a skirt or, for her close-fitting tops (`FITTED`), a pair of trousers draws in or hides.
+After any change to a body, picture every top over every bottom against a bright background, standing and walking: gaps show up at once.

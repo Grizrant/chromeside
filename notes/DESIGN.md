@@ -181,6 +181,10 @@ dinner by drone, arcade, laundry, warm aisle, wish, candle, pools, vents, skylin
 - A solid square (`shaders/censor.gdshader`) hides the body from the collarbones to the knees from every camera. It is there before the clothes change and goes after they are back; `tests/scenes.gd` fails if it is ever missing.
 - What is worn under it is plain swimwear (`player/*_top_swim`, `*_low_swim`). There is no nudity in the models, and none may be added. The swimwear is not in the wardrobe.
 
+### Her body (build 17)
+- The female player has broader shoulders, a narrower waist, slimmer and slightly longer legs and light muscle tone. Natural, adult and not sexualised; keep it so. How to change it: `assets/characters/README.md`.
+- Tank and blouse are tucked into trousers, and the frill of the lace top hangs over any waistband (`_tuck` in `character.gd`).
+
 ## Minigames can be switched off (build 15)
 Settings, "Minigames: on/off", saved with the life (`mini`, on when missing). While off, everything that starts a minigame costs
 the same time, money and energy and gives an ordinary result at once (`auto()` in `minigames.gd`):

@@ -129,8 +129,9 @@ func setup(model: String, jacket: Color, trim: Color, cloth := Color.WHITE) -> v
 				var source: BaseMaterial3D = mesh.mesh.surface_get_material(i)
 				var m := _material(source, file, i, jacket, trim, cloth)
 				match _tuck(source.resource_name, file, parts[0]):
-					1: m = _drawn_in(m)
+					1: m = _drawn_in(m, 0.03)
 					2: m = _nothing()
+					3: m = _drawn_in(m, 0.012)
 				mesh.set_surface_override_material(i, m)
 				if source.resource_name == "Eyes":
 					_eyeballs.append([mesh, i, m])
@@ -182,25 +183,36 @@ var _open := {}
 ## Skirts that sit so high that a top is tucked into them at the waist.
 const HIGH := ["pencil", "plaid", "wrap", "tiered"]
 
-## What becomes of the part of a top below the waist: 0 it shows, 1 it is drawn in, 2 it is hidden. The parts are, from the top, band, hem and tail.
+## Close-fitting tops of hers that go inside the waistband of trousers, shorts and the mini skirt.
+const FITTED := ["tank", "blouse"]
+
+## What becomes of the part of a top below the waist: 0 it shows, 1 it is drawn in, 2 it is hidden, 3 it is drawn in a little. The parts are, from the top, band, hem and tail.
 static func _tuck(surface: String, top: String, low: String) -> int:
 	var part := surface.get_slice(" ", surface.get_slice_count(" ") - 1)
 	if not part in ["band", "hem", "tail"]:
 		return 0
 	if low.ends_with("low_ruffle"): # sits on the hips, and flares
 		return 2 if part == "tail" else 0
+	if top.ends_with("female_top_lace"): # its frill hangs over any waistband
+		return 0
 	if not HIGH.any(func(k): return low.ends_with("low_" + k)):
+		if FITTED.any(func(k): return top.ends_with("female_top_" + k)):
+			return 0 if low.ends_with("low_suit") else {"band": 0, "hem": 3, "tail": 2}[part] # the suit trousers sit too low at the back
 		return 0
 	if part != "band" or surface.contains("piping"):
 		return 2
-	return 0 if top.ends_with("top_street") or top.ends_with("top_shoulder") else 1 # these hang over the waist
+	if top.ends_with("top_street") or top.ends_with("top_shoulder"): # these hang over the waist
+		return 0
+	if low.ends_with("female_low_tiered") and FITTED.any(func(k): return top.ends_with("female_top_" + k)):
+		return 0 # its waist is wide enough for a thin top as it is
+	return 1
 
-static func _drawn_in(m: BaseMaterial3D) -> BaseMaterial3D:
-	var key := "in %d" % m.get_instance_id() # what is dyed stays in _materials, so the id keeps its meaning
+static func _drawn_in(m: BaseMaterial3D, by: float) -> BaseMaterial3D:
+	var key := "in %d %.3f" % [m.get_instance_id(), by] # what is dyed stays in _materials, so the id keeps its meaning
 	if not _materials.has(key):
 		var tight: BaseMaterial3D = m.duplicate()
 		tight.grow = true
-		tight.grow_amount = -0.03
+		tight.grow_amount = -by
 		_materials[key] = tight
 	return _materials[key]
 
@@ -225,6 +237,10 @@ static func _material(source: BaseMaterial3D, model: String, surface: int, jacke
 		var m: BaseMaterial3D = source.duplicate()
 		if tint:
 			m.albedo_color = Color(jacket, source.albedo_color.a) # lace stays sheer
+		if own in ["top_lace", "top_blouse"]: # a slit at the edge shows the lining, not the street behind
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		if own == "top_lace" and tint: # there is no body behind the holes in the lace
+			m.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 		if glows:
 			m.albedo_color = trim * 0.3
 			m.emission_enabled = true

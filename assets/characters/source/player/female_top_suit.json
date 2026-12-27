@@ -13,7 +13,7 @@
   "restPose": "A",
   "expression": "neutral",
   "attractiveness": 0.7,
-  "proportions": 0.7,
+  "proportions": 0.95,
   "name": "female_top_suit",
   "detail": "medium",
   "seed": 11,
@@ -23,8 +23,8 @@
   "asian": 0.5,
   "caucasian": 0.5,
   "height": 0.6,
-  "weight": 0.42,
-  "muscle": 0.6,
+  "weight": 0.38,
+  "muscle": 0.71,
   "hair": "bob02",
   "hairTint": "#1d5c70",
   "eyes": "ice",
@@ -56,7 +56,22 @@
   "breastSize": 0.4,
   "breastFirmness": 0.6,
   "modifiers": {
-   "breast/breast-point": -1
+   "breast/breast-point": -1,
+   "hip/hip-scale-horiz": -0.28,
+   "torso/torso-scale-horiz": -0.38,
+   "torso/torso-vshape": 0.55,
+   "torso/torso-muscle-dorsi": 0.25,
+   "stomach/stomach-tone": 0.8,
+   "armslegs/upperleg-scale-horiz": -0.5,
+   "armslegs/upperleg-muscle": 0.42,
+   "armslegs/lowerleg-muscle": 0.12,
+   "armslegs/upperarm-shoulder-muscle": 0.35,
+   "armslegs/upperarm-fat": -0.25,
+   "armslegs/upperarm-muscle": 0.25,
+   "armslegs/upperlegs-height": 0.18,
+   "armslegs/lowerlegs-height": 0.18,
+   "neck/neck-scale-horiz": -0.15,
+   "armslegs/lowerleg-scale-horiz": -0.1
   }
  }
 }
