@@ -1,0 +1,42 @@
+{
+ "$schema": "https://ara3dgen.com/schemas/character.v1.json",
+ "kind": "ara-character",
+ "version": 1,
+ "params": {
+  "outfit": "toigo_halter_dress_with_fluted_skirt",
+  "rig": "game",
+  "faceBones": false,
+  "faceShapes": false,
+  "speechShapes": false,
+  "teeth": "none",
+  "tongue": false,
+  "restPose": "A",
+  "expression": "neutral",
+  "attractiveness": 0.7,
+  "proportions": 0.7,
+  "name": "revue_d",
+  "detail": "medium",
+  "seed": 214,
+  "gender": 0,
+  "ageYears": 38,
+  "african": 0.1,
+  "asian": 0.1,
+  "caucasian": 1,
+  "height": 0.72,
+  "weight": 0.42,
+  "muscle": 0.45,
+  "breastSize": 0.4,
+  "breastFirmness": 0.6,
+  "modifiers": {
+   "breast/breast-point": -1
+  },
+  "hair": "rehmanpolanski_hair_bun_brown",
+  "eyes": "green",
+  "shoes": "heels",
+  "accessories": [
+   "gloves"
+  ],
+  "hairTint": "#8a2a1c",
+  "outfitTint": "#7a2fd0"
+ }
+}

@@ -1,0 +1,60 @@
+{
+ "$schema": "https://ara3dgen.com/schemas/character.v1.json",
+ "kind": "ara-character",
+ "version": 1,
+ "params": {
+  "outfit": "none",
+  "rig": "game",
+  "faceBones": false,
+  "faceShapes": false,
+  "speechShapes": false,
+  "teeth": "none",
+  "tongue": false,
+  "restPose": "A",
+  "expression": "neutral",
+  "attractiveness": 0.7,
+  "proportions": 0.7,
+  "name": "dex",
+  "detail": "medium",
+  "seed": 31,
+  "gender": 1,
+  "ageYears": 28,
+  "african": 1,
+  "asian": 0,
+  "caucasian": 0.2,
+  "height": 0.65,
+  "weight": 0.4,
+  "muscle": 0.7,
+  "hair": "mohawk",
+  "hairColor": "#1f9a90",
+  "eyes": "darkbrown",
+  "facialHair": "stubble",
+  "jacket": "racing_jacket",
+  "top": "singlet",
+  "bottom": "cargo_pants",
+  "shoes": "combat_boots",
+  "carry": "backpack",
+  "accessories": [
+   "neon_accents",
+   "sport_gloves"
+  ],
+  "garmentStyles": {
+   "racing_jacket": {
+    "pattern": "leather",
+    "color": "#b83a28",
+    "color2": "#1a1a24"
+   },
+   "cargo_pants": {
+    "pattern": "solid",
+    "color": "#2c2c38"
+   },
+   "backpack": {
+    "pattern": "solid",
+    "color": "#22232c"
+   },
+   "singlet": {
+    "color": "#1c1b24"
+   }
+  }
+ }
+}

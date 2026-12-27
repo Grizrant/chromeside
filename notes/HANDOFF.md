@@ -1,0 +1,120 @@
+# Handoff for Claude Code
+
+Written 2026-12-25.
+
+The game was called Neon Lease and the city Vanta City until build 14. The owner renamed them to Chromeside and Lumina Nova on
+2026-12-27, and the middle district from Neon Core to Chromeside Plaza (`LIST.C.n` in `districts.gd`; the owner wrote "Plasa"). The folder, the program (`NeonLease.x86_64`), the save file and its folder (`custom_user_dir_name` in `project.godot`) keep
+the old name on purpose, so that older lives still load.
+
+## Goal, in the owner's words
+1. "make me a 3D life simulator game with a Cyberpunk theme"
+2. "i like the mini games but i would like more veraity. less blocky grafiks"
+3. "build it in godot, with upgraded graphics and fidelity. use what you can from this list of technology
+   to help make it look professional and clean." (list: `Tech_Vocabulary.md`, a menu, nothing in it is mandatory)
+4. Keep the game, assets and notes in one folder under `~/Projects`.
+
+## Where things stand
+The browser version (`../web/`) was ported to Godot with all venues, contacts, rules and eight minigames.
+
+### Checked (Linux, Godot 4.8, software Vulkan)
+- The project imports and starts.
+- `tests/tour.tscn` calls the venue menus, contact actions, implants, courier job pick-up and all
+  eight minigames directly, then saves and loads. No script errors.
+- Screenshots of title, street and plaza views and every minigame were reviewed.
+
+### Not checked
+- **Never run on a real GPU.** Frame rate at every quality preset is unknown.
+- **Nothing has been heard.** Audio ran on a dummy driver.
+- Real mouse, keyboard and gamepad input. The tour calls functions and does not send input events.
+- Winning every minigame by playing it, and courier delivery on foot.
+- macOS and Windows.
+- 2026-12-25: the owner's first build froze when they tabbed out of the window (KDE Wayland, NVIDIA RTX 5070 Ti).
+  Suspected cause: v-sync blocking on a hidden window. V-sync is now off on Linux with a frame cap instead
+  (`_limit_frames` in `main.gd`). It never reproduced on software Vulkan, so the fix needs more play time. Build 2 survived one 38-second tab-out there.
+
+## Architecture
+| File | Role |
+|---|---|
+| `scripts/main.gd` | Loop, input, follow camera, interaction, ties everything together |
+| `scripts/state.gd` | Save data and rules (time, needs, rent, skills) |
+| `scripts/venues.gd` | Menu contents and their effects, contacts, goals |
+| `scripts/minigames.gd` | Nine games as inner classes of one `Game` base. `auto()` is the result when minigames are switched off |
+| `scripts/ui.gd` | HUD, minimap, sheets, title and settings |
+| `scripts/city.gd` | Procedural city, decides what goes where; `PLACES` holds venue positions; `solids` is the collision list |
+| `scripts/districts.gd` | The seven districts around the core. `MAP` places them, `LIST` holds the look of each (colours, shapes, rooms, signs, air, metro and activity spots), and one function per landmark block builds it with the functions of `city.gd` |
+| `scripts/city_kit.gd` | The props. Collects parts and merges them per block, all weathered finishes in one material and all neon in another; `blockers` stop people but not the camera, `overhead` the reverse |
+| `shaders/facade.gdshaderinc` | Shared by `building` (walls, windows) and `shopfront` (street level); per-building data comes in as instance uniforms |
+| `scripts/revue.gd` | The stage show of the Velvet Circuit: `MARKS` and `STEPS` say who stands where and dances what in each of its parts, `update` keeps it on the beat of the music |
+| `scripts/interior.gd` | One room at a time, built on entry far outside the city (`SPOT`) and dropped on leaving; `PLANS` lists sizes and finishes, one function per kind furnishes it, `_station` marks a spot with a menu. A station with a `stage` (`_sleeper`, `_wardrobe`) is acted out alone; `_cabin` is a bed out of sight for rooms that rent them out |
+| `shaders/room`, `shaders/window` | Inside walls and floors; the city seen through a window |
+| `scripts/character.gd` | Loads a rigged person, recolours it and picks its animation |
+| `scripts/scenes.gd` | Acts out what the player picks with someone: walking up, greeting, the scene for each menu entry (`FOR`), the things handed over, the side camera. The menu is hidden while it plays; the choice takes effect afterwards. `stage` is the bed or wardrobe the player uses alone: `_night` is sleeping, `_wear` changing clothes |
+| `scripts/romance.gd` | What each contact says when flirting, as a partner and on an evening out |
+| `scripts/smalltalk.gd` | Small groups that greet, take turns to talk, laugh and part. Used by the crowd in `traffic.gd` |
+| `scripts/gait.gd` | Builds the player's jog, run and sprint for a skeleton, with feet that stay planted |
+| `scripts/traffic.gd` | Flying cars and crowd. Both are recycled around the player; standing groups (`city.hangouts`, doormen) exist only near the player |
+| `scripts/weather.gd` | Environment, day/night, rain, quality presets |
+| `scripts/audio.gd` | Synthesised sound and music |
+| `scripts/mesh_lib.gd` | Cached bevelled meshes and materials |
+
+Collision is a hand-rolled AABB test (`City.blocked`), not Godot physics. `City.around(point)` returns only the boxes near a point;
+it is filled at the end of `build()`, so add solids before that.
+Saves go to `user://neon_lease.json`. `fit` is the last whole outfit (older saves lack it and get techwear), `top`, `low` and `lc` (colour of the bottom) are what was picked since; always ask `State.worn`. `mini` is false when minigames are off. `cult` is {on, flock, last} for The Last Order. A parcel's `to` can be "#" and the id of a door. `love` holds the spark per contact and `with` the partner. `seen` lists visited districts (older saves lack it); a parcel for a district has `to` = "@" and its letter. `x`/`z` are always a street position; the optional key `in` names the room the player was in. The tour uses a separate `user://tour_save.json`.
+
+## Test commands
+Run from the project folder. `godot` is your Godot 4.8 binary.
+
+    godot --headless --path . --import
+    godot --path . res://tests/tour.tscn              # screenshots + menus + games, into /tmp/shots
+    godot --path . res://tests/tour.tscn -- quick     # four world screenshots only
+    godot --path . res://tests/tour.tscn -- games     # menus and games, 3D off, fast
+
+The screenshot path `/tmp/shots` is set at the top of `tests/tour.gd`; change it on Windows.
+
+    godot --headless --path . --script res://tests/walk.gd    # every venue and contact reachable, no place to get stuck
+    godot --headless --fixed-fps 30 --path . --script res://tests/steps.gd    # feet stay put, and glasses reach the lips
+    godot --headless --path . --script res://tests/tips.gd    # stat tooltips agree with the rules
+    godot --headless --path . --script res://tests/saves.gd   # round trip, damaged file, old save (prints two expected JSON errors)
+    godot --headless --fixed-fps 20 --path . res://tests/scenes.tscn   # acts out every scene: menu hidden, hands meet, nobody stuck. Pictures: see its first lines
+    # the same in five parts, side by side: add  -- part=a  (b, rooms, cuts, evening)
+    godot --headless --path . --script res://tests/gait.gd    # running clips: feet do not slide, land close together, knees bend
+    godot --path . res://tests/walkabout.tscn                 # real key presses: acceleration, walls, lightning switch
+    godot --path . res://tests/views.tscn -- noodle,day out=/tmp/shots   # city pictures with draw calls; q=0..3 sets the preset
+
+    godot --headless --path . --script res://tests/rooms.gd   # every interior: every spot and the way out can be walked to
+    godot --path . res://tests/doors.tscn                     # in and out by key press, saving, collapsing and quitting from inside
+    godot --path . res://tests/views.tscn -- in-club,of-temple out=/tmp/shots   # in-<room kind or venue>, of-<building shape>
+
+    godot --path . res://tests/districts.tscn                 # every district: metro, activity, parcel, crowd, map, saves
+
+    godot --headless --path . res://tests/work.tscn           # minigames off, a parcel to every address, The Last Order
+
+Run `rooms.gd` after changing an interior. Run `walk.gd` after moving or adding anything solid.
+
+Streets that are built over are listed in `SHUT_EAST` and `SHUT_SOUTH` in `districts.gd`. `_join` fills them last, so the doors
+that saves name stay the same. Run `walk.gd` and `tests/districts.tscn` after changing the lists.
+
+`room.seats` in the Velvet Circuit are two free chairs at one table, for the player and company: `Interior.sitting(seat)` is where
+a person stands who sits in one, and `_show` in `scenes.gd` shows how to sit down, stay and get up.
+
+`LED` in `city.gd` makes an ordinary door lead to a room of its own without moving any other door (The Last Order uses it).
+
+An evening out: a room with a table for two calls `_booth` (seats, a place to stand, the camera) and has a line in `OUT`
+(`venues.gd`). `_out` in `scenes.gd` brings both there, `evening` is the menu, and `part` gets them up again however it ends.
+`Person.seated` keeps the legs in the sitting pose under any clip.
+
+The player is put together from three files in `assets/characters/player/`: `female_low_*` (skeleton, legs, shoes), `female_top_*` and
+`female_head`. A new top or bottom: see "The player's clothes" in `assets/characters/README.md`, then add it to `TOPS` or `LOWS`
+(`state.gd`) and name what takes the colour in `TINTED` or `CLOTH` (`character.gd`).
+
+## Suggested next steps, in order
+1. Play it on the owner's machine. Record frame rate per preset and tune `weather.gd` `apply_quality`.
+2. Check the sound mix (rain, hum, music levels in `audio.gd`).
+3. Done 2026-12-25: rigged glTF characters, see `assets/characters/README.md`. Checked on software
+   Vulkan only, so their cost on a real GPU is unknown. Compared with the capsule people, sampled
+   views had 9-26% more draw calls and 16-29% fewer triangles.
+4. Done 2026-12-25 (build 5): props are merged per block, buildings are occluders, small things fade out by distance.
+   Low, Medium, High and Ultra scale that distance (`city_kit.gd` `set_reach`).
+5. Ask the owner what they want next. Ideas offered so far: apartment decorating, story quests.
+   Done in build 7: 12 building shapes (`SHAPES` in `city.gd`) and an interior behind every door.
+6. Linux export preset added 2026-12-25 (`godot --headless --path . --export-release Linux build/NeonLease.x86_64`). Add Windows or macOS if wanted.

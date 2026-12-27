@@ -1,0 +1,58 @@
+{
+ "$schema": "https://ara3dgen.com/schemas/character.v1.json",
+ "kind": "ara-character",
+ "version": 1,
+ "params": {
+  "outfit": "none",
+  "rig": "game",
+  "faceBones": false,
+  "faceShapes": false,
+  "speechShapes": false,
+  "teeth": "none",
+  "tongue": false,
+  "restPose": "A",
+  "expression": "neutral",
+  "attractiveness": 0.7,
+  "proportions": 0.7,
+  "name": "crowd_n",
+  "detail": "low",
+  "seed": 84,
+  "gender": 0,
+  "ageYears": 41,
+  "african": 0.8,
+  "asian": 0.1,
+  "caucasian": 0.4,
+  "height": 0.6,
+  "weight": 0.55,
+  "muscle": 0.5,
+  "hair": "afro01",
+  "hairTint": "#5a2430",
+  "jacket": "fur_jacket",
+  "top": "tank_top",
+  "bottom": "wrapper_knee",
+  "shoes": "combat_boots",
+  "accessories": [
+   "sunglasses_sleek"
+  ],
+  "garmentStyles": {
+   "fur_jacket": {
+    "pattern": "solid",
+    "color": "#f2f2f2"
+   },
+   "tank_top": {
+    "pattern": "solid",
+    "color": "#17161e"
+   },
+   "wrapper_knee": {
+    "pattern": "shuka",
+    "color": "#7a2438",
+    "color2": "#1a1420"
+   }
+  },
+  "breastSize": 0.4,
+  "breastFirmness": 0.6,
+  "modifiers": {
+   "breast/breast-point": -1
+  }
+ }
+}

@@ -1,0 +1,62 @@
+{
+ "$schema": "https://ara3dgen.com/schemas/character.v1.json",
+ "kind": "ara-character",
+ "version": 1,
+ "params": {
+  "outfit": "none",
+  "rig": "game",
+  "faceBones": false,
+  "faceShapes": false,
+  "speechShapes": false,
+  "teeth": "none",
+  "tongue": false,
+  "restPose": "A",
+  "expression": "neutral",
+  "attractiveness": 0.7,
+  "proportions": 0.7,
+  "name": "crowd_j",
+  "detail": "low",
+  "seed": 80,
+  "gender": 0,
+  "ageYears": 45,
+  "african": 0.3,
+  "asian": 0.3,
+  "caucasian": 0.9,
+  "height": 0.6,
+  "weight": 0.5,
+  "muscle": 0.45,
+  "hair": "rehmanpolanski_hair_bun_brown",
+  "hairTint": "#4a2c30",
+  "jacket": "suit_jacket",
+  "top": "silk_blouse",
+  "bottom": "pencil_skirt_midi",
+  "shoes": "loafers",
+  "accessories": [
+   "earpiece",
+   "watch_silver"
+  ],
+  "garmentStyles": {
+   "suit_jacket": {
+    "pattern": "solid",
+    "color": "#f2f2f2"
+   },
+   "silk_blouse": {
+    "pattern": "solid",
+    "color": "#c8c6d2"
+   },
+   "pencil_skirt_midi": {
+    "pattern": "solid",
+    "color": "#1d1c26"
+   },
+   "loafers": {
+    "pattern": "nappa",
+    "color": "#17161c"
+   }
+  },
+  "breastSize": 0.4,
+  "breastFirmness": 0.6,
+  "modifiers": {
+   "breast/breast-point": -1
+  }
+ }
+}

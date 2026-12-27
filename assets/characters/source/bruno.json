@@ -1,0 +1,55 @@
+{
+ "$schema": "https://ara3dgen.com/schemas/character.v1.json",
+ "kind": "ara-character",
+ "version": 1,
+ "params": {
+  "outfit": "none",
+  "rig": "game",
+  "faceBones": false,
+  "faceShapes": false,
+  "speechShapes": false,
+  "teeth": "none",
+  "tongue": false,
+  "restPose": "A",
+  "expression": "neutral",
+  "attractiveness": 0.7,
+  "proportions": 0.7,
+  "name": "bruno",
+  "detail": "medium",
+  "seed": 101,
+  "gender": 1,
+  "ageYears": 41,
+  "african": 0.6,
+  "asian": 0,
+  "caucasian": 0.6,
+  "height": 0.9,
+  "weight": 0.68,
+  "muscle": 0.85,
+  "hair": "skin_cut",
+  "hairColor": "#17131a",
+  "facialHair": "full_beard",
+  "eyes": "darkbrown",
+  "top": "suit_shirt_tie",
+  "jacket": "suit_jacket",
+  "bottom": "suit_trousers",
+  "shoes": "oxfords",
+  "accessories": [
+   "earpiece",
+   "gold_ring"
+  ],
+  "garmentStyles": {
+   "suit_jacket": {
+    "pattern": "suiting",
+    "color": "#6a1430"
+   },
+   "suit_trousers": {
+    "pattern": "solid",
+    "color": "#17151d"
+   },
+   "suit_shirt_tie": {
+    "color": "#15131a",
+    "color2": "#d02048"
+   }
+  }
+ }
+}

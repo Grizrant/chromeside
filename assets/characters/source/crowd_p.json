@@ -1,0 +1,50 @@
+{
+ "$schema": "https://ara3dgen.com/schemas/character.v1.json",
+ "kind": "ara-character",
+ "version": 1,
+ "params": {
+  "outfit": "none",
+  "rig": "game",
+  "faceBones": false,
+  "faceShapes": false,
+  "speechShapes": false,
+  "teeth": "none",
+  "tongue": false,
+  "restPose": "A",
+  "expression": "neutral",
+  "attractiveness": 0.7,
+  "proportions": 0.7,
+  "name": "crowd_p",
+  "detail": "low",
+  "seed": 86,
+  "gender": 1,
+  "ageYears": 36,
+  "african": 0.2,
+  "asian": 0.1,
+  "caucasian": 1,
+  "height": 0.6,
+  "weight": 0.5,
+  "muscle": 0.65,
+  "hair": "short01",
+  "hairTint": "#7a3a20",
+  "facialHair": "stubble",
+  "top": "uniform_camp_shirt",
+  "bottom": "wrapper_knee",
+  "shoes": "combat_boots",
+  "accessories": [
+   "watch",
+   "belt"
+  ],
+  "garmentStyles": {
+   "uniform_camp_shirt": {
+    "pattern": "solid",
+    "color": "#f2f2f2"
+   },
+   "wrapper_knee": {
+    "pattern": "shuka",
+    "color": "#2c4a48",
+    "color2": "#12161c"
+   }
+  }
+ }
+}

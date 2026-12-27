@@ -1,0 +1,56 @@
+{
+ "$schema": "https://ara3dgen.com/schemas/character.v1.json",
+ "kind": "ara-character",
+ "version": 1,
+ "params": {
+  "outfit": "none",
+  "rig": "game",
+  "faceBones": false,
+  "faceShapes": false,
+  "speechShapes": false,
+  "teeth": "none",
+  "tongue": false,
+  "restPose": "A",
+  "expression": "neutral",
+  "attractiveness": 0.7,
+  "proportions": 0.7,
+  "name": "player_female",
+  "detail": "medium",
+  "seed": 11,
+  "gender": 0.1,
+  "ageYears": 26,
+  "african": 0.2,
+  "asian": 0.5,
+  "caucasian": 0.5,
+  "height": 0.6,
+  "weight": 0.42,
+  "muscle": 0.6,
+  "hair": "bob02",
+  "hairTint": "#1d5c70",
+  "eyes": "ice",
+  "top": "techwear_jacket",
+  "bottom": "techwear_pants",
+  "shoes": "combat_boots",
+  "accessories": [
+   "neon_accents",
+   "gloves",
+   "crossed_straps"
+  ],
+  "garmentStyles": {
+   "techwear_jacket": {
+    "pattern": "solid",
+    "color": "#f2f2f2"
+   },
+   "techwear_pants": {
+    "pattern": "techwear",
+    "color": "#23212f",
+    "color2": "#1a1a24"
+   }
+  },
+  "breastSize": 0.4,
+  "breastFirmness": 0.6,
+  "modifiers": {
+   "breast/breast-point": -1
+  }
+ }
+}

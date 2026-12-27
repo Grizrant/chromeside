@@ -1,0 +1,56 @@
+{
+ "$schema": "https://ara3dgen.com/schemas/character.v1.json",
+ "kind": "ara-character",
+ "version": 1,
+ "params": {
+  "outfit": "none",
+  "rig": "game",
+  "faceBones": false,
+  "faceShapes": false,
+  "speechShapes": false,
+  "teeth": "none",
+  "tongue": false,
+  "restPose": "A",
+  "expression": "neutral",
+  "attractiveness": 0.7,
+  "proportions": 0.7,
+  "name": "linden",
+  "detail": "medium",
+  "seed": 105,
+  "gender": 1,
+  "ageYears": 48,
+  "african": 0,
+  "asian": 0.1,
+  "caucasian": 1,
+  "height": 0.6,
+  "weight": 0.55,
+  "muscle": 0.55,
+  "hair": "short04",
+  "hairColor": "#7a5a34",
+  "facialHair": "short_beard",
+  "eyes": "green",
+  "top": "camp_shirt",
+  "bottom": "cargo_pants",
+  "shoes": "combat_boots",
+  "accessories": [
+   "apron",
+   "gloves"
+  ],
+  "garmentStyles": {
+   "camp_shirt": {
+    "pattern": "linen",
+    "color": "#7f9a52"
+   },
+   "cargo_pants": {
+    "pattern": "solid",
+    "color": "#4c4634"
+   },
+   "apron": {
+    "pattern": "solid",
+    "color": "#2f5a38"
+   }
+  },
+  "hairTint": "#8a6a42",
+  "beardColor": "#6a4c2c"
+ }
+}

@@ -1,0 +1,58 @@
+{
+ "$schema": "https://ara3dgen.com/schemas/character.v1.json",
+ "kind": "ara-character",
+ "version": 1,
+ "params": {
+  "outfit": "none",
+  "rig": "game",
+  "faceBones": false,
+  "faceShapes": false,
+  "speechShapes": false,
+  "teeth": "none",
+  "tongue": false,
+  "restPose": "A",
+  "expression": "neutral",
+  "attractiveness": 0.7,
+  "proportions": 0.7,
+  "name": "nan",
+  "detail": "medium",
+  "seed": 102,
+  "gender": 0,
+  "ageYears": 74,
+  "african": 1,
+  "asian": 0,
+  "caucasian": 0.1,
+  "height": 0.3,
+  "weight": 0.62,
+  "muscle": 0.35,
+  "breastSize": 0.4,
+  "breastFirmness": 0.6,
+  "modifiers": {
+   "breast/breast-point": -1
+  },
+  "hair": "short04",
+  "hairTint": "#d8d4d0",
+  "eyes": "darkbrown",
+  "top": "long_tunic",
+  "bottom": "trousers",
+  "shoes": "sandals",
+  "accessories": [
+   "apron",
+   "bangles"
+  ],
+  "garmentStyles": {
+   "long_tunic": {
+    "pattern": "ankara",
+    "color": "#b06a24"
+   },
+   "apron": {
+    "pattern": "solid",
+    "color": "#6a5a48"
+   },
+   "trousers": {
+    "pattern": "solid",
+    "color": "#3a3440"
+   }
+  }
+ }
+}

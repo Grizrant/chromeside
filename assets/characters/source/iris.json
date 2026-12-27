@@ -1,0 +1,60 @@
+{
+ "$schema": "https://ara3dgen.com/schemas/character.v1.json",
+ "kind": "ara-character",
+ "version": 1,
+ "params": {
+  "outfit": "none",
+  "rig": "game",
+  "faceBones": false,
+  "faceShapes": false,
+  "speechShapes": false,
+  "teeth": "none",
+  "tongue": false,
+  "restPose": "A",
+  "expression": "neutral",
+  "attractiveness": 0.7,
+  "proportions": 0.7,
+  "name": "iris",
+  "detail": "medium",
+  "seed": 104,
+  "gender": 0,
+  "ageYears": 36,
+  "african": 0.1,
+  "asian": 0.4,
+  "caucasian": 0.8,
+  "height": 0.7,
+  "weight": 0.42,
+  "muscle": 0.45,
+  "breastSize": 0.4,
+  "breastFirmness": 0.6,
+  "modifiers": {
+   "breast/breast-point": -1
+  },
+  "hair": "toigo_inverted_bob_with_bangs",
+  "hairTint": "#cfe6f4",
+  "eyes": "ice",
+  "top": "silk_blouse",
+  "jacket": "suit_jacket",
+  "bottom": "suit_trousers",
+  "shoes": "oxfords",
+  "accessories": [
+   "earpiece",
+   "watch_silver",
+   "neon_accents"
+  ],
+  "garmentStyles": {
+   "suit_jacket": {
+    "pattern": "solid",
+    "color": "#a9b8c8"
+   },
+   "suit_trousers": {
+    "pattern": "solid",
+    "color": "#8d9cae"
+   },
+   "silk_blouse": {
+    "pattern": "solid",
+    "color": "#24303e"
+   }
+  }
+ }
+}

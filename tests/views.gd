@@ -1,0 +1,143 @@
+extends "res://tests/tour.gd"
+## City views only: `res://tests/views.tscn -- name,name` picks some, no names shoots them all.
+const VIEWS := {
+	# name: [x, z, yaw, pitch, distance, hour]
+	"avenue": [20, 34, 0.0, 0.1, 11, 22],
+	"noodle": [33, 19, -0.9, 0.16, 9, 22],
+	"plaza": [9, 24, 0.55, 0.3, 13, 22],
+	"alley": [-40, 80, 0.0, 0.12, 8, 22],
+	"corner": [57, 57, 0.7, 0.14, 10, 22],
+	"wall": [66, -28, -1.2, 0.1, 9, 22],
+	"high": [-20, 40, 0.0, 0.55, 22, 22],
+	"up": [-20, -30, 0.2, 0.06, 7, 22],
+	"day": [20, 58, 0.0, 0.16, 12, 11],
+	"dayavenue": [-20, 34, 0.0, 0.1, 11, 14],
+	"dusk": [60, 34, 0.0, 0.12, 12, 18.6],
+	"tower": [0, -28, 0.0, 0.08, 12, 22],
+	"red": [-140, 40, 0.0, 0.1, 11, 22],
+	"heart": [-120, 14, 0.0, 0.12, 12, 22],
+	"slums": [-124, 105, -2.5, 0.14, 11, 22],
+	"shacks": [-117, 131, 0.3, 0.3, 14, 22],
+	"court": [-160, 136, 0.0, 0.2, 13, 21],
+	"ruin": [-160, 178, 0.2, 0.05, 14, 18.6],
+	"lantern": [-100, -92, 0.0, 0.1, 12, 22],
+	"statue": [-160, -66, 0.0, 0.1, 13, 22],
+	"market": [-122, -106, 0.5, 0.2, 12, 22],
+	"helix": [20, -88, 0.0, 0.08, 12, 22],
+	"garden": [0, -106, 0.0, 0.1, 13, 22],
+	"dome": [120, -62, 0.0, 0.1, 14, 22],
+	"glass": [146, -104, -0.7, 0.35, 15, 22],
+	"furnace": [117, 54, 0.12, 0.06, 13, 22],
+	"tanks": [140, 20, -0.8, 0.12, 13, 21],
+	"docks": [20, 92, 3.14, 0.1, 12, 22],
+	"quay": [60, 180, 2.4, 0.12, 13, 22],
+	"yard": [40, 134, 0.3, 0.3, 14, 22],
+	"over": [-100, 60, 0.7, 0.9, 26, 22],
+	"slumday": [-117, 131, 0.3, 0.3, 14, 13],
+	"pier": [60, 172, 2.7, 0.14, 13, 22],
+	"gate-k": [-20, 90, 3.14, 0.06, 12, 22],
+	"gate-c": [20, 119, 0.0, 0.06, 12, 22],
+	"gate-k2": [-60, 90, 3.14, 0.06, 12, 22],
+	"order": [-141, -72.5, -1.57, 0.08, 11, 22],
+	"velvet": [-112.5, 12, 0.0, 0.08, 12, 22],
+	"yard-r": [-120, 33, 0.0, 0.2, 12, 22],
+	"shut-c": [20, 20, 0.6, 0.12, 12, 22],
+	"shut-day": [100, 60, 0.9, 0.25, 14, 13],
+	"shut-k": [-160, 118, 0.0, 0.2, 12, 20],
+	"above": [0, 10, 0.3, 1.2, 60, 13],
+	"smelter": [100, 20, -1.2, 0.1, 13, 22],
+}
+
+func _run() -> void:
+	var quality := -1
+	var pick: Array = VIEWS.keys()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("out="):
+			out = a.substr(4)
+			DirAccess.make_dir_recursive_absolute(out)
+		elif a.begins_with("q="):
+			quality = int(a.substr(2))
+		else:
+			pick = a.split(",")
+	await wait(4)
+	main.new_life()
+	if quality >= 0:
+		main.set_quality(quality)
+	main.ui.toast_panel.visible = false
+	for n in pick:
+		if n.begins_with("in-"): # in-store: the first building with a store; in-home: that venue
+			await _inside(n.substr(3))
+			await wait(14)
+			await shot(n)
+			print("  t=%d s, %d draws" % [Time.get_ticks_msec() / 1000, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+			continue
+		if main.room:
+			main.leave_room()
+		if n.begins_with("of-"): # of-temple: a building of that shape, from across the street by day
+			for id in main.city.doors:
+				var d: Dictionary = main.city.doors[id]
+				if d.shape != n.substr(3):
+					continue
+				main.st.s.min = 13 * 60.0
+				at(d.pos.x, d.pos.z, atan2(d.out.x, d.out.z), 0.1, 9)
+				await wait(2)
+				main.set_process(false)
+				var side: Vector3 = d.out.cross(Vector3.UP)
+				main.cam.position = d.pos + d.out * 12.5 + side * 2.0 + Vector3(0, 7, 0)
+				main.cam.look_at(d.pos + Vector3(0, 9.5, 0))
+				await wait(8)
+				await shot(n)
+				main.set_process(true)
+				break
+			continue
+		if n in ["map", "metro"]: # the menus
+			at(-131, 10.4, 0.0, 0.2, 10)
+			await wait(3)
+			if n == "map":
+				main.ui.open_map()
+			else:
+				main.ui.open_sheet(main.venues.metro.bind("R"))
+			await wait(4)
+			await shot(n)
+			main.ui.close_sheet()
+			continue
+		if n.begins_with("who-"): # who-nan: a contact from close by, by day
+			for c in main.contacts:
+				if c.data.id == n.substr(4):
+					main.st.s.min = 16 * 60.0
+					c.node.position = Vector3(c.data.x, 0, c.data.z)
+					at(c.data.x + 1.1, c.data.z + 2.2, 0.0, 0.12, 6.0)
+					main.yaw = -0.5
+					await wait(12)
+			await shot(n)
+			continue
+		var v: Array = VIEWS[n]
+		main.st.s.min = v[5] * 60.0
+		at(v[0], v[1], v[2], v[3], v[4])
+		await wait(14)
+		await shot(n)
+		print("  t=%d s" % (Time.get_ticks_msec() / 1000)); print("  draws %d  tris %dk  objects %d  frame %d ms" % [
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000,
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME),
+			int(1000.0 * main.get_process_delta_time())])
+	OS.kill(OS.get_process_id()) # quitting normally is very slow on software Vulkan
+
+## Room, optionally with how far in and where to look: in-club:yaw:depth
+func _inside(n: String) -> void:
+	var a := n.split(":")
+	var id := a[0]
+	if not main.City.PLACES.has(id):
+		for d in main.city.doors:
+			if main.city.doors[d].room == id:
+				id = d
+				break
+	main.st.s.min = 22 * 60.0
+	main.enter_room(id)
+	main.dist = 7.5
+	main.pitch = 0.22
+	if a.size() > 1:
+		main.yaw = float(a[1])
+	if a.size() > 2:
+		main.player.position.z -= float(a[2])
+		main._focus = main.player.position

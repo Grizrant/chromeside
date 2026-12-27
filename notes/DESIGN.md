@@ -1,0 +1,187 @@
+# Game rules
+
+Time: 1 real second = 1.5 game minutes while walking. Menus and minigames pause the clock;
+actions advance it. Needs (0-100): food, energy, hygiene, fun, social.
+At 0 food or energy you pass out, pay up to 100c and wake at home.
+
+Skills (up to 10, never fall): Tech +8% netrun pay a level and Helix promotions, Body +2% speed a level and a wider lift
+zone, Charm +1 bond a level from each chat. Mood is the average of the needs; below 40, Helix pays 30% less.
+Every meter and skill explains itself in a tooltip. The texts are in `scripts/stat_tips.gd`: change them with the rules.
+
+Rent: 150c on days 4, 7, 10... More than 150c owed locks the Home Pod. Owning the loft ends rent.
+Main goal: buy the Skyline Loft for 2500c.
+
+| Venue | What you do |
+|---|---|
+| Home Pod | Sleep, nap, shower, eat paste, pay rent, change clothes |
+| Noodles 24/7 | Eat, chat, cooking shift (16c a bowl) |
+| Helix Corp | Daily shift with sorting game (06:00-14:00), night course |
+| Afterglow | Dance (rhythm), work the room (19:00-04:00) |
+| Iron Grid Gym | Power lift, shower |
+| Data Den | Black ICE, Sequence, Circuit, Cipher |
+| Dash Couriers | Timed delivery on foot, to any of 279 addresses |
+| Ripperdoc | Legs 450c, stomach 350c, heart 500c, neural chip 700c |
+
+Jobs: Data janitor 120c, Junior analyst 200c (Tech 4, 3 shifts), Systems architect 340c (Tech 7, 8 shifts).
+
+Contacts (friend at bond 60): Jinx half-price noodles, Dex +30% delivery pay, Mara 25% off cyberware,
+Kaz one forgiven netrun mistake, Vee free club entry.
+
+## Acting things out (build 8)
+- Picking something that involves another person plays a short scene (2 to 8 seconds). The menu and meters hide, and come
+  back when it ends. Space, E, Esc, a click or a gamepad button skips it.
+- Costs, time and needs change after the scene, so quitting halfway costs nothing.
+- Sleeping is acted out too (build 10): the player sits down on the bed and lies back, the clock runs under a blanket, and they
+  get up again. The capsule hotel and the hotel cut to a cabin of their own.
+- Contacts wave to strangers and shake hands from bond 30.
+- People in the crowd who meet sometimes stop for a word. A few small groups always stand talking near the venues.
+
+## Clothes (build 10)
+- Six outfits (`FITS` in `state.gd`) in eight colours (`JACKETS`), for the female and the male player. All are free and owned
+  from the start, and change nothing but looks.
+- They are chosen on the title screen, and changed at the wardrobe in the Home Pod and in the loft once it is bought.
+- Twelve kinds of passers-by in seven colours.
+- The title screen has music but no rain or thunder.
+
+## Buildings and rooms (build 7)
+- Every building can be entered: the nine venues, and 60 others that use 14 kinds of room.
+- Venue actions happen at marked spots inside (the bed, the shower, the counter) instead of one menu at the door.
+- Rooms that are not venues offer one or two small things. They are never better value than the venues:
+
+| Room | Offers |
+|---|---|
+| Minimart | snack 14¢, coffee 9¢ |
+| Pawn shop | haggling, free fun and company |
+| Pharmacy | stim patch 35¢, wipes 10¢ |
+| Bar | a drink 15¢, social and fun |
+| Capsule hotel | 3 hours of sleep 22¢ |
+| Arcade | fun 10¢ |
+| Laundromat | hygiene 12¢ |
+| Shared flat | tea, social |
+| Corporate lobby, server floor | a short rest |
+| Workshop | an hour of help, Tech + |
+| Warehouse | an hour of work, 12¢ |
+| Vertical farm | a real tomato 20¢ |
+| Shrine | incense 5¢ |
+
+- A courier job taken at the desk inside allows five extra seconds to get out of the door.
+
+## Districts (build 9)
+The city is nine by nine blocks. The middle five by five is the Chromeside Plaza, unchanged from build 8, so older saves stay valid.
+
+| District | Feel | Something to do |
+|---|---|---|
+| Red Light | Neon arches, clubs, lounges, hotels, karaoke, doormen, busiest at night. Not explicit: no nudity or sexual content | leave a wish at the Heart |
+| The Slums | Sheet-metal shacks, container homes, a leaning unfinished tower, fires, washing lines | shoot hoops: fun, Body + |
+| Lantern Quarter | Paper lanterns, gates, market stalls, shrines | candle for the Last Machine 4¢ |
+| Helix Heights | Clean glass towers, pools, cameras | sit by the pools |
+| Greenbelt | Biodome, greenhouses, vertical farms | breathe at the vents |
+| The Smelter | Furnace, tanks, ash that falls in any weather | pick through scrap, 10 to 18¢ an hour |
+| The Docks | Containers, cranes, a moored ship, open water | fish for an hour, sometimes 20¢ |
+
+- Metro station in each district: 6¢ and 15 minutes a ride, not while carrying a parcel. Free once every district has been visited.
+- Couriers send half of the parcels to a district outside the core (build 15), paid by distance as before.
+- New rooms: lounge (cocktail 22¢), hotel (3 hours of sleep and a shower 38¢), karaoke 16¢, slum home (free soup).
+- N opens the city map. The small map follows the player.
+
+## Locals (build 11)
+One person to befriend in each new district, with the same rules as the five in the core (friend at bond 60).
+
+| Who | Where | Friend perk |
+|---|---|---|
+| Bruno, doorman | Red Light | bars, lounges, karaoke and hotels cost half |
+| Nan, soup cook | The Slums | soup in the slums is a full meal |
+| Sora, shrine keeper | Lantern Quarter | candles and incense free, twice as calming |
+| Iris, Helix analyst | Helix Heights | Helix shifts pay 15% more |
+| Linden, grower | Greenbelt | vertical farms feed you for free |
+| Ada, welder | The Smelter | scrap pays double, workshops teach twice as much |
+| Tomas, fisher | The Docks | fish bite more than twice as often |
+
+Two goals: the five contacts in the core as before, and a friend in every new district.
+
+## Velvet Circuit and fewer streets (build 12)
+A cabaret in the Red Light, on the heart court (door `-3_0_1`, room kind `revue`). Three dancers and a singer in evening
+dress perform a routine of eight parts, 32 seconds at the tempo of the club music, around the clock. It is a stage show:
+covering outfits, no undressing, no private dances, and the camera shows whole people.
+
+| Menu entry | Cost | Effect |
+|---|---|---|
+| Watch the show | 26¢ | fun 26, social 8, 45 minutes |
+| Order a cocktail | 22¢ | fun 12, social 12, 30 minutes |
+| Tip the dancers | 10¢ | social 8, fun 3, 5 minutes |
+
+Bruno halves the first two.
+
+29 of the 144 stretches of street between blocks (20%) are built over: a low house with a door of its own, and a yard with
+a tree where older doors need the room. The plaza, venues, signposted roads, metro stations and everybody's spots kept
+their streets, and at most one arm of a crossing is closed.
+
+## Romance (build 13)
+All twelve contacts can be romanced, by a player of either look. All of them are adults (24 to 74). Scenes stay at flirting,
+holding hands, hugs and a kiss.
+
+- Flirt from bond 45: 20 minutes, spark +14 and 2 more per point of charm, 8 more on an evening out. Friends can hug.
+- With spark 50 and bond 60 the player can ask them to be partners. One partner at a time.
+- A partner can be kissed, and hanging out becomes a walk that ends in a kiss. Social drops 1.5 an hour instead of 2.2.
+- Breaking up asks first, sets spark to 0 and bond to at most 60.
+- Goal: find a partner.
+
+## An evening out (build 13)
+From bond 30: "Go out for drinks" with the contact, or "Call someone to join you" in a bar, a lounge or the Velvet Circuit.
+Both sit at a table. The first round is 24¢, 38¢ or 46¢ for two (half with Bruno as a friend), 45 minutes, bond +6.
+
+| Entry | Effect | How often |
+|---|---|---|
+| Another round | fun 12, social 12, bond +3 | bond for the first three |
+| Swap stories | social 20, bond +9 | once |
+| Dance together | fun 22, energy -7, bond +7 | once |
+| Watch the show together (Velvet Circuit) | fun 26, bond +7 | once |
+| Hold hands (partner) | social 10, fun 8, bond +5 | once |
+| Flirt, ask out, kiss | as above | flirting once |
+
+## Clothes (build 13)
+13 tops and 12 bottoms, six of them skirts, for both looks. Any top goes with any bottom, each with its own colour. All free.
+Eight whole outfits on the title screen and in the wardrobe. Skirts come with tights. Four more passers-by, 16 in all.
+
+## How people move (build 14)
+`scripts/character.gd` lays these over the clips, for everybody within 22 m of the camera:
+
+- **Hands** speed up and slow down on the way to `reach()`. A thing with the meta `grip` ("cup", "bowl", "pinch", see `GRIPS`) turns the wrist and
+  closes the fingers. `sip(tilt)` brings the spot `edge` of the thing to the lips, wherever the head is.
+- **Feet** stay where they are while somebody stands (`PLANTED` lists the clips), and follow in steps when they are too far off.
+- **Head**: `nod()`, `chew()`, blinking. Turning the head takes some of the back along.
+- **Body** leans into turns, and forwards or back with changes of speed.
+
+Eating is in `scenes.gd`: `_slurp` (bowl and chopsticks), `_eat` (bites), `_sip` (glasses, cups, cans). `_use` takes away what was eaten.
+Things done alone have a stage of the kind "solo": `look` is what the player faces, `stand` where they go. New in build 14: nutrient paste,
+dinner by drone, arcade, laundry, warm aisle, wish, candle, pools, vents, skyline. Showers are not acted out.
+
+## Minigames can be switched off (build 15)
+Settings, "Minigames: on/off", saved with the life (`mini`, on when missing). While off, everything that starts a minigame costs
+the same time, money and energy and gives an ordinary result at once (`auto()` in `minigames.gd`):
+
+| Game | Result without playing |
+|---|---|
+| Netruns | always succeed, 75% of the pay; full pay with Kaz as a friend |
+| Cooking shift | 5 bowls, 80¢ |
+| Helix shift | 9 of 12 filed, 105% of base pay |
+| Power lift | 3 of 5 reps |
+| Dance | 18 of 28 notes, 16¢ in tips |
+| Sermon | 70% of the hall |
+
+## Parcels to every door (build 15)
+Half of the parcels stay in the core, the others go to one of the seven districts, picked evenly. Within it any door, venue or
+sight more than 30 m away can be the address. Pay and time follow the distance as before. The hardest run from the desk needs
+6.8 m/s on the shortest way, a jog is 8.5. The city map (N) names the address.
+
+## The Last Order (build 15)
+A job as leader of the people who believe in the Last Machine, the noodle robot. The hall is in the Lantern Quarter, across the road from
+the statue (door `-3_-2_2`, room kind `order`, "O" on the map). It is satire about a made-up noodle cult: nobody gets hurt or fleeced.
+
+- Take up the golden ladle: free, starts with 4 followers. Giving it up halves them, and the rest wait.
+- Titles: Ladle Bearer, Voice of the Machine at 15 followers, Grand Oracle at 40 (a goal). At most 80 followers.
+- Daily sermon: 2 hours, energy -12. Hold and release the voice to keep it inside a moving band; Charm widens the band.
+  With `q` the share of the time inside: pay (30, 60 or 100 + followers) x (0.4 + 0.8q), followers +q x (4 + 0.6 Charm), Charm +.
+  Below 30% two followers leave. Walking out halfway costs two as well, and the day's sermon.
+- Look for followers in the market: 1 hour, energy -12, 2 to 4 and one more per 3 Charm. Serve free noodles 40¢: 5 followers.
+- After a whole day without a sermon a tenth of them leave.

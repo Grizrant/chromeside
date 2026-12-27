@@ -1,0 +1,60 @@
+{
+ "$schema": "https://ara3dgen.com/schemas/character.v1.json",
+ "kind": "ara-character",
+ "version": 1,
+ "params": {
+  "outfit": "none",
+  "rig": "game",
+  "faceBones": false,
+  "faceShapes": false,
+  "speechShapes": false,
+  "teeth": "none",
+  "tongue": false,
+  "restPose": "A",
+  "expression": "neutral",
+  "attractiveness": 0.7,
+  "proportions": 0.7,
+  "name": "mara",
+  "detail": "medium",
+  "seed": 41,
+  "gender": 0,
+  "ageYears": 52,
+  "african": 0.1,
+  "asian": 0.1,
+  "caucasian": 1,
+  "height": 0.65,
+  "weight": 0.45,
+  "muscle": 0.5,
+  "hair": "toigo_inverted_bob",
+  "hairTint": "#e6e2f8",
+  "eyes": "grey",
+  "top": "tank_top",
+  "jacket": "overcoat",
+  "bottom": "suit_trousers",
+  "shoes": "combat_boots",
+  "accessories": [
+   "gloves",
+   "neon_accents",
+   "stethoscope"
+  ],
+  "garmentStyles": {
+   "overcoat": {
+    "pattern": "solid",
+    "color": "#5a3fc4"
+   },
+   "tank_top": {
+    "pattern": "solid",
+    "color": "#20242e"
+   },
+   "suit_trousers": {
+    "pattern": "solid",
+    "color": "#1d1c28"
+   }
+  },
+  "breastSize": 0.4,
+  "breastFirmness": 0.6,
+  "modifiers": {
+   "breast/breast-point": -1
+  }
+ }
+}

@@ -1,0 +1,1645 @@
+extends Node3D
+## One room at a time, built when the player walks in and dropped when they leave.
+## Local coordinates: x across, z deep, the way out at the +z end. Everything is sized for people
+## who are nearly three metres tall, like the rest of the city.
+
+const M = preload("res://scripts/mesh_lib.gd")
+const Kit = preload("res://scripts/city_kit.gd")
+const Person = preload("res://scripts/character.gd")
+const State = preload("res://scripts/state.gd")
+const Revue = preload("res://scripts/revue.gd")
+const ROOM = preload("res://shaders/room.gdshader")
+const WINDOW = preload("res://shaders/window.gdshader")
+## Rooms stand here, far outside the city, so neither can be seen from the other.
+const SPOT := Vector3(1000, 0, 0)
+
+## kind: [width, depth, height, wall kind, floor kind, wall low, wall high, floor a, floor b, grime, lamp, ambient]
+const PLANS := {
+	"home": [9.5, 9.0, 4.6, 2, 3, "4a4f58", "6a6660", "4a4c52", "3a3c42", 0.6, "ffb070", 0.55],
+	"noodle": [15.0, 13.0, 5.0, 4, 0, "5a2a20", "7a5a40", "5a4a40", "2c2422", 0.6, "ff9a50", 0.5],
+	"corp": [21.0, 17.0, 6.4, 2, 0, "7a828c", "a6adb6", "5a6068", "4c525a", 0.05, "cfe4ff", 0.8],
+	"club": [21.0, 17.0, 6.4, 3, 2, "2a2430", "2c2634", "1c1a22", "141218", 0.4, "ff3d8b", 0.3],
+	"ripper": [14.0, 12.0, 5.0, 1, 0, "6f8f8a", "a8aea6", "7a807c", "5e6462", 0.75, "c8fff0", 0.6],
+	"den": [14.0, 13.0, 4.8, 3, 3, "262c2a", "2e3432", "3a3e40", "2a2e30", 0.5, "5dff8a", 0.35],
+	"courier": [17.0, 13.0, 5.6, 2, 2, "6a4a30", "5c5a58", "4a4846", "3a3836", 0.6, "ffc890", 0.6],
+	"gym": [19.0, 15.0, 5.8, 3, 2, "5a2626", "55524e", "343236", "28262a", 0.6, "ffd8b0", 0.6],
+	"loft": [21.0, 17.0, 6.0, 4, 1, "4a3a30", "6e675e", "5a4232", "47331f", 0.0, "ffcf98", 0.6],
+	"store": [14.0, 12.0, 4.8, 1, 0, "8a8f8a", "b0b0a4", "8c8c84", "74746c", 0.5, "e8fff0", 0.75],
+	"pawn": [12.0, 11.0, 4.8, 4, 1, "4a3626", "5e5040", "4a3a2c", "382a20", 0.7, "ffb060", 0.45],
+	"pharmacy": [12.0, 11.0, 4.8, 1, 0, "a4b4b0", "c0c6c0", "98a09c", "848c88", 0.35, "e0fff8", 0.8],
+	"bar": [15.0, 12.0, 4.8, 4, 1, "3a2420", "4a3030", "3c2a20", "2c1e18", 0.6, "ff7a40", 0.4],
+	"capsules": [11.0, 14.0, 5.2, 2, 4, "8a8478", "a8a294", "3a4454", "323a48", 0.45, "ffd0a0", 0.6],
+	"arcade": [15.0, 13.0, 4.8, 3, 4, "241c3a", "2a2044", "2e1c4a", "1c2448", 0.4, "a060ff", 0.35],
+	"laundry": [13.0, 11.0, 4.6, 1, 0, "5a8a94", "a4aaa2", "8a8e88", "5c7c84", 0.65, "f0fff4", 0.7],
+	"flat": [12.0, 12.0, 4.6, 0, 1, "5a6a58", "8a806c", "5c4634", "4a3828", 0.85, "ffb878", 0.5],
+	"lobby": [18.0, 14.0, 6.4, 2, 0, "6c737c", "989ea6", "3c4148", "30343a", 0.05, "d8e8ff", 0.75],
+	"servers": [15.0, 14.0, 5.0, 2, 3, "3a4048", "4a5058", "3e4248", "34383e", 0.1, "70b8ff", 0.4],
+	"workshop": [16.0, 13.0, 5.8, 3, 2, "54504c", "605c56", "3c3a38", "2c2a28", 0.8, "ffc080", 0.55],
+	"warehouse": [18.0, 16.0, 7.0, 2, 2, "4e5450", "5c625e", "44423e", "34322e", 0.7, "ffd8a0", 0.5],
+	"farm": [16.0, 14.0, 5.4, 2, 3, "8a8e90", "a0a4a6", "4c5254", "3e4446", 0.3, "ff50c8", 0.45],
+	"lounge": [17.0, 14.0, 5.6, 4, 1, "4a1626", "5e2230", "3a1a20", "281218", 0.15, "ff5a78", 0.42],
+	"hotel": [14.0, 12.0, 5.0, 4, 4, "5a2438", "7a3a4c", "4a1c34", "3a1628", 0.1, "ff9ab0", 0.55],
+	"karaoke": [14.0, 12.0, 4.8, 3, 4, "2e1a48", "3a2258", "3a1a4c", "2a1840", 0.2, "d070ff", 0.45],
+	"revue": [21.0, 18.0, 6.8, 4, 1, "3a1430", "4a1c3a", "2e141c", "1c0c12", 0.1, "ff6a9a", 0.34],
+	"order": [18.0, 17.0, 6.8, 4, 1, "4a1c16", "6a3a22", "4a3020", "382218", 0.35, "ffa050", 0.42],
+	"shack": [9.5, 9.0, 4.0, 3, 1, "5a4c3a", "6a5642", "4a3c2e", "382c22", 0.95, "ffa858", 0.5],
+	"shrine": [13.0, 14.0, 5.6, 4, 1, "4a1c1a", "5e2a22", "3e281c", "2e1c14", 0.4, "ff9048", 0.4],
+}
+
+var solids: Array[AABB] = []
+var stations: Array = [] # {pos, label, menu}
+var spawn := Vector3.ZERO
+var way_out := Vector3.ZERO
+var kind := ""
+var size := Vector3.ZERO
+var env: Environment
+var kit: Kit
+var accent: Color
+var _rng := RandomNumberGenerator.new()
+var _people: Array = []
+var _spin: Array = []
+var _lights: Array[OmniLight3D] = []
+var _t := 0.0
+## A bed that is not in the room itself, for places that rent them out. Described like the stage of a bed (see _sleeper).
+var cabin := {}
+## Where the player and a friend sit on an evening out (see _booth), or empty.
+var booth := {}
+var _shadows := 0
+## The show on the stage, in the room that has one.
+var show: Revue
+## Free chairs, in pairs at one table, for the player and company. Described like the stage of a bed: `at` is the
+## chair on the floor with +z the way it faces, `top` the height of the seat, `cam` where the camera stands and looks.
+var seats: Array = []
+var _guests: Array = []
+## How many people follow the player, for the hall of The Last Order. Set before build.
+var flock := 0
+## Whether the people on the benches clap.
+var cheer := false
+
+func build(what: String, accent_: Color, seed_: int, font: Font, city, night: bool, owned: bool) -> void:
+	kind = what
+	accent = accent_
+	_rng.seed = seed_
+	position = SPOT
+	var p: Array = PLANS[kind]
+	size = Vector3(p[0], p[2], p[1])
+	kit = Kit.new(self, font, city._grime, _rng)
+	kit.keep_dry(p[9])
+	way_out = Vector3(0, 0, size.z * 0.5 - 1.0)
+	_shell(p, city._grime, city._normal)
+	_door()
+	match kind:
+		"club":
+			_club(night)
+		"loft":
+			_loft(owned)
+		_:
+			call("_" + kind)
+	# as far in as there is room for, so that the camera fits behind the player
+	for back in [4.6, 3.6, 3.0, 2.6]:
+		spawn = Vector3(0, 0, size.z * 0.5 - back)
+		if back < size.z * 0.4 and not blocked(SPOT + spawn, 0.6):
+			break
+	kit.flush()
+	_reflect()
+
+## The room's own air: no sky, no fog, light from lamps only.
+func make_env(from: Environment) -> void:
+	var p: Array = PLANS[kind]
+	env = from.duplicate()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color.BLACK
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(p[10]).lerp(Color.WHITE, 0.45)
+	env.ambient_light_energy = p[11]
+	env.ambient_light_sky_contribution = 0.0
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	env.fog_enabled = false
+	env.sdfgi_enabled = false
+	env.volumetric_fog_enabled = false
+	env.adjustment_saturation = 1.05
+
+## `but` leaves out the space that one of the people in the room takes up.
+func blocked(at: Vector3, r: float, but = null) -> bool:
+	var p := at - SPOT
+	if absf(p.x) > size.x * 0.5 - r or absf(p.z) > size.z * 0.5 - r:
+		return true
+	for b in solids + kit.blockers:
+		if but != null and b == but:
+			continue
+		if p.x > b.position.x - r and p.x < b.end.x + r and p.z > b.position.z - r and p.z < b.end.z + r:
+			return true
+	return false
+
+## How far the camera can back away from `from` along `dir` before it meets a wall or something tall.
+func clear_distance(from: Vector3, dir: Vector3, want: float) -> float:
+	var a := from - SPOT
+	var lo := Vector3(-size.x * 0.5 + 0.35, 0.3, -size.z * 0.5 + 0.35)
+	var hi := Vector3(size.x * 0.5 - 0.35, size.y - 0.35, size.z * 0.5 - 0.35)
+	for i in 3:
+		if absf(dir[i]) > 0.0001:
+			want = minf(want, maxf(0.0, ((hi[i] if dir[i] > 0 else lo[i]) - a[i]) / dir[i]))
+	for b in solids:
+		var hit = b.intersects_segment(a, a + dir * want)
+		if hit != null:
+			want = minf(want, maxf(0.6, a.distance_to(hit) - 0.3))
+	return want
+
+## The one who serves the player at a spot, or null.
+func server(at: Vector3) -> Node3D:
+	var best: Node3D = null
+	var closest := 5.4
+	for p in _people:
+		var d: float = p.node.global_position.distance_to(at)
+		if d < closest and not p.dance:
+			closest = d
+			best = p.node
+	return best
+
+func space_of(who: Node3D):
+	for p in _people:
+		if p.node == who:
+			return p.get("space")
+	return null
+
+func update(dt: float, player: Node3D, busy: Node3D = null) -> void:
+	_t += dt
+	for p in _people:
+		var n: Node3D = p.node
+		if p.has("going"):
+			p.going -= dt
+			if p.going < 0.0 and n.arrived():
+				if n.position.distance_to(way_out) < 0.3:
+					_people.erase(p)
+					n.queue_free()
+					break
+				n.watch(null)
+				n.go(SPOT + way_out)
+			n.animate(dt, n.walk_on(dt))
+			continue
+		if n == busy or p.has("guest"): # acting something out with the player
+			n.animate(dt, n.walk_on(dt))
+			continue
+		if p.dance:
+			n.rotation.y = p.yaw + sin(_t * 0.8 + p.phase) * 0.5
+			n.animate(dt, 0.0)
+			continue
+		var home: Vector3 = SPOT + p.home
+		if n.arrived() and n.global_position.distance_to(home) > 0.1:
+			n.go(home)
+		var speed: float = n.walk_on(dt)
+		var near: bool = player != null and n.global_position.distance_to(player.global_position) < (5.5 if p.met else 4.5)
+		if speed == 0.0:
+			var want: float = p.yaw
+			if near:
+				var to := player.global_position - n.global_position
+				want = atan2(to.x, to.z)
+			n.rotation.y = lerp_angle(n.rotation.y, want, 1.0 - exp(-dt * 5.0))
+		if near != p.met:
+			# look up from work, once, with a wave
+			p.met = near
+			n.watch(player if near else null)
+			p.wave = 1.6 if near else 0.0
+			n.act("Wave" if near else p.doing)
+		elif p.wave > 0.0:
+			p.wave -= dt
+			if p.wave <= 0.0:
+				n.act("")
+		n.animate(dt, speed)
+	if show:
+		show.update(dt)
+	for g in _guests: # they clap along to the last part of the show, or to a sermon
+		var on: bool = g.claps and (cheer or (show != null and show.part == Revue.PARTS - 1))
+		var gap := 0.05 + 0.13 * absf(sin((show.beat * PI if show else _t * 6.5) + g.late))
+		for side in ["Left", "Right"]:
+			var chest: Vector3 = Vector3(gap if side == "Left" else -gap, g.node.height() * 0.7, 0.55) + Vector3(0, -0.237, -0.305) * g.node.height() # they sit
+			g.node.reach(chest if on else null, side)
+		if kind == "order":
+			g.node.watch(player)
+		g.node.animate(dt, 0.0)
+	for s in _spin:
+		s.node.rotate_object_local(Vector3.UP, dt * s.speed)
+	if kind == "club":
+		for i in _lights.size():
+			_lights[i].light_color = Color.from_hsv(fmod(_t * 0.07 + i * 0.23, 1.0), 0.8, 1.0)
+
+# ---------- pieces ----------
+func _at(x: float, y: float, z: float, yaw := 0.0) -> Transform3D:
+	return Kit.at(x, y, z, yaw)
+
+## A box standing on height y.
+func _b(x: float, y: float, z: float, w: float, h: float, d: float, look: Dictionary) -> void:
+	kit.box(Vector3(w, h, d), look, _at(x, y + h * 0.5, z), Kit.STRUCTURE)
+
+func _solid(x: float, z: float, w: float, d: float, h: float) -> void:
+	solids.append(AABB(Vector3(x - w * 0.5, 0, z - d * 0.5), Vector3(w, h, d)))
+
+## Solid footprint of something turned by a quarter.
+func _solid_at(f: Transform3D, w: float, d: float, h: float) -> void:
+	var turned := absf(f.basis.x.z) > 0.7
+	_solid(f.origin.x, f.origin.z, d if turned else w, w if turned else d, h)
+
+func _paint(c: String, rough := 0.5, metal := 0.0) -> Dictionary:
+	return kit.worn(Color(c), rough, metal, 0.0)
+
+## Marks a spot where E does something. `picks` keeps only the menu entries that start with one of these.
+func _station(x: float, z: float, label: String, picks: Array = []) -> void:
+	stations.append({"pos": SPOT + Vector3(x, 0, z), "label": label, "picks": picks})
+	var tube := kit.glow(accent, 1.8)
+	for i in 16:
+		var a := TAU * i / 16.0
+		var b := TAU * (i + 0.6) / 16.0
+		kit.bar(Vector3(x + cos(a) * 0.8, 0.03, z + sin(a) * 0.8), Vector3(x + cos(b) * 0.8, 0.03, z + sin(b) * 0.8), 0.03, tube, Kit.GLOW, 4)
+
+## What a scene needs to know about a bed: at is its middle on the floor with z towards the feet, top the height to
+## lie on, pillow the z of the head end, edge how far the side is to sit on, wide and cover for the blanket, and cam
+## where the camera stands and looks.
+func _sleeper(at: Transform3D, top: float, pillow: float, edge: float, wide: float, cover: String, cam: Array, side := 0.0) -> Dictionary:
+	return {"kind": "bed", "at": Transform3D(at.basis, at.origin + SPOT), "top": top, "pillow": pillow, "edge": edge, "wide": wide, "cover": cover, "cam": cam, "side": side}
+
+## A lit closet with clothes on a rail beside a mirror. The spot in front of it is where the player changes.
+func _wardrobe(x: float, z: float, yaw: float, w: float, lean := 1.0) -> void:
+	var f := _at(x, 0, z, yaw)
+	var shell := _paint("2c2e36", 0.35, 0.4)
+	kit.box(Vector3(w, 3.4, 0.08), shell, f.translated_local(Vector3(0, 1.7, -0.4)), Kit.STRUCTURE)
+	for s in [-1.0, 1.0]:
+		kit.box(Vector3(0.1, 3.4, 0.9), shell, f.translated_local(Vector3(s * (w * 0.5 - 0.05), 1.7, 0)), Kit.STRUCTURE)
+		kit.box(Vector3(0.04, 3.2, 0.04), kit.glow(accent, 2.2), f.translated_local(Vector3(s * (w * 0.5 - 0.05), 1.7, 0.46)), Kit.GLOW)
+	for y in [0.12, 3.35]:
+		kit.box(Vector3(w, 0.16, 0.9), shell, f.translated_local(Vector3(0, y, 0)), Kit.STRUCTURE)
+	kit.box(Vector3(w - 0.2, 0.04, 0.06), kit.glow(Color("fff0d8"), 2.6), f.translated_local(Vector3(0, 3.24, 0.3)), Kit.GLOW)
+	kit.bar(f * Vector3(-w * 0.5, 2.85, 0), f * Vector3(w * 0.5, 2.85, 0), 0.035, kit.steel)
+	var n := int((w - 0.3) / 0.2)
+	for k in n:
+		var hue: String = State.JACKETS.values()[k % State.JACKETS.size()]
+		var long := [1.15, 1.35, 1.9, 1.05, 1.5][k % 5] as float
+		var spot := f.translated_local(Vector3((k + 0.5) * (w - 0.3) / n - (w - 0.3) * 0.5, 2.7 - long * 0.5, 0))
+		kit.put(M.rounded_box(0.11, long, 0.62, 0.05, 0.04), _paint(hue, 0.85), spot, Kit.STRUCTURE)
+		kit.bar(spot.translated_local(Vector3(0, long * 0.5, 0)).origin, spot.translated_local(Vector3(0, long * 0.5 + 0.15, 0)).origin, 0.012, kit.steel)
+	for k in int(w / 0.6):
+		kit.put(M.rounded_box(0.17, 0.2, 0.42, 0.07, 0.05), kit.dark, f.translated_local(Vector3((k + 0.5) * 0.6 - w * 0.5 - 0.1, 0.3, 0.1)), Kit.STRUCTURE)
+		kit.put(M.rounded_box(0.17, 0.2, 0.42, 0.07, 0.05), kit.dark, f.translated_local(Vector3((k + 0.5) * 0.6 - w * 0.5 + 0.12, 0.3, 0.1)), Kit.STRUCTURE)
+	var l := f * Vector3(0.9, 3.0, 3.2) # on whoever stands there, not on the clothes behind
+	_lamp(l.x, l.y, l.z, Color("fff0d8"), 1.6, 5.5)
+	_solid_at(f, w, 0.95, 3.4)
+	var stand := f * Vector3(0, 0, 1.45)
+	_station(stand.x, stand.z, "Change clothes")
+	stations[-1].stage = {"kind": "wardrobe", "at": Transform3D(f.basis, f.origin + SPOT), "stand": SPOT + stand, "lean": lean}
+
+## A sleeping cabin under the floor, out of sight. Rooms that rent out beds cut to it.
+func _cabin(theme: String) -> void:
+	var y := -14.0
+	var f := _at(0, y, 0)
+	var wide := 2.6 if theme == "pod" else 6.4
+	var tall := 2.5 if theme == "pod" else 4.2
+	var walls := _paint("a8a090" if theme == "pod" else "4a1c34", 0.6)
+	kit.box(Vector3(wide, 0.2, 4.4), walls, f.translated_local(Vector3(0, -0.1, 0)), Kit.STRUCTURE)
+	kit.box(Vector3(wide, 0.2, 4.4), walls, f.translated_local(Vector3(0, tall + 0.1, 0)), Kit.STRUCTURE)
+	kit.box(Vector3(wide, tall, 0.2), walls, f.translated_local(Vector3(0, tall * 0.5, -2.1)), Kit.STRUCTURE)
+	for s in [-1.0, 1.0]:
+		kit.box(Vector3(0.2, tall, 4.4), walls, f.translated_local(Vector3(s * (wide * 0.5 + 0.1), tall * 0.5, 0)), Kit.STRUCTURE)
+		kit.box(Vector3(0.05, 0.05, 4.0), kit.glow(accent if theme == "pod" else Color("6ad0ff"), 1.6), f.translated_local(Vector3(s * (wide * 0.5 - 0.05), tall - 0.12, 0)), Kit.GLOW)
+	var cover := "3a5a78" if theme == "pod" else "1a4a6a"
+	_bed_on(f, 2.3, _paint(cover, 0.95))
+	if theme == "pod":
+		kit.box(Vector3(0.9, 0.5, 0.05), kit.glow(Color("80c8ff"), 0.8), f.translated_local(Vector3(0, 1.85, -1.96)), Kit.GLOW)
+		kit.text("QUIET PLEASE", 0.13, kit.glow(Color("203040"), 0.4), f.translated_local(Vector3(0, 1.85, -1.93)))
+	else: # the Deep Sea room, with its whales
+		kit.box(Vector3(6.2, 2.5, 0.05), kit.glow(Color("0c4a78"), 0.6), f.translated_local(Vector3(0, 2.7, -1.97)), Kit.GLOW)
+		for w in [[-1.7, 3.0, 1.0], [1.5, 2.4, 0.7], [0.4, 3.5, 0.4]]:
+			var at := f.translated_local(Vector3(w[0], w[1], -1.93))
+			var hide := kit.glow(Color("7ac8f0"), 1.0)
+			kit.put(M.sphere(1.0), hide, at * Transform3D(Basis.from_scale(Vector3(0.85, 0.27, 0.05) * w[2]), Vector3.ZERO), Kit.GLOW)
+			kit.put(M.sphere(1.0), hide, at.translated_local(Vector3(0.9, 0.12, 0) * w[2]) * Transform3D(Basis(Vector3.BACK, 0.5) * Basis.from_scale(Vector3(0.3, 0.08, 0.04) * w[2]), Vector3.ZERO), Kit.GLOW)
+			kit.put(M.sphere(1.0), hide, at.translated_local(Vector3(-0.15, -0.28, 0) * w[2]) * Transform3D(Basis(Vector3.BACK, 0.9) * Basis.from_scale(Vector3(0.22, 0.07, 0.04) * w[2]), Vector3.ZERO), Kit.GLOW)
+	_lamp(0, y + tall - 0.5, 0.6, Color("ffd8b0") if theme == "pod" else Color("a8d4ff"), 0.9 if theme == "pod" else 2.4, 8.0)
+	cabin = _sleeper(f, 0.9, -1.25, 1.2, 2.48, cover, [Vector3(0.75, 2.15, 3.3) if theme == "pod" else Vector3(2.5, 2.7, 3.4), Vector3(0, 0.8, -0.5)])
+
+func _lamp(x: float, y: float, z: float, c: Color, energy: float, reach: float) -> void:
+	var o := OmniLight3D.new()
+	o.position = Vector3(x, y, z)
+	o.light_color = c
+	o.light_energy = energy
+	o.omni_range = reach
+	o.omni_attenuation = 0.9
+	o.shadow_enabled = _shadows < 2
+	o.shadow_blur = 1.6
+	o.light_size = 0.12
+	_shadows += 1
+	add_child(o)
+	_lights.append(o)
+
+## Strip light on the ceiling that really lights the room.
+func _tube(x: float, z: float, long: float, c: Color, energy := 2.2) -> void:
+	_b(x, size.y - 0.22, z, long + 0.2, 0.14, 0.42, kit.steel)
+	kit.box(Vector3(long, 0.05, 0.28), kit.glow(c, 3.2), _at(x, size.y - 0.25, z), Kit.GLOW)
+	_lamp(x, size.y - 0.8, z, c, energy, maxf(size.x, size.z) * 0.8)
+
+## Shade on a cable.
+func _pendant(x: float, y: float, z: float, c: Color, energy := 1.6, reach := 7.0) -> void:
+	kit.bar(Vector3(x, y, z), Vector3(x, size.y, z), 0.015, kit.cable_mat)
+	kit.put(M.cylinder(0.1, 0.42, 0.32, 18), kit.dark, _at(x, y, z), Kit.STRUCTURE)
+	kit.put(M.sphere(0.13), kit.glow(c, 5), _at(x, y - 0.12, z), Kit.GLOW)
+	_lamp(x, y - 0.4, z, c, energy, reach)
+
+func _person(model: String, x: float, z: float, yaw: float, coat: Color, dance := false, doing := "") -> void:
+	var p := Person.new()
+	add_child(p)
+	p.setup(model, coat, accent)
+	p.position = Vector3(x, 0, z)
+	p.rotation.y = yaw
+	var one := {"node": p, "yaw": yaw, "dance": dance, "phase": _rng.randf() * TAU, "home": p.position, "met": false, "wave": 0.0, "doing": doing}
+	_people.append(one)
+	if dance:
+		p.act("Dance (groove)" if _people.size() % 2 else "Dance (party bounce)", _rng.randf_range(0.9, 1.1))
+	else:
+		p.act(doing)
+		_solid(x, z, 0.8, 0.8, 2.9)
+		one.space = solids[-1]
+
+## Anyone but the worker in the safety vest, who belongs in the workshop and the warehouse.
+func _anyone() -> String:
+	return kit.pick(Person.CROWD.filter(func(m): return m != "crowd_e"))
+
+func _coat() -> Color:
+	return kit.pick([Color("4d46a0"), Color("8e3a6c"), Color("22707f"), Color("6e6a28"), Color("383c50"), Color("7a2a2a")])
+
+func _counter(x: float, z: float, w: float, top: Dictionary, body: Dictionary, yaw := 0.0) -> void:
+	var f := _at(x, 0, z, yaw)
+	kit.box(Vector3(w, 1.55, 0.95), body, f.translated_local(Vector3(0, 0.775, 0)), Kit.STRUCTURE)
+	kit.box(Vector3(w + 0.2, 0.1, 1.2), top, f.translated_local(Vector3(0, 1.6, 0)), Kit.STRUCTURE)
+	for k in int(w / 1.2):
+		kit.box(Vector3(0.05, 1.35, 0.04), kit.dark, f.translated_local(Vector3((k + 0.5) * 1.2 - w * 0.5, 0.75, 0.49)))
+	kit.box(Vector3(w, 0.05, 0.05), kit.glow(accent, 1.8), f.translated_local(Vector3(0, 1.5, 0.56)), Kit.GLOW)
+	kit.box(Vector3(w, 0.14, 0.06), kit.steel, f.translated_local(Vector3(0, 0.12, 0.5)))
+	_solid_at(f, w + 0.2, 1.2, 1.7)
+
+func _till(x: float, z: float) -> void:
+	_b(x, 1.65, z, 0.6, 0.12, 0.5, kit.dark)
+	kit.box(Vector3(0.6, 0.42, 0.05), kit.dark, _at(x, 2.0, z) * Transform3D(Basis(Vector3.RIGHT, 0.25), Vector3.ZERO))
+	kit.box(Vector3(0.52, 0.34, 0.03), kit.glow(accent, 1.0), _at(x, 2.0, z - 0.03) * Transform3D(Basis(Vector3.RIGHT, 0.25), Vector3.ZERO), Kit.GLOW)
+
+func _stool(x: float, z: float, seat: Dictionary) -> void:
+	kit.put(M.cylinder(0.3, 0.3, 0.12, 16), seat, _at(x, 1.05, z), Kit.STRUCTURE)
+	kit.bar(Vector3(x, 0, z), Vector3(x, 1.0, z), 0.045, kit.steel)
+	kit.put(M.cylinder(0.24, 0.28, 0.05, 14), kit.steel, _at(x, 0.03, z))
+	kit.put(M.torus(0.2, 0.24), kit.steel, _at(x, 0.42, z))
+
+func _chair(x: float, z: float, yaw: float, seat: Dictionary) -> void:
+	var f := _at(x, 0, z, yaw)
+	kit.put(M.rounded_box(0.72, 0.1, 0.7, 0.08, 0.03), seat, f.translated_local(Vector3(0, 0.78, 0)), Kit.STRUCTURE)
+	kit.box(Vector3(0.7, 0.8, 0.08), seat, f * Transform3D(Basis(Vector3.RIGHT, -0.12), Vector3(0, 1.3, -0.36)), Kit.STRUCTURE)
+	for sx in [-0.3, 0.3]:
+		for sz in [-0.3, 0.3]:
+			kit.bar(f * Vector3(sx, 0, sz), f * Vector3(sx, 0.8, sz), 0.03, kit.steel, Kit.STRUCTURE, 5)
+
+## Two seats side by side on a bench at a table, for an evening out: where they sit, a clear place to stand, and the camera.
+func _booth(x: float, z: float, yaw: float, table: float, lean := 1.0) -> void:
+	var f := _at(x, 0, z, yaw)
+	f.origin += SPOT
+	# a soft light on the faces
+	var glow := OmniLight3D.new()
+	glow.light_color = Color("ffd9b8")
+	glow.light_energy = 1.8
+	glow.omni_range = 4.2
+	glow.position = _at(x, 0, z, yaw) * Vector3(0.9 * lean, 2.9, 2.6)
+	add_child(glow)
+	# turned a little towards each other
+	var seat := func(side: float) -> Transform3D:
+		return f.translated_local(Vector3(side * 0.62, 0.07, 0.02)).rotated_local(Vector3.UP, -side * 0.38).translated_local(Vector3(0, 0, 0.9))
+	booth = {"kind": "booth", "along": f.basis.x, "seats": [seat.call(-1.0), seat.call(1.0)],
+		"floor": [f.translated_local(Vector3(-0.95, 0, 3.4)), f.translated_local(Vector3(0.95, 0, 3.4))],
+		"table": f * Vector3(0, 0, table), "cam": [f * Vector3(0.9 * lean, 2.35, 4.2), f * Vector3(0, 1.5, 0.2)]}
+
+## Someone who came along with the player. They stay until send_off.
+func welcome(who: Node3D) -> void:
+	add_child(who)
+	_people.append({"node": who, "yaw": 0.0, "dance": false, "phase": 0.0, "home": Vector3.ZERO, "met": true, "wave": 0.0, "doing": "", "guest": true})
+
+## Lets a guest say goodbye and walk out of the door.
+func send_off(who: Node3D) -> void:
+	for p in _people:
+		if p.node == who:
+			p.going = 1.7
+
+func _table(x: float, z: float, r := 0.75) -> void:
+	kit.put(M.cylinder(r, r, 0.08, 24), kit.steel, _at(x, 1.28, z), Kit.STRUCTURE)
+	kit.bar(Vector3(x, 0, z), Vector3(x, 1.25, z), 0.07, kit.dark, Kit.STRUCTURE, 8)
+	kit.put(M.cylinder(0.36, 0.42, 0.06, 16), kit.dark, _at(x, 0.03, z))
+	_solid(x, z, r * 1.6, r * 1.6, 1.4)
+
+## Padded bench with a back, facing its local +z.
+func _bench(x: float, z: float, yaw: float, w: float, pad: Dictionary) -> void:
+	var f := _at(x, 0, z, yaw)
+	kit.box(Vector3(w, 0.55, 0.9), kit.dark, f.translated_local(Vector3(0, 0.28, 0)), Kit.STRUCTURE)
+	var n := maxi(1, roundi(w / 1.1))
+	for k in n:
+		var lx := (k + 0.5) * w / n - w * 0.5
+		kit.put(M.rounded_box(w / n - 0.04, 0.24, 0.9, 0.1, 0.08), pad, f.translated_local(Vector3(lx, 0.55, 0.02)), Kit.STRUCTURE)
+		kit.put(M.rounded_box(w / n - 0.04, 0.9, 0.24, 0.1, 0.08), pad, f.translated_local(Vector3(lx, 0.8, -0.42)), Kit.STRUCTURE)
+	_solid_at(f, w, 1.1, 1.6)
+
+## Shelving with stock on it. `style`: 0 packets, 1 bottles, 2 boxes, 3 mixed junk.
+func _shelf(x: float, z: float, yaw: float, w: float, h: float, style: int, both := false) -> void:
+	var f := _at(x, 0, z, yaw)
+	var levels := int(h / 0.72)
+	for s in [-0.5, 0.5]:
+		kit.box(Vector3(0.07, h, 0.7), kit.steel, f.translated_local(Vector3(s * w, h * 0.5, 0)), Kit.STRUCTURE)
+	kit.box(Vector3(w, h, 0.05), kit.dark, f.translated_local(Vector3(0, h * 0.5, 0.0 if both else -0.33)), Kit.STRUCTURE)
+	var hues := [Color("a83a3a"), Color("c08a2c"), Color("3a7a8a"), Color("5a8a4a"), Color("8a4a80"), Color("b8b0a0"), Color("38406a")]
+	for l in levels:
+		var y := 0.12 + l * (h - 0.1) / levels
+		kit.box(Vector3(w, 0.05, 0.7), kit.steel, f.translated_local(Vector3(0, y, 0)), Kit.STRUCTURE)
+		for face in ([1.0, -1.0] if both else [1.0]):
+			var lx := -w * 0.5 + 0.14
+			var hue: Color = kit.pick(hues)
+			while lx < w * 0.5 - 0.16:
+				var iw := _rng.randf_range(0.14, 0.24) if style < 2 else _rng.randf_range(0.3, 0.6)
+				if _rng.randf() < 0.1:
+					hue = kit.pick(hues)
+				if _rng.randf() < 0.86:
+					var ih := _rng.randf_range(0.26, 0.5)
+					var p := f.translated_local(Vector3(lx + iw * 0.5, y + 0.03 + ih * 0.5, face * 0.17))
+					var skin := kit.worn(hue.lerp(Color.WHITE, _rng.randf() * 0.2), 0.4, 0.0, 0.0)
+					if style == 1 or style == 3 and _rng.randf() < 0.3:
+						kit.put(M.cylinder(iw * 0.2, iw * 0.42, ih, 8), skin, p, Kit.LITTER)
+					else:
+						kit.box(Vector3(iw * 0.9, ih, 0.24), kit.card if style == 2 else skin, p, Kit.LITTER)
+				lx += iw + 0.02
+	_solid_at(f, w, 0.8, h)
+
+func _screen_desk(x: float, z: float, yaw: float, c: Color) -> void:
+	var f := _at(x, 0, z, yaw)
+	kit.box(Vector3(2.2, 0.08, 1.1), kit.steel, f.translated_local(Vector3(0, 1.28, 0)), Kit.STRUCTURE)
+	for s in [-1.0, 1.0]:
+		kit.box(Vector3(0.07, 1.25, 1.0), kit.dark, f.translated_local(Vector3(s * 1.05, 0.63, 0)), Kit.STRUCTURE)
+	kit.box(Vector3(1.1, 0.7, 0.06), kit.dark, f.translated_local(Vector3(0, 1.85, -0.25)), Kit.STRUCTURE)
+	kit.box(Vector3(1.0, 0.6, 0.02), kit.glow(c, 0.8), f.translated_local(Vector3(0, 1.85, -0.21)), Kit.GLOW)
+	for k in 5: # lines of text
+		kit.box(Vector3(_rng.randf_range(0.2, 0.75), 0.03, 0.01), kit.glow(c.lerp(Color.WHITE, 0.6), 1.8), f.translated_local(Vector3(-0.06, 2.06 - k * 0.1, -0.195)), Kit.GLOW)
+	kit.box(Vector3(0.12, 0.25, 0.12), kit.dark, f.translated_local(Vector3(0, 1.4, -0.27)))
+	kit.box(Vector3(0.75, 0.04, 0.26), kit.dark, f.translated_local(Vector3(0, 1.34, 0.2)))
+	_solid_at(f, 2.2, 1.1, 1.4)
+
+func _rack(x: float, z: float, yaw: float) -> void:
+	var f := _at(x, 0, z, yaw)
+	kit.box(Vector3(1.1, 3.6, 1.1), kit.dark, f.translated_local(Vector3(0, 1.8, 0)), Kit.STRUCTURE)
+	for k in 14:
+		var y := 0.3 + k * 0.23
+		kit.box(Vector3(0.98, 0.18, 0.03), kit.steel if k % 5 == 0 else kit.plastic, f.translated_local(Vector3(0, y, 0.56)))
+		for d in 4:
+			if _rng.randf() < 0.65:
+				kit.box(Vector3(0.05, 0.035, 0.02), kit.glow(accent if _rng.randf() < 0.75 else Color("ff9a30"), 3.5), f.translated_local(Vector3(-0.4 + d * 0.11 + _rng.randf() * 0.3, y, 0.585)), Kit.GLOW)
+	_solid_at(f, 1.1, 1.1, 3.6)
+
+func _bed(x: float, z: float, yaw: float, w: float, cover: Dictionary) -> void:
+	var f := _at(x, 0, z, yaw)
+	_bed_on(f, w, cover)
+	_solid_at(f, w + 0.15, 3.5, 1.0)
+
+func _bed_on(f: Transform3D, w: float, cover: Dictionary) -> void:
+	kit.box(Vector3(w + 0.15, 0.5, 3.5), kit.dark, f.translated_local(Vector3(0, 0.25, 0)), Kit.STRUCTURE)
+	kit.put(M.rounded_box(w, 0.32, 3.35, 0.15, 0.1), _paint("b8b0a4", 0.9), f.translated_local(Vector3(0, 0.5, 0)), Kit.STRUCTURE)
+	kit.put(M.rounded_box(w + 0.08, 0.14, 2.2, 0.15, 0.06), cover, f.translated_local(Vector3(0, 0.76, 0.55)), Kit.STRUCTURE)
+	for k in maxi(1, int(w / 1.4)):
+		kit.put(M.rounded_box(1.1, 0.2, 0.6, 0.14, 0.09), _paint("cfc8bc", 0.95), f.translated_local(Vector3((k + 0.5) * w / maxi(1, int(w / 1.4)) - w * 0.5, 0.8, -1.25)), Kit.STRUCTURE)
+
+func _plant(x: float, z: float, h := 2.0) -> void:
+	kit.put(M.cylinder(0.4, 0.3, 0.7, 16), kit.dark, _at(x, 0.35, z), Kit.STRUCTURE)
+	_leaves(Vector3(x, 0.7, z), h, 14, _paint("2f6a3a", 0.7))
+	_solid(x, z, 0.7, 0.7, 1.5)
+
+func _leaves(p: Vector3, h: float, n: int, skin: Dictionary) -> void:
+	for i in n:
+		var a := _rng.randf() * TAU
+		var lean := _rng.randf_range(0.15, 0.8)
+		var long := h * _rng.randf_range(0.5, 1.0)
+		var f := Transform3D(Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, lean), p)
+		kit.box(Vector3(0.05 + h * 0.035, long * 0.5, 0.012), skin, f.translated_local(Vector3(0, long * 0.25, 0)))
+		kit.box(Vector3(0.03 + h * 0.025, long * 0.5, 0.012), skin, f * Transform3D(Basis(Vector3.RIGHT, 0.45), Vector3(0, long * 0.5, 0)).translated_local(Vector3(0, long * 0.22, 0)))
+
+func _crate(x: float, z: float, s: float, y := 0.0) -> void:
+	_b(x, y, z, s, s, s, kit.card if _rng.randf() < 0.4 else kit.rusty)
+	for e in [-0.5, 0.5]:
+		_b(x + e * s, y, z, 0.08, s, s + 0.06, kit.dark)
+	if y == 0.0:
+		_solid(x, z, s, s, s)
+
+func _pipes(z: float) -> void:
+	for k in 3:
+		kit.bar(Vector3(-size.x * 0.5, size.y - 0.4 - k * 0.1, z + k * 0.32), Vector3(size.x * 0.5, size.y - 0.4 - k * 0.1, z + k * 0.32), 0.07 + k * 0.03, [kit.pipe, kit.rusty, kit.steel][k], Kit.STRUCTURE, 8)
+
+func _duct(x: float) -> void:
+	_b(x, size.y - 0.85, 0, 0.8, 0.6, size.z, kit.steel)
+	for k in int(size.z / 2.4):
+		_b(x, size.y - 0.9, -size.z * 0.5 + 1.2 + k * 2.4, 0.9, 0.7, 0.08, kit.dark)
+
+func _rug(x: float, z: float, w: float, d: float, c: String) -> void:
+	_b(x, 0.0, z, w, 0.03, d, _paint(c, 1.0))
+	_b(x, 0.0, z, w - 0.3, 0.035, d - 0.3, kit.worn(Color(c).lightened(0.12), 1.0, 0.0, 0.0))
+
+## Frame on an inside wall: x along it, y up, z into the room. 0 back, 1 left, 2 front, 3 right.
+func _wall(side: int) -> Transform3D:
+	var b := Basis(Vector3.UP, [0.0, PI / 2, PI, -PI / 2][side])
+	return Transform3D(b, -b.z * (size.z if side % 2 == 0 else size.x) * 0.5)
+
+func _sign(side: int, lx: float, y: float, s: String, h: float, c: Color) -> void:
+	kit.text(s, h, kit.glow(c, 2.0), _wall(side).translated_local(Vector3(lx, y, 0.1)))
+
+func _window(side: int, lx: float, y: float, w: float, h: float, storeys := 4.0) -> void:
+	var f := _wall(side).translated_local(Vector3(lx, y, 0.03))
+	var q := QuadMesh.new()
+	q.size = Vector2(w, h)
+	var m := ShaderMaterial.new()
+	m.shader = WINDOW
+	m.set_shader_parameter("height", storeys * 3.0)
+	var pane := M.add(self, q, m, f.origin, false)
+	pane.basis = f.basis
+	for e in [-0.5, 0.5]:
+		kit.box(Vector3(0.12, h + 0.2, 0.2), kit.dark, f.translated_local(Vector3(e * w, 0, 0.04)), Kit.STRUCTURE)
+		kit.box(Vector3(w + 0.2, 0.12, 0.24), kit.dark, f.translated_local(Vector3(0, e * h, 0.04)), Kit.STRUCTURE)
+	for k in range(1, int(w / 2.6) + 1):
+		kit.box(Vector3(0.07, h, 0.12), kit.dark, f.translated_local(Vector3(k * w / (int(w / 2.6) + 1) - w * 0.5, 0, 0.03)), Kit.STRUCTURE)
+	var glow := OmniLight3D.new()
+	glow.position = f * Vector3(0, 0, 1.0)
+	glow.light_color = Color("ff7a9a")
+	glow.light_energy = 0.5
+	glow.omni_range = 5.0
+	add_child(glow)
+
+# ---------- shell ----------
+func _shell(p: Array, noise: Texture2D, normal: Texture2D) -> void:
+	var m := ShaderMaterial.new()
+	m.shader = ROOM
+	for e in [["wall_kind", p[3]], ["floor_kind", p[4]], ["wall_a", Color(p[5])], ["wall_b", Color(p[6])], ["floor_a", Color(p[7])], ["floor_b", Color(p[8])], ["grime", p[9]], ["noise", noise], ["grain_normal", normal]]:
+		m.set_shader_parameter(e[0], e[1])
+	var plane := func(w: float, h: float, xf: Transform3D) -> void:
+		var q := QuadMesh.new()
+		q.size = Vector2(w, h)
+		var mi := M.add(self, q, m, xf.origin)
+		mi.basis = xf.basis
+	for side in 4:
+		plane.call(size.x if side % 2 == 0 else size.z, size.y, _wall(side).translated_local(Vector3(0, size.y * 0.5, 0)))
+	plane.call(size.x, size.z, Transform3D(Basis(Vector3.RIGHT, -PI / 2), Vector3.ZERO))
+	plane.call(size.x, size.z, Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, size.y, 0)))
+	for side in 4: # skirting and a strip along the ceiling
+		var f := _wall(side)
+		var long := size.x if side % 2 == 0 else size.z
+		kit.box(Vector3(long, 0.25, 0.08), kit.dark, f.translated_local(Vector3(0, 0.125, 0.04)), Kit.STRUCTURE)
+		kit.box(Vector3(long, 0.18, 0.16), kit.dark, f.translated_local(Vector3(0, size.y - 0.09, 0.08)), Kit.STRUCTURE)
+
+func _door() -> void:
+	var f := _wall(2)
+	kit.box(Vector3(3.0, 3.9, 0.12), kit.dark, f.translated_local(Vector3(0, 1.95, 0.05)), Kit.STRUCTURE)
+	for s in [-1.0, 1.0]:
+		kit.box(Vector3(1.15, 3.4, 0.08), kit.steel, f.translated_local(Vector3(s * 0.62, 1.75, 0.12)), Kit.STRUCTURE)
+		kit.box(Vector3(0.7, 1.1, 0.03), kit.glass, f.translated_local(Vector3(s * 0.62, 2.5, 0.17)), Kit.STRUCTURE)
+		kit.box(Vector3(0.06, 0.7, 0.1), kit.dark, f.translated_local(Vector3(s * 0.16, 1.6, 0.2)))
+	kit.box(Vector3(1.0, 0.34, 0.08), kit.dark, f.translated_local(Vector3(0, 4.15, 0.08)))
+	kit.text("EXIT", 0.26, kit.glow(Color("40ff90"), 2.2), f.translated_local(Vector3(0, 4.15, 0.15)))
+	_b(way_out.x, 0.0, way_out.z, 2.4, 0.03, 1.3, kit.dark)
+
+func _reflect() -> void:
+	var r := ReflectionProbe.new()
+	r.position = Vector3(0, size.y * 0.5, 0)
+	r.size = size + Vector3(0.4, 0.4, 0.4)
+	r.interior = true
+	r.box_projection = true
+	r.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
+	r.update_mode = ReflectionProbe.UPDATE_ONCE
+	r.intensity = 0.8
+	add_child(r)
+
+# ---------- the nine venues ----------
+func _home() -> void:
+	_tube(0.6, 0.5, 2.0, Color("ffd2a0"), 1.6)
+	# sleeping pod in the back corner
+	_b(-2.9, 0, -2.6, 3.4, 0.7, 3.6, kit.dark)
+	kit.put(M.rounded_box(3.0, 0.3, 3.2, 0.15, 0.1), _paint("8d8678", 0.95), _at(-2.9, 0.7, -2.6), Kit.STRUCTURE)
+	kit.put(M.rounded_box(3.05, 0.14, 1.9, 0.15, 0.06), _paint("6a2f48", 0.95), _at(-2.9, 0.96, -1.95), Kit.STRUCTURE)
+	kit.put(M.rounded_box(1.4, 0.22, 0.7, 0.14, 0.09), _paint("c8c0b0", 0.95), _at(-2.9, 1.0, -3.75), Kit.STRUCTURE)
+	_b(-2.9, 2.7, -2.6, 3.5, 0.25, 3.7, kit.steel)
+	kit.box(Vector3(3.3, 0.05, 0.06), kit.glow(accent, 2.4), _at(-2.9, 2.66, -0.78), Kit.GLOW)
+	_b(-4.55, 0.7, -2.6, 0.1, 2.0, 3.6, kit.steel)
+	_lamp(-2.9, 2.3, -2.6, accent, 0.8, 4.0)
+	_solid(-2.9, -2.6, 3.5, 3.7, 1.0)
+	_station(-0.3, -2.4, "Lie down", ["Sleep", "Power nap"])
+	stations[-1].stage = _sleeper(_at(-2.9, 0, -2.6), 1.1, -1.15, 1.7, 3.15, "6a2f48", [Vector3(3.4, 2.9, 3.2), Vector3(0.2, 1.3, -0.2)])
+	_wardrobe(3.25, 4.0, PI, 2.2)
+	# shower stall in the other back corner
+	_b(3.4, 0, -3.3, 2.4, 0.15, 2.2, kit.steel)
+	kit.box(Vector3(0.06, 3.4, 2.2), kit.steel, _at(2.2, 1.8, -3.3), Kit.STRUCTURE)
+	kit.bar(Vector3(3.4, 0.2, -4.35), Vector3(3.4, 3.5, -4.35), 0.05, kit.steel)
+	kit.put(M.cylinder(0.08, 0.26, 0.12, 16), kit.steel, _at(3.4, 3.4, -4.0), Kit.STRUCTURE)
+	kit.box(Vector3(2.2, 0.05, 0.05), kit.glow(Color("9fe8ff"), 2.5), _at(3.4, 3.9, -4.4), Kit.GLOW)
+	_lamp(3.4, 3.2, -3.2, Color("a8e0ff"), 0.7, 4.0)
+	kit.steam(Vector3(3.5, 0.2, -3.6), 2.6)
+	_solid(3.4, -3.5, 2.5, 1.9, 1.0)
+	_station(3.2, -1.5, "Use the shower", ["Vapor shower"])
+	# kitchen strip
+	_counter(4.05, 0.45, 2.4, kit.steel, _paint("5a5f66"), -PI / 2)
+	_b(4.2, 1.65, 0.0, 0.7, 0.9, 0.8, kit.dark)
+	kit.box(Vector3(0.03, 0.5, 0.5), kit.glow(Color("ff9a40"), 1.2), _at(3.84, 2.15, 0.0), Kit.GLOW)
+	_shelf(4.45, 0.6, -PI / 2, 2.4, 0.8, 1)
+	solids.pop_back()
+	_station(2.6, 0.45, "Get something to eat", ["Eat nutrient"])
+	stations[-1].stage = {"kind": "solo", "look": SPOT + Vector3(4.6, 0, 0.45)}
+	# rent panel by the door, a narrow window, and everything they own
+	var panel := _wall(1).translated_local(Vector3(-2.2, 2.0, 0.1))
+	kit.box(Vector3(1.1, 1.4, 0.14), kit.dark, panel)
+	kit.box(Vector3(0.95, 1.0, 0.03), kit.glow(Color("ff5040"), 0.8), panel.translated_local(Vector3(0, 0.1, 0.08)), Kit.GLOW)
+	kit.text("RENT", 0.24, kit.glow(Color("ffe0d0"), 2.4), panel.translated_local(Vector3(0, 0.3, 0.11)))
+	_station(-3.4, 2.3, "Check the rent panel", ["Pay rent"])
+	_window(0, 0.55, 2.4, 2.4, 2.2, 5.0)
+	kit.posters(_wall(3).translated_local(Vector3(2.9, 0.3, 0)))
+	kit.boxes(-3.9, 0.4, 3)
+	_rug(0.6, 1.0, 3.0, 2.4, "3a2a4a")
+
+func _noodle() -> void:
+	# kitchen behind a long counter
+	_counter(-1.0, -2.4, 9.5, _paint("7a4a2c", 0.3), _paint("6a241c"))
+	for k in 6:
+		_stool(-4.9 + k * 1.55, -0.9, kit.tarp)
+	_b(-1.0, 0, -5.9, 9.0, 1.5, 1.1, kit.steel)
+	_solid(-1.0, -5.9, 9.0, 1.1, 1.6)
+	for k in 4:
+		kit.put(M.cylinder(0.5, 0.42, 0.7, 18), kit.steel, _at(-4.2 + k * 1.9, 1.85, -5.8), Kit.STRUCTURE)
+		kit.put(M.cylinder(0.55, 0.55, 0.05, 18), kit.glow(Color("ff5a20"), 1.6), _at(-4.2 + k * 1.9, 1.5, -5.8), Kit.GLOW)
+		if k % 2 == 0:
+			kit.steam(Vector3(-4.2 + k * 1.9, 2.1, -5.7), 2.6)
+	_b(-1.0, 3.3, -5.7, 9.0, 0.9, 1.5, kit.steel)
+	_person("crowd_d", -1.5, -4.0, 0.0, Color("b85a20"))
+	for k in 6:
+		kit.put(M.cylinder(0.24, 0.15, 0.2, 14), _paint("b8a890", 0.3), _at(-4.8 + k * 1.5, 1.75, -2.2), Kit.LITTER)
+	_station(1.4, -1.1, "Order at the counter")
+	# menu boards and lanterns
+	for k in 3:
+		kit.box(Vector3(2.4, 0.9, 0.08), kit.dark, _at(-4.2 + k * 3.1, 3.7, -2.6), Kit.STRUCTURE)
+		kit.text(["RAMEN 18", "DELUXE 45", "อาหาร"][k], 0.36, kit.glow([Color("ffc04d"), Color("ff5a3d"), Color("35f2e0")][k], 2.0), _at(-4.2 + k * 3.1, 3.7, -2.53))
+	for k in 5:
+		kit.put(M.sphere(0.24), kit.glow(Color("ff5030"), 0.7), _at(-5.6 + k * 2.8, 4.2, 1.2), Kit.GLOW)
+		kit.bar(Vector3(-5.6 + k * 2.8, 4.4, 1.2), Vector3(-5.6 + k * 2.8, size.y, 1.2), 0.012, kit.cable_mat)
+	_lamp(-3.0, 3.3, 1.2, Color("ff7a40"), 1.8, 9.0)
+	_lamp(3.6, 3.3, 1.4, Color("ff7a40"), 1.8, 9.0)
+	_lamp(-1.0, 4.2, -4.2, Color("fff0d0"), 1.8, 8.0)
+	# booths along the side
+	for k in 2:
+		_bench(6.4, -1.6 + k * 3.6, -PI / 2, 2.6, kit.tarp)
+		_table(4.9, -1.6 + k * 3.6, 0.7)
+	_table(-5.0, 2.6)
+	_chair(-6.3, 2.6, PI / 2, kit.rusty)
+	_chair(-3.8, 2.6, -PI / 2, kit.rusty)
+	_person("crowd_b", -4.9, 4.3, 2.6, _coat())
+	_window(1, 0.5, 2.8, 4.0, 2.2, 1.0)
+	_sign(3, 3.2, 3.6, "24/7", 0.8, accent)
+
+func _corp() -> void:
+	# reception under the eye
+	_counter(0, -3.2, 6.0, _paint("d0d6dc", 0.15), _paint("30363e", 0.3, 0.4))
+	_person("crowd_c", 0, -4.6, 0.0, Color("30343c"))
+	kit.screen(_wall(0).translated_local(Vector3(0, 3.6, -0.1)), 4.4, 4.2, 0)
+	for s in [-1.0, 1.0]:
+		_sign(0, s * 5.8, 4.6, "HELIX", 0.8, accent)
+		for k in 2: # columns with a line of light
+			var x: float = s * 6.0
+			var z := -1.0 + k * 5.0
+			_b(x, 0, z, 0.9, size.y, 0.9, _paint("8a9098", 0.25, 0.3))
+			kit.box(Vector3(0.06, size.y - 0.6, 0.02), kit.glow(accent, 2.2), _at(x, size.y * 0.5, z + 0.46), Kit.GLOW)
+			_solid(x, z, 0.9, 0.9, size.y)
+	_station(0, -1.7, "Ask about night courses", ["Take a night"])
+	# rows of identical desks
+	for r in 3:
+		_screen_desk(8.6, -5.6 + r * 3.2, -PI / 2, Color("7fd4ff"))
+		_chair(7.2, -5.6 + r * 3.2, PI / 2, kit.dark)
+		_screen_desk(-8.6, -5.6 + r * 3.2, PI / 2, Color("7fd4ff"))
+		_chair(-7.2, -5.6 + r * 3.2, -PI / 2, kit.dark)
+	_person("crowd_e", -7.3, 3.4, 0.6, Color("40444c"))
+	_station(6.4, -2.4, "Sit down at your desk", ["Work an 8"])
+	_bench(4.0, 6.2, PI, 3.4, _paint("3c424a"))
+	_plant(6.6, 6.6)
+	_plant(-6.6, 6.6)
+	_tube(-4.0, 0.5, 5.0, Color("dceaff"), 2.2)
+	_tube(4.0, 0.5, 5.0, Color("dceaff"), 2.2)
+	_tube(0, 5.0, 5.0, Color("dceaff"), 1.4)
+	_window(1, -4.6, 3.4, 5.5, 4.2, 2.0)
+	_window(3, 4.6, 3.4, 5.5, 4.2, 2.0)
+	kit.camera_(_wall(0).translated_local(Vector3(9.0, 0, 0)), 5.4)
+	kit.camera_(_wall(0).translated_local(Vector3(-9.0, 0, 0)), 5.4)
+
+func _club(night: bool) -> void:
+	# lit dance floor
+	for i in 6:
+		for j in 5:
+			var c: Color = [Color("ff3d8b"), Color("8d7bff"), Color("35f2e0")][(i + j * 2) % 3]
+			_b(-3.75 + i * 1.5, 0.0, -2.9 + j * 1.5, 1.42, 0.06, 1.42, kit.dark)
+			kit.box(Vector3(1.3, 0.02, 1.3), kit.glow(c, (0.9 if (i + j) % 2 else 0.35) if night else 0.05), _at(-3.75 + i * 1.5, 0.075, -2.9 + j * 1.5), Kit.GLOW)
+	# booth and speaker stacks
+	_b(0, 0, -7.0, 6.5, 0.7, 2.4, kit.dark)
+	_b(0, 0.7, -6.4, 3.4, 1.5, 0.9, kit.steel)
+	kit.text("AFTERGLOW", 0.5, kit.glow(accent, 2.6 if night else 0.3), _at(0, 1.45, -5.9))
+	for s in [-1.0, 1.0]:
+		kit.put(M.cylinder(0.36, 0.36, 0.05, 24), kit.plastic, _at(s * 0.95, 2.24, -6.4), Kit.STRUCTURE)
+		for k in 3:
+			_b(s * 5.0, k * 1.35, -7.0, 1.6, 1.3, 1.3, kit.plastic)
+			kit.put(M.cylinder(0.52, 0.46, 0.06, 24), kit.dark, _at(s * 5.0, 0.65 + k * 1.35, -6.33) * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3.ZERO), Kit.STRUCTURE)
+			kit.put(M.torus(0.5, 0.58), kit.glow(accent, 1.2 if night else 0.1), _at(s * 5.0, 0.65 + k * 1.35, -6.31) * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3.ZERO), Kit.GLOW)
+	_solid(0, -7.2, 12.0, 2.6, 2.4)
+	# bar down one side
+	_counter(7.6, 0.5, 8.0, _paint("201828", 0.1, 0.4), _paint("241c30"), -PI / 2)
+	_shelf(10.0, 0.5, -PI / 2, 7.0, 3.6, 1)
+	kit.box(Vector3(0.05, 0.06, 7.0), kit.glow(Color("8d7bff"), 2.4), _at(9.6, 3.8, 0.5), Kit.GLOW)
+	for k in 5:
+		_stool(6.2, -2.4 + k * 1.4, kit.tarp)
+	for k in 3:
+		_bench(-9.6, -4.0 + k * 3.6, PI / 2, 3.0, _paint("5a1c44", 0.7))
+		_table(-7.8, -4.0 + k * 3.6, 0.6)
+	_station(0, 0.2, "Dance", ["Dance"])
+	_station(5.4, 4.0, "Work the room", ["Work the room"])
+	if night:
+		_person("crowd_a", 0, -7.7, 0.0, Color("202028"), true)
+		for k in 7:
+			_person(_anyone(), [-3.4, -1.9, 1.8, 3.3, -2.8, 2.6, -0.6][k], [-2.6, -0.6, -2.3, -0.4, 1.6, 1.9, -2.6][k], _rng.randf() * TAU, _coat(), true)
+		_person("crowd_f", 8.9, 0.5, -PI / 2, Color("8e3a6c"))
+		_person(_anyone(), 4.6, 6.2, -2.5, _coat())
+		for p in [Vector3(-4, 5, -3), Vector3(4, 5, -3), Vector3(0, 5, 2)]:
+			_lamp(p.x, p.y, p.z, accent, 3.0, 11.0)
+			var cone := M.add(self, M.cylinder(0.1, 1.6, 4.6), _haze(), p - Vector3(0, 2.1, 0), false)
+			_spin.append({"node": cone, "speed": 1.0})
+			cone.rotation = Vector3(0.35, 0, 0.3)
+		_lamp(7.0, 4.0, 0.5, Color("8d7bff"), 1.4, 8.0)
+	else:
+		# chairs up, work lights on
+		_lamp(0, 5.2, 0, Color("ffe8d0"), 1.6, 15.0)
+		_lamp(6.0, 4.6, 2.0, Color("ffe8d0"), 1.0, 9.0)
+	for k in 4: # lighting truss
+		kit.bar(Vector3(-6, size.y - 0.8, -3.0 + k * 0.35), Vector3(6, size.y - 0.8, -3.0 + k * 0.35), 0.05, kit.steel, Kit.STRUCTURE)
+
+func _haze() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(accent, 0.02)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
+
+func _ripper() -> void:
+	# operating chair under a ring lamp
+	_rug(0, -1.6, 3.6, 4.2, "28403c")
+	_b(0, 0, -1.8, 0.8, 0.8, 1.6, kit.steel)
+	kit.put(M.rounded_box(1.3, 0.25, 2.0, 0.2, 0.1), kit.tarp, _at(0, 0.8, -1.5), Kit.STRUCTURE)
+	kit.put(M.rounded_box(1.25, 0.25, 1.7, 0.2, 0.1), kit.tarp, _at(0, 1.25, -3.0) * Transform3D(Basis(Vector3.RIGHT, 0.75), Vector3.ZERO), Kit.STRUCTURE)
+	_solid(0, -2.0, 1.5, 3.4, 1.5)
+	kit.put(M.torus(0.55, 0.75), kit.glow(Color("e8fff8"), 4.0), _at(0, 3.7, -2.0), Kit.GLOW)
+	kit.bar(Vector3(0, 3.8, -2.0), Vector3(0, size.y, -2.0), 0.06, kit.steel, Kit.STRUCTURE)
+	_lamp(0, 3.4, -2.0, Color("e0fff4"), 2.6, 9.0)
+	for s in [-1.0, 1.0]: # robot arms waiting over the chair
+		var a := Vector3(s * 1.9, 0, -3.2)
+		var b := a + Vector3(0, 2.6, 0)
+		var c := Vector3(s * 1.0, 3.1, -2.4)
+		kit.put(M.cylinder(0.32, 0.42, 0.4, 16), kit.dark, _at(a.x, 0.2, a.z), Kit.STRUCTURE)
+		kit.bar(a, b, 0.12, kit.steel, Kit.STRUCTURE, 10)
+		kit.bar(b, c, 0.09, kit.steel, Kit.STRUCTURE, 10)
+		kit.bar(c, Vector3(s * 0.45, 2.2, -2.0), 0.05, kit.steel, Kit.STRUCTURE, 8)
+		for j in [b, c]:
+			kit.put(M.sphere(0.17), kit.dark, _at(j.x, j.y, j.z), Kit.STRUCTURE)
+		_solid(a.x, a.z, 0.7, 0.7, 1.0)
+	_person("crowd_c", 2.4, -0.9, -PI / 2, Color("b0b8b4"))
+	_station(-1.8, -0.9, "Choose an implant")
+	# spare limbs in tanks along the back wall
+	for k in 5:
+		var x := -4.8 + k * 1.3
+		kit.put(M.cylinder(0.42, 0.42, 0.35, 18), kit.dark, _at(x, 1.7, -5.3), Kit.STRUCTURE)
+		kit.put(M.cylinder(0.36, 0.36, 1.5, 18), kit.glow(Color("38e0b0"), 0.45), _at(x, 2.6, -5.3), Kit.GLOW)
+		kit.put(M.capsule(0.12, 1.1), _paint("c0907a", 0.5) if k % 2 else kit.steel, _at(x + 0.05, 2.6, -4.98), Kit.STRUCTURE)
+		kit.put(M.cylinder(0.42, 0.42, 0.2, 18), kit.dark, _at(x, 3.4, -5.3), Kit.STRUCTURE)
+	_b(-2.2, 0, -5.3, 7.0, 1.5, 1.1, kit.steel)
+	_solid(-2.2, -5.3, 7.0, 1.1, 3.5)
+	_lamp(-2.0, 2.8, -4.2, Color("38e0b0"), 1.0, 5.0)
+	_shelf(4.6, -5.4, 0, 3.6, 3.4, 1)
+	_screen_desk(5.6, -1.8, -PI / 2, Color("8d7bff"))
+	_shelf(-6.5, 0.6, PI / 2, 3.6, 3.0, 3)
+	_bench(5.9, 3.4, -PI / 2, 3.0, kit.green)
+	kit.posters(_wall(1).translated_local(Vector3(-3.9, 0.4, 0)))
+	_tube(0, 3.2, 2.4, Color("d8fff0"), 1.0)
+	_sign(3, -0.2, 3.7, "RIPPERDOC", 0.55, accent)
+	_pipes(-3.6)
+
+func _den() -> void:
+	for k in 5:
+		_rack(-5.6 + k * 1.25, -5.8, 0)
+	for k in 4:
+		_rack(-6.3, -3.4 + k * 1.3, PI / 2)
+	# four deck chairs with hanging rigs
+	for k in 4:
+		var x: float = [-2.4, 1.0, 4.4, 4.4][k]
+		var z: float = [-2.2, -2.2, -2.2, 1.6][k]
+		kit.put(M.rounded_box(1.2, 0.28, 1.6, 0.2, 0.1), kit.plastic, _at(x, 0.7, z), Kit.STRUCTURE)
+		kit.put(M.rounded_box(1.2, 0.28, 1.8, 0.2, 0.1), kit.plastic, _at(x, 1.15, z - 1.25) * Transform3D(Basis(Vector3.RIGHT, 0.8), Vector3.ZERO), Kit.STRUCTURE)
+		_b(x, 0, z, 0.6, 0.7, 0.9, kit.steel)
+		_solid(x, z - 0.4, 1.4, 2.8, 1.3)
+		kit.put(M.torus(0.3, 0.42), kit.glow(accent, 2.6), _at(x, 2.5, z - 1.5), Kit.GLOW)
+		for c in 4:
+			kit.cable(Vector3(x + (c - 1.5) * 0.12, 2.5, z - 1.5), Vector3(x + (c - 1.5) * 0.7, size.y - 0.1, z - 2.4), 0.25, 0.03)
+		kit.box(Vector3(1.3, 0.8, 0.05), kit.dark, _at(x - 0.95, 2.1, z + 0.4, 0.7), Kit.STRUCTURE)
+		kit.box(Vector3(1.2, 0.7, 0.02), kit.glow(accent, 0.7), _at(x - 0.93, 2.1, z + 0.43, 0.7), Kit.GLOW)
+	_station(1.0, 0.6, "Jack in")
+	_person("crowd_c", -3.4, 1.8, 1.2, Color("1c4a30"))
+	_screen_desk(-5.4, 3.4, PI / 2, accent)
+	_lamp(0.6, 3.6, -1.0, accent, 1.6, 9.0)
+	_lamp(-4.0, 3.4, 2.0, Color("60b0ff"), 0.9, 7.0)
+	_lamp(4.4, 3.8, 3.4, Color("ff9a50"), 0.8, 6.0)
+	_duct(3.0)
+	kit.graffiti(_wall(3).translated_local(Vector3(3.2, 1.2, 0)))
+	_sign(3, -2.6, 3.6, "NO TRACE", 0.55, accent)
+	for k in 7:
+		kit.cable(Vector3(-6.0 + k * 1.6, 0.04, -5.0), Vector3(-3.4 + k * 1.2, 0.04, -2.6), 0.0, 0.035)
+
+func _courier() -> void:
+	_counter(2.0, -1.0, 7.0, kit.steel, _paint("a05420"))
+	_till(4.4, -1.0)
+	_person("crowd_e", 2.0, -2.5, 0.0, Color("c06a20"))
+	_station(1.6, 0.5, "Pick up a parcel")
+	for k in 3:
+		_shelf(-5.4 + k * 5.2, -5.8, 0, 4.6, 4.2, 2)
+	# belt that carries parcels in from the wall
+	_b(-5.6, 0.9, -1.6, 1.5, 0.2, 6.0, kit.plastic)
+	for s in [-1.0, 1.0]:
+		_b(-5.6 + s * 0.8, 0.85, -1.6, 0.12, 0.4, 6.0, kit.yellow)
+		for k in 3:
+			_b(-5.6 + s * 0.7, 0, -4.2 + k * 2.6, 0.12, 0.9, 0.12, kit.steel)
+	for k in 4:
+		kit.box(Vector3(0.9, 0.6, 0.7), kit.card, _at(-5.6, 1.4, -4.0 + k * 1.5, _rng.randf_range(-0.3, 0.3)), Kit.STRUCTURE)
+	_solid(-5.6, -1.6, 1.8, 6.0, 1.8)
+	_b(-8.3, 0, 3.2, 0.3, 3.4, 4.0, kit.rusty)
+	for k in 3: # courier bikes on the wall side
+		var z := 1.9 + k * 1.4
+		for s in [-0.62, 0.62]:
+			kit.put(M.torus(0.3, 0.46), kit.plastic, _at(-6.9 + s, 0.46, z) * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3.ZERO), Kit.STRUCTURE)
+		kit.put(M.rounded_box(1.1, 0.4, 0.34, 0.14, 0.1), [kit.tarp, kit.green, kit.steel][k], _at(-6.9, 0.62, z), Kit.STRUCTURE)
+		kit.box(Vector3(0.05, 0.06, 0.3), kit.glow(Color("ff3030"), 3), _at(-7.48, 0.85, z), Kit.GLOW)
+	_solid(-6.9, 3.3, 2.4, 3.8, 1.2)
+	_bench(7.6, 3.4, -PI / 2, 3.4, kit.dark)
+	kit.boxes(6.6, -3.6, 4)
+	_tube(-3.0, 0.6, 3.0, Color("ffe2b8"))
+	_tube(4.0, 0.6, 3.0, Color("ffe2b8"))
+	_sign(3, -0.4, 4.2, "ON TIME OR ELSE", 0.42, accent)
+	kit.screen(_wall(3).translated_local(Vector3(-4.0, 3.4, -0.1)), 3.0, 1.8, 1)
+
+func _gym() -> void:
+	_rug(3.6, -3.4, 7.6, 5.6, "26262a")
+	for k in 2: # racks with loaded bars
+		var x := 1.8 + k * 3.8
+		for s in [-1.0, 1.0]:
+			kit.bar(Vector3(x + s * 1.0, 0, -5.0), Vector3(x + s * 1.0, 3.6, -5.0), 0.08, kit.rusty, Kit.STRUCTURE, 8)
+			kit.bar(Vector3(x + s * 1.0, 0.05, -5.8), Vector3(x + s * 1.0, 0.05, -4.0), 0.08, kit.rusty, Kit.STRUCTURE, 8)
+		kit.bar(Vector3(x - 1.0, 3.6, -5.0), Vector3(x + 1.0, 3.6, -5.0), 0.08, kit.rusty, Kit.STRUCTURE, 8)
+		kit.bar(Vector3(x - 1.75, 2.2, -4.85), Vector3(x + 1.75, 2.2, -4.85), 0.04, kit.steel, Kit.STRUCTURE, 8)
+		for s in [-1.0, 1.0]:
+			for p in 3:
+				kit.put(M.cylinder(0.56 - p * 0.08, 0.56 - p * 0.08, 0.11, 22), [kit.plastic, kit.tarp, kit.dark][p], _at(x + s * (1.28 + p * 0.14), 2.2, -4.85) * Transform3D(Basis(Vector3.BACK, PI / 2), Vector3.ZERO), Kit.STRUCTURE)
+		_solid(x, -5.0, 3.6, 1.8, 3.6)
+	_station(3.7, -2.6, "Load the bar", ["Power lift"])
+	_person("crowd_a", 7.6, -2.6, -1.2, Color("7a2a2a"))
+	for k in 3: # heavy bags
+		var x := -3.6 - k * 1.9
+		kit.bar(Vector3(x, 3.2, -4.6), Vector3(x, size.y, -4.6), 0.03, kit.steel)
+		kit.put(M.capsule(0.42, 2.2), [kit.tarp, kit.plastic, kit.rusty][k], _at(x, 2.2, -4.6), Kit.STRUCTURE)
+		_solid(x, -4.6, 0.8, 0.8, 3.2)
+	_person("crowd_b", -4.4, -3.0, PI, _coat())
+	for k in 4: # benches and dumbbell rows
+		kit.box(Vector3(0.9, 0.12, 0.3), kit.steel, _at(-6.6 + k * 1.1, 0.9, 6.9), Kit.STRUCTURE)
+		for s in [-1.0, 1.0]:
+			kit.put(M.cylinder(0.2, 0.2, 0.22, 10), kit.plastic, _at(-6.6 + k * 1.1 + s * 0.28, 1.15, 6.9) * Transform3D(Basis(Vector3.BACK, PI / 2), Vector3.ZERO), Kit.STRUCTURE)
+	_b(-5.0, 0, 6.95, 4.6, 0.85, 0.6, kit.dark)
+	_solid(-5.0, 6.95, 4.6, 0.8, 1.4)
+	_bench(4.6, 6.6, PI, 3.0, kit.dark)
+	# showers behind a tiled half wall
+	_b(-7.2, 0, 0.2, 4.4, 2.2, 0.25, _paint("7fa0a4", 0.25))
+	_solid(-7.2, 0.2, 4.4, 0.35, 2.3)
+	for k in 3:
+		kit.bar(Vector3(-9.35, 1.0, 1.4 + k * 1.3), Vector3(-9.35, 3.6, 1.4 + k * 1.3), 0.05, kit.steel)
+		kit.put(M.cylinder(0.06, 0.22, 0.12, 14), kit.steel, _at(-9.1, 3.6, 1.4 + k * 1.3), Kit.STRUCTURE)
+	kit.steam(Vector3(-8.6, 0.1, 2.6), 3.2)
+	_station(-7.6, 2.4, "Take a shower", ["Shower"])
+	_tube(-4.5, -1.0, 3.2, Color("ffe8c8"))
+	_tube(4.0, -1.5, 3.2, Color("ffe8c8"))
+	_tube(0, 4.2, 3.0, Color("ffe8c8"), 1.2)
+	_sign(0, 4.0, 4.9, "NO EXCUSES", 0.6, accent)
+	kit.graffiti(_wall(3).translated_local(Vector3(2.0, 1.4, 0)))
+	_duct(0)
+
+func _loft(owned: bool) -> void:
+	# the whole back wall is glass
+	_window(0, 0, 3.0, 20.0, 5.2, 24.0)
+	_window(3, -4.0, 3.0, 7.0, 5.2, 24.0)
+	_bed(-7.0, -4.8, 0, 2.8, _paint("39465e", 0.9))
+	_b(-9.2, 0, -6.2, 0.9, 0.9, 0.9, kit.dark)
+	kit.put(M.sphere(0.24), kit.glow(Color("ffc080"), 2.4), _at(-9.2, 1.2, -6.2), Kit.GLOW)
+	_lamp(-8.6, 1.9, -5.6, Color("ffb878"), 1.0, 6.0)
+	_rug(2.0, -3.4, 7.0, 4.6, "4a4038")
+	_bench(2.0, -1.2, PI, 4.6, _paint("6a5a48", 0.9))
+	_bench(5.6, -3.6, -PI / 2, 2.8, _paint("6a5a48", 0.9))
+	kit.put(M.rounded_box(2.4, 0.5, 1.1, 0.2, 0.06), kit.glass, _at(2.0, 0.0, -3.6), Kit.STRUCTURE)
+	_solid(2.0, -3.6, 2.4, 1.1, 0.6)
+	# kitchen island
+	_counter(6.4, 4.0, 4.6, _paint("c8c4bc", 0.12), _paint("40352c", 0.5))
+	for k in 3:
+		_stool(5.0 + k * 1.4, 5.5, _paint("6a5a48", 0.8))
+		_pendant(5.0 + k * 1.4, 3.7, 4.0, Color("ffc890"), 0.7, 5.0)
+	_b(10.0, 0, 3.0, 0.9, 3.4, 4.6, _paint("4a3c30", 0.4))
+	_solid(10.0, 3.0, 1.0, 4.6, 3.4)
+	# glass shower
+	_b(-9.0, 0, 1.6, 2.6, 0.12, 2.6, kit.steel)
+	kit.box(Vector3(2.6, 3.6, 0.05), kit.glass, _at(-9.0, 1.9, 0.3), Kit.STRUCTURE)
+	kit.put(M.cylinder(0.4, 0.4, 0.06, 20), kit.steel, _at(-9.2, 3.9, 1.6), Kit.STRUCTURE)
+	kit.steam(Vector3(-9.2, 0.2, 1.6), 3.0)
+	_lamp(-8.8, 3.6, 1.8, Color("b0e8ff"), 0.7, 4.0)
+	_solid(-9.0, 0.3, 2.6, 0.2, 3.6)
+	_plant(-4.6, -7.2, 2.6)
+	_plant(9.4, -7.4, 2.6)
+	_plant(-3.6, 7.2, 2.2)
+	kit.box(Vector3(20.0, 0.06, 0.08), kit.glow(Color("ffc890"), 1.6), _at(0, size.y - 0.35, -8.2), Kit.GLOW)
+	_lamp(0, 4.6, 0.5, Color("ffd8a8"), 1.4, 13.0)
+	if owned:
+		_station(-4.6, -4.4, "Go to bed", ["Sleep"])
+		stations[-1].stage = _sleeper(_at(-7.0, 0, -4.8), 0.9, -1.25, 1.475, 2.98, "39465e", [Vector3(3.6, 2.9, 3.4), Vector3(0.2, 1.1, -0.2)], 0.45)
+		_wardrobe(-7.0, 8.0, PI, 3.2)
+		_station(-7.0, 2.2, "Take a rain shower", ["Rain shower"])
+		_station(3.2, 5.8, "Order dinner", ["Order dinner"])
+		stations[-1].stage = {"kind": "solo", "look": SPOT + Vector3(3.2, 0, -4.0)}
+		_station(-1.2, -6.4, "Watch the skyline", ["Watch"])
+		stations[-1].stage = {"kind": "solo", "look": SPOT + Vector3(-1.2, 0, -20.0)}
+	else:
+		_person("crowd_c", 1.4, 3.2, 0.2, Color("303844"))
+		_station(-0.6, 3.6, "Talk to the agent", ["Buy the loft"])
+		kit.box(Vector3(2.4, 1.4, 0.08), kit.dark, _at(-2.6, 2.0, 1.2), Kit.STRUCTURE)
+		kit.text("FOR SALE\n2500", 0.42, kit.glow(accent, 1.8), _at(-2.6, 2.0, 1.27))
+		for s in [-1.0, 1.0]:
+			kit.bar(Vector3(-2.6 + s, 0, 1.2), Vector3(-2.6 + s, 2.6, 1.2), 0.04, kit.steel)
+
+# ---------- everyone else's buildings ----------
+func _store() -> void:
+	for k in 2:
+		_shelf(-3.4 + k * 3.4, -1.6, PI / 2, 5.0, 2.6, [0, 1][k], true)
+	_shelf(-1.0, -5.5, 0, 9.0, 3.4, 0)
+	for k in 3: # coolers
+		var z := -3.6 + k * 2.0
+		_b(-6.5, 0, z, 0.9, 3.4, 1.9, kit.steel)
+		kit.box(Vector3(0.03, 2.7, 1.6), kit.glow(Color("a8e8ff"), 0.6), _at(-6.03, 1.8, z), Kit.GLOW)
+		for r in 4:
+			for c in 5:
+				kit.put(M.cylinder(0.06, 0.09, 0.4, 8), kit.worn(Color.from_hsv(_rng.randf(), 0.6, 0.6), 0.3, 0.2, 0.0), _at(-5.95, 0.85 + r * 0.62, z - 0.6 + c * 0.3), Kit.LITTER)
+	_solid(-6.5, -1.6, 1.0, 6.0, 3.4)
+	_counter(4.6, 1.2, 3.6, _paint("8a8a80", 0.3), _paint("3c5a50"), -PI / 2)
+	_till(4.6, 1.8)
+	_person(_anyone(), 5.9, 1.2, -PI / 2, _coat())
+	_station(3.2, 1.2, "Buy something")
+	_tube(-2.4, 0.6, 3.0, Color("e8fff4"))
+	_tube(2.8, 0.6, 3.0, Color("e8fff4"))
+	kit.camera_(_wall(0).translated_local(Vector3(6.2, 0, 0)), 4.2)
+	kit.posters(_wall(2).translated_local(Vector3(4.0, 0.4, 0)))
+	_sign(3, 2.6, 3.6, "SNACKS", 0.6, accent)
+
+func _pawn() -> void:
+	_counter(0, -2.0, 8.6, kit.glass, _paint("4a3422"))
+	for k in 9: # bars over the counter
+		kit.bar(Vector3(-4.2 + k * 1.05, 1.65, -2.3), Vector3(-4.2 + k * 1.05, size.y, -2.3), 0.035, kit.rusty, Kit.STRUCTURE)
+	_person(_anyone(), 0.6, -3.5, 0.0, _coat())
+	_shelf(-3.0, -5.0, 0, 5.0, 3.4, 3)
+	_shelf(3.0, -5.0, 0, 5.0, 3.4, 3)
+	_shelf(-5.5, 1.6, PI / 2, 4.6, 3.0, 3)
+	for k in 5: # somebody's guitars and somebody's arms
+		var x := 1.4 + k * 0.8
+		var f := _wall(3).translated_local(Vector3(-x + 2.4, 3.0, 0.15))
+		if k % 2 == 0:
+			kit.put(M.cylinder(0.34, 0.34, 0.12, 18), kit.tarp, f * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, -0.4, 0)), Kit.STRUCTURE)
+			kit.box(Vector3(0.1, 1.2, 0.08), kit.dark, f.translated_local(Vector3(0, 0.35, 0)), Kit.STRUCTURE)
+		else:
+			kit.put(M.capsule(0.13, 0.8), kit.steel, f.translated_local(Vector3(0, 0.3, 0)), Kit.STRUCTURE)
+			kit.put(M.capsule(0.1, 0.8), kit.steel, f.translated_local(Vector3(0, -0.4, 0.08)), Kit.STRUCTURE)
+	_station(0.6, -0.6, "Look through the junk")
+	_crate(4.8, 3.8, 1.1)
+	_crate(4.8, 3.8, 0.8, 1.1)
+	_pendant(-2.4, 3.6, 0.8, Color("ffb060"), 1.8, 8.0)
+	_pendant(2.8, 3.6, 0.8, Color("ffb060"), 1.8, 8.0)
+	_lamp(0, 4.0, -3.8, Color("ffd0a0"), 1.0, 6.0)
+	_sign(0, 0, 4.2, "NO REFUNDS", 0.5, accent)
+
+func _pharmacy() -> void:
+	_counter(0, -2.2, 6.6, _paint("d8dcd8", 0.2), _paint("7c9c96"))
+	_till(2.2, -2.2)
+	_person("crowd_c", -0.4, -3.6, 0.0, Color("c8d0cc"))
+	_shelf(-2.9, -5.0, 0, 5.2, 3.6, 1)
+	_shelf(2.9, -5.0, 0, 5.2, 3.6, 0)
+	_shelf(-5.5, 1.0, PI / 2, 4.4, 2.8, 0)
+	_shelf(5.5, 0.6, -PI / 2, 4.0, 2.8, 1)
+	_station(-0.4, -0.8, "Talk to the pharmacist")
+	for a in 2: # green cross
+		kit.box(Vector3(1.2 if a else 0.36, 0.36 if a else 1.2, 0.08), kit.glow(Color("30ff80"), 2.0), _at(0, 4.0, -5.42), Kit.GLOW)
+	_bench(3.6, 4.6, PI, 2.6, kit.green)
+	_plant(-4.9, 4.6, 1.6)
+	_tube(-2.0, 0.6, 2.6, Color("e8fffa"))
+	_tube(2.4, 0.6, 2.6, Color("e8fffa"), 1.6)
+
+func _bar() -> void:
+	_counter(-1.0, -2.6, 9.0, _paint("3a2014", 0.18), _paint("4a2a1c"))
+	_shelf(-1.0, -5.5, 0, 9.0, 3.4, 1)
+	kit.box(Vector3(9.0, 0.06, 0.06), kit.glow(accent, 2.4), _at(-1.0, 3.6, -5.2), Kit.GLOW)
+	_lamp(-1.0, 3.4, -4.2, accent, 1.2, 7.0)
+	_person(_anyone(), -1.4, -4.1, 0.0, _coat())
+	for k in 6:
+		_stool(-4.8 + k * 1.5, -1.2, kit.tarp)
+	_station(1.4, -1.0, "Order a drink")
+	_person(_anyone(), -4.6, 0.4, 2.8, _coat())
+	for k in 2:
+		_bench(6.6, -3.0 + k * 4.0, -PI / 2, 3.0, kit.tarp)
+		_table(5.0, -3.0 + k * 4.0, 0.7)
+		_pendant(5.0, 3.2, -3.0 + k * 4.0, Color("ff8a48"), 1.2, 6.0)
+	_booth(6.6, 1.0, -PI / 2, 1.6)
+	# pool table
+	_b(-3.4, 1.15, 2.8, 3.6, 0.25, 2.0, kit.rusty)
+	_b(-3.4, 1.4, 2.8, 3.3, 0.03, 1.7, _paint("1c5a44", 0.95))
+	for s in [Vector2(-1.5, -0.7), Vector2(1.5, -0.7), Vector2(-1.5, 0.7), Vector2(1.5, 0.7)]:
+		_b(-3.4 + s.x, 0, 2.8 + s.y, 0.24, 1.15, 0.24, kit.dark)
+	for k in 7:
+		kit.put(M.sphere(0.06), kit.worn(Color.from_hsv(k / 7.0, 0.8, 0.7), 0.1, 0.0, 0.0), _at(-3.4 + _rng.randf_range(-1.3, 1.3), 1.49, 2.8 + _rng.randf_range(-0.6, 0.6)), Kit.LITTER)
+	_solid(-3.4, 2.8, 3.6, 2.0, 1.5)
+	_pendant(-3.4, 3.4, 2.8, Color("ffd090"), 1.4, 6.0)
+	_window(1, -1.4, 2.7, 3.0, 1.8, 1.0)
+	_sign(3, 3.4, 3.8, "COLD BEER", 0.5, accent)
+	kit.graffiti(_wall(2).translated_local(Vector3(-4.4, 0.8, 0)))
+
+## A small stage, a singer and people who came for the song.
+func _lounge() -> void:
+	kit.put(M.cylinder(3.0, 3.1, 0.4, 40), _paint("2c1016", 0.25), _at(-2.0, 0.2, -4.4), Kit.STRUCTURE)
+	kit.put(M.torus(3.0, 3.07), kit.glow(accent, 2.4), _at(-2.0, 0.36, -4.4), Kit.GLOW)
+	_solid(-2.0, -4.4, 5.4, 5.0, 0.6)
+	var red := _paint("7a1428", 0.85)
+	for k in 26: # curtain
+		kit.put(M.cylinder(0.2, 0.24, 4.6, 8), red, _at(-6.6 + k * 0.37, 2.3, -6.6 + 0.08 * (k % 2)), Kit.STRUCTURE)
+	_person("crowd_a", -2.0, -4.2, 0.0, Color("7a1428"), true)
+	kit.bar(Vector3(-2.0, 0.4, -3.4), Vector3(-2.0, 2.2, -3.4), 0.03, kit.steel)
+	kit.put(M.sphere(0.1), kit.steel, _at(-2.0, 2.25, -3.4))
+	_lamp(-2.0, 4.6, -2.6, Color("ffc8a0"), 2.6, 8.0)
+	_counter(5.6, -1.6, 7.0, _paint("2a0e14", 0.12, 0.3), _paint("4a1622"), -PI / 2)
+	_shelf(8.0, -1.6, -PI / 2, 6.0, 3.4, 1)
+	kit.box(Vector3(0.05, 0.06, 6.0), kit.glow(accent, 2.4), _at(7.6, 3.6, -1.6), Kit.GLOW)
+	_lamp(6.6, 3.6, -1.6, accent, 1.6, 8.0)
+	_person(_anyone(), 7.0, -1.6, -PI / 2, _coat())
+	for k in 4:
+		_stool(4.2, -4.0 + k * 1.5, red)
+	_station(4.0, 2.6, "Order a cocktail")
+	_booth(-7.4, 4.2, PI / 2, 1.7, -1.0)
+	for k in 2:
+		_bench(-7.4, 0.4 + k * 3.8, PI / 2, 3.0, red)
+		_table(-5.7, 0.4 + k * 3.8, 0.6)
+		_pendant(-5.7, 3.2, 0.4 + k * 3.8, Color("ff7a70"), 1.0, 5.0)
+	_person(_anyone(), -3.6, 2.2, PI - 0.3, _coat())
+	_person(_anyone(), -0.4, 0.6, PI + 0.2, _coat())
+	_sign(3, 1.0, 4.4, "LIVE EVERY NIGHT", 0.42, accent)
+
+## The Velvet Circuit: a cabaret with a stage, dancers in evening dress, tables in front and a bar along the side.
+func _revue() -> void:
+	var red := _paint("6a0f2a", 0.9)
+	var gold := kit.glow(Color("ffc070"), 2.4)
+	var mid := Vector3(-1.5, 0.72, -6.2)
+	# stage with footlights and a round step for the singer
+	_b(mid.x, 0, mid.z, 11.6, 0.7, 4.6, _paint("1c0a12", 0.2, 0.2))
+	kit.box(Vector3(11.4, 0.03, 4.4), _paint("38121f", 0.12, 0.25), _at(mid.x, 0.71, mid.z), Kit.STRUCTURE)
+	_solid(mid.x, mid.z, 11.8, 4.9, 0.9)
+	for k in 20:
+		kit.put(M.sphere(0.09), gold, _at(mid.x - 5.5 + k * 0.579, 0.52, mid.z + 2.34), Kit.GLOW)
+	for y in [0.16, 0.68]:
+		kit.box(Vector3(11.6, 0.05, 0.05), kit.glow(accent, 2.2), _at(mid.x, y, mid.z + 2.33), Kit.GLOW)
+	kit.put(M.cylinder(1.0, 1.1, 0.8, 32), _paint("1c0a12", 0.2, 0.2), _at(mid.x, 0.72 + 0.4, mid.z + Revue.STEP.z), Kit.STRUCTURE)
+	kit.put(M.torus(1.02, 1.08), gold, _at(mid.x, 0.72 + 0.77, mid.z + Revue.STEP.z), Kit.GLOW)
+	# curtain, and arches of light in front of it
+	for k in 34:
+		kit.put(M.cylinder(0.2, 0.25, 5.4, 8), red, _at(mid.x - 6.1 + k * 0.37, 3.3, -8.62 + 0.1 * (k % 2)), Kit.STRUCTURE)
+	for n in 3:
+		var c := kit.glow([Color("ff4a7a"), Color("c84aff"), Color("ffb060")][n], 2.0)
+		var prev := Vector3.ZERO
+		for k in 25:
+			var a := PI * k / 24.0
+			var p := Vector3(mid.x - cos(a) * (5.2 - n * 1.1), 0.75 + sin(a) * (4.6 - n * 0.95), -8.3 + n * 0.06)
+			if k:
+				kit.bar(prev, p, 0.05, c, Kit.GLOW)
+			prev = p
+	for s in [-1.0, 1.0]: # the drapes at the sides
+		for k in 7:
+			kit.put(M.cylinder(0.17, 0.3 + 0.02 * k, 5.6, 8), red, _at(mid.x + s * (6.1 - k * 0.17), 3.4, -8.1 + k * 0.62 * 0.5), Kit.STRUCTURE)
+	kit.box(Vector3(7.4, 0.95, 0.2), kit.dark, _at(mid.x, 5.95, -4.2), Kit.STRUCTURE)
+	kit.text("VELVET CIRCUIT", 0.62, kit.glow(Color("ff5a8a"), 2.6), _at(mid.x, 5.95, -4.08))
+	for k in 26:
+		for y in [5.42, 6.48]:
+			kit.put(M.sphere(0.06), gold, _at(mid.x - 3.75 + k * 0.3, y, -4.1), Kit.GLOW)
+	# lamps on a truss
+	var lamps := []
+	for y in [6.0, 6.35]:
+		kit.bar(Vector3(mid.x - 5.5, y, -1.6), Vector3(mid.x + 5.5, y, -1.6), 0.05, kit.steel, Kit.STRUCTURE)
+	for x in [-3.4, 0.0, 3.4]:
+		var at := Vector3(mid.x + x, 5.8, -1.6)
+		kit.put(M.cylinder(0.2, 0.26, 0.5, 16), kit.dark, Transform3D(Basis(Vector3.RIGHT, 0.7), at), Kit.STRUCTURE)
+		lamps.append(at - mid)
+	show = Revue.new()
+	add_child(show)
+	show.position = mid
+	show.build(lamps, _haze())
+	# tables; the one in the middle is kept free
+	for t in [[-6.6, -1.3, true], [-1.5, -1.3, false], [3.4, -1.3, true], [-6.6, 2.6, true], [3.4, 2.6, true]]:
+		_table(t[0], t[1], 0.55)
+		kit.put(M.cylinder(0.1, 0.07, 0.16, 12), kit.glow(Color("ff9a5a"), 2.6), _at(t[0], 1.42, t[1]), Kit.GLOW)
+		for s in [-1.0, 1.0]:
+			var f := _at(t[0] + s * 1.25, 0, t[1] + 0.35, PI + s * 0.16)
+			_club_chair(f, red)
+			var seat := {"kind": "seat", "at": Transform3D(f.basis, f.origin + SPOT), "top": 0.78,
+				"cam": [Vector3(s * 1.1, 3.3, -3.6), Vector3(s * 0.7, 2.2, 5.0)]}
+			if not t[2]:
+				seats.append(seat)
+			elif _rng.randf() < 0.75:
+				_guest(seat)
+		_lamp(t[0], 2.3, t[1], Color("ff9a6a"), 0.5, 3.6)
+	# bar
+	_counter(7.6, 2.2, 6.6, _paint("2a0e1c", 0.1, 0.4), _paint("481430"), -PI / 2)
+	_shelf(10.1, 2.2, -PI / 2, 6.0, 3.6, 1)
+	kit.box(Vector3(0.05, 0.06, 6.0), kit.glow(Color("ffb060"), 2.4), _at(9.7, 3.8, 2.2), Kit.GLOW)
+	for k in 3:
+		_stool(6.3, -0.2 + k * 1.5, red)
+	_person("crowd_j", 8.9, 2.6, -PI / 2, Color("5a1030"))
+	_lamp(8.4, 4.2, 2.2, Color("ff8a70"), 1.6, 7.5)
+	_lamp(0, 5.4, 5.0, Color("ff6a8a"), 1.1, 9.0)
+	_sign(3, -1.5, 4.6, "TWO SHOWS NIGHTLY", 0.36, Color("ffb060"))
+	# a sofa for two behind the tables, facing the stage
+	_bench(-2.9, 5.6, PI, 2.5, red)
+	_table(-2.9, 4.0, 0.55)
+	_booth(-2.9, 5.6, PI, 1.6)
+	booth.view = [SPOT + Vector3(-1.7, 3.1, 8.3), SPOT + Vector3(-1.9, 1.7, -5.0)]
+	_station(6.0, 4.9, "Order a cocktail", ["Order"])
+	_station(-1.5, 1.1, "Take a table", ["Watch"])
+	stations[-1].stage = seats[0]
+	_station(1.0, -2.8, "Tip the dancers", ["Tip"])
+	stations[-1].stage = {"kind": "stage", "at": Transform3D(Basis(Vector3.UP, PI), SPOT + Vector3(1.0, 0, -2.8)), "cam": [SPOT + Vector3(-5.0, 3.2, 0.2), SPOT + Vector3(0.0, 2.1, -4.4)]}
+
+func _club_chair(f: Transform3D, pad: Dictionary) -> void:
+	kit.box(Vector3(0.85, 0.3, 0.8), kit.dark, f.translated_local(Vector3(0, 0.36, 0)), Kit.STRUCTURE)
+	kit.put(M.rounded_box(1.0, 0.28, 0.95, 0.12, 0.09), pad, f.translated_local(Vector3(0, 0.64, 0)), Kit.STRUCTURE)
+	kit.put(M.rounded_box(1.1, 1.0, 0.26, 0.12, 0.1), pad, f.translated_local(Vector3(0, 0.85, -0.5)), Kit.STRUCTURE)
+	for s in [-1.0, 1.0]:
+		kit.put(M.rounded_box(0.2, 0.62, 0.9, 0.09, 0.08), pad, f.translated_local(Vector3(s * 0.58, 0.75, -0.05)), Kit.STRUCTURE)
+	_solid_at(Transform3D(Basis(), f.origin), 1.35, 1.25, 1.5)
+
+## Where a person stands who sits in this seat: their feet, seen from the chair.
+static func sitting(seat: Dictionary) -> Transform3D:
+	return seat.at.translated_local(Vector3(0, seat.top - 0.72, 0.72))
+
+## Somebody in a chair, watching the stage.
+func _guest(seat: Dictionary) -> void:
+	var p := Person.new()
+	add_child(p)
+	p.setup(_anyone(), _coat(), accent)
+	p.global_transform = sitting(seat)
+	p.act("Sit idle (chair)", _rng.randf_range(0.8, 1.1))
+	_guests.append({"node": p, "claps": _rng.randf() < 0.8, "late": _rng.randf_range(-0.3, 0.3)})
+
+## Reception of a themed hotel: a fish tank, a wall of room panels and a clerk who asks nothing.
+func _hotel() -> void:
+	_counter(0, -3.6, 5.0, _paint("e0c8cc", 0.15), _paint("8a4458", 0.4))
+	_person(_anyone(), 0, -4.8, 0.0, _coat())
+	_till(1.4, -3.6)
+	_station(0, -2.0, "Ask for a quiet room")
+	_cabin("sea")
+	var wall := _wall(0)
+	for a in 6: # one lit panel for every room
+		for b in 2:
+			var c: Color = kit.pick([Color("ff7a9a"), Color("ffb070"), Color("9a8aff"), Color("6ad0ff")])
+			var p := wall.translated_local(Vector3((a - 2.5) * 1.5, 2.3 + b * 1.05, 0.08))
+			kit.box(Vector3(1.35, 0.92, 0.1), kit.dark, p, Kit.STRUCTURE)
+			kit.box(Vector3(1.2, 0.76, 0.04), kit.glow(c, 0.9 if _rng.randf() < 0.7 else 0.08), p.translated_local(Vector3(0, 0, 0.06)), Kit.GLOW)
+	kit.text("HOTEL", 0.6, kit.glow(accent, 2.2), wall.translated_local(Vector3(0, 4.35, 0.1)))
+	# fish tank along one side
+	_b(-6.2, 0, 0.4, 1.1, 0.9, 5.0, _paint("5a2438", 0.4))
+	kit.box(Vector3(0.9, 1.5, 4.8), kit.glow(Color("1a6a9a"), 0.7), _at(-6.2, 1.7, 0.4), Kit.GLOW)
+	_b(-6.2, 2.5, 0.4, 1.1, 0.14, 5.0, kit.steel)
+	for k in 14:
+		kit.put(M.sphere(1.0), kit.glow(Color("ffa040") if k % 3 else Color("ff6a9a"), 1.6), Transform3D(Basis.from_scale(Vector3(0.03, 0.07, 0.15)), Vector3(-5.72, _rng.randf_range(1.2, 2.3), _rng.randf_range(-1.7, 2.5))), Kit.GLOW)
+	_solid(-6.2, 0.4, 1.1, 5.0, 2.6)
+	_lamp(-5.0, 2.2, 0.4, Color("60b8ff"), 1.0, 6.0)
+	_bench(6.1, 0.0, -PI / 2, 3.2, _paint("a04a64", 0.85))
+	_plant(6.0, 3.2, 1.8)
+	_plant(-6.0, -4.6, 1.8)
+	_rug(0.4, 1.4, 5.0, 4.0, "7a2c44")
+	_pendant(0.4, 3.6, 1.4, Color("ffc0b0"), 2.2, 10.0)
+	_pendant(3.8, 3.4, -2.6, Color("ffa0a8"), 1.2, 6.0)
+
+func _karaoke() -> void:
+	# a lit stage at the back, with the words on the big screen
+	_b(0, 0, -4.6, 8.0, 0.35, 2.4, kit.dark)
+	kit.box(Vector3(8.0, 0.05, 0.05), kit.glow(accent, 2.6), _at(0, 0.32, -3.38), Kit.GLOW)
+	_solid(0, -4.8, 8.0, 2.4, 0.6)
+	kit.box(Vector3(6.6, 2.6, 0.12), kit.dark, _wall(0).translated_local(Vector3(0, 2.9, 0.1)), Kit.STRUCTURE)
+	kit.box(Vector3(6.3, 2.3, 0.04), kit.glow(Color("3a1a8a"), 0.9), _wall(0).translated_local(Vector3(0, 2.9, 0.18)), Kit.GLOW)
+	kit.text("AND THE RAIN KNOWS", 0.4, kit.glow(Color("ffffff"), 1.6), _wall(0).translated_local(Vector3(0, 3.2, 0.24)))
+	kit.text("MY NAME TONIGHT", 0.4, kit.glow(Color("ffd050"), 1.8), _wall(0).translated_local(Vector3(0, 2.5, 0.24)))
+	for s in [-1.0, 1.0]:
+		for k in 2:
+			_b(s * 4.9, k * 1.3, -4.9, 1.2, 1.25, 1.1, kit.plastic)
+			kit.put(M.cylinder(0.4, 0.34, 0.06, 20), kit.dark, _at(s * 4.9, 0.62 + k * 1.3, -4.33) * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3.ZERO), Kit.STRUCTURE)
+		_solid(s * 4.9, -4.9, 1.2, 1.1, 2.6)
+		_bench(s * 6.0, 0.2, -s * PI / 2, 5.0, _paint("6a2a8a", 0.8))
+		_lamp(s * 3.6, 4.0, 0.0, accent if s > 0 else Color("50c8ff"), 1.6, 8.0)
+	_table(3.7, 0.2, 0.7)
+	_table(-3.7, 0.2, 0.7)
+	_person(_anyone(), 1.4, -2.3, 0.2, _coat(), true)
+	_person(_anyone(), -1.6, -1.6, PI, _coat())
+	_station(0, 0.4, "Pick a song")
+	_lamp(0, 4.2, -2.6, Color("ffd0ff"), 2.0, 8.0)
+	kit.put(M.sphere(0.4), kit.steel, _at(0, 4.1, -1.6), Kit.STRUCTURE)
+	kit.bar(Vector3(0, 4.1, -1.6), Vector3(0, size.y, -1.6), 0.02, kit.dark)
+	_sign(1, 0.0, 3.9, "NO CRYING", 0.4, accent)
+
+## One room, one family, one ring to cook on.
+func _shack() -> void:
+	_bed(-3.0, -2.6, 0, 2.2, kit.pick([kit.tarp, kit.green, kit.card]))
+	_b(3.0, 0, -3.5, 2.6, 1.4, 0.9, kit.rusty)
+	_solid(3.0, -3.5, 2.6, 0.9, 1.5)
+	kit.put(M.cylinder(0.34, 0.3, 0.4, 16), kit.steel, _at(2.6, 1.62, -3.5), Kit.STRUCTURE)
+	kit.put(M.torus(0.2, 0.32), kit.glow(Color("ff6a20"), 3), _at(2.6, 1.43, -3.5), Kit.GLOW)
+	_lamp(2.6, 2.4, -2.8, Color("ff9040"), 1.0, 5.0)
+	_person(_anyone(), 2.2, -1.9, 0.0, _coat())
+	_station(1.6, 0.4, "Accept some soup")
+	_table(-1.5, 0.5, 0.6)
+	_chair(-2.8, 0.5, PI / 2, kit.rusty)
+	_rug(-1.2, 0.5, 3.4, 2.8, "4a3a2a")
+	kit.boxes(-3.6, 2.4, 5)
+	_b(3.9, 0, 1.6, 0.9, 1.2, 1.8, kit.card)
+	_solid(3.9, 1.6, 0.9, 1.8, 1.2)
+	kit.box(Vector3(0.7, 0.55, 0.5), kit.plastic, _at(3.9, 1.5, 1.6, -PI / 2), Kit.STRUCTURE)
+	kit.box(Vector3(0.58, 0.42, 0.03), kit.glow(Color("80a8ff"), 1.0), _at(3.63, 1.5, 1.6, -PI / 2), Kit.GLOW)
+	kit.bar(Vector3(-4.6, 3.1, -0.4), Vector3(4.6, 3.0, -0.4), 0.012, kit.cable_mat)
+	for k in 5:
+		kit.box(Vector3(0.6, 0.8, 0.03), kit.pick([kit.tarp, kit.paper, kit.green]), _at(-3.4 + k * 0.9, 2.65, -0.4))
+	_pendant(-1.2, 2.9, 0.5, Color("ffb060"), 1.8, 8.0)
+	kit.posters(_wall(1).translated_local(Vector3(-1.4, 0.4, 0)))
+	_window(3, -0.4, 2.3, 1.4, 1.1, 1.0)
+
+func _capsules() -> void:
+	for side in [1, 3]: # two storeys of sleeping capsules
+		var f := _wall(side)
+		for row in 2:
+			for k in 5:
+				var p := f.translated_local(Vector3((k - 2) * 2.3 + (0.8 if side == 1 else -0.8), 0.95 + row * 2.1, 0.55))
+				kit.put(M.rounded_box(2.2, 1.95, 1.1, 0.16, 0.08), _paint("b0a898", 0.4), p.translated_local(Vector3(0, -0.95, 0)), Kit.STRUCTURE)
+				var open := _rng.randf() < 0.55
+				kit.box(Vector3(1.7, 1.4, 0.06), kit.dark, p.translated_local(Vector3(0, 0, 0.55)), Kit.STRUCTURE)
+				if open:
+					kit.box(Vector3(1.55, 1.25, 0.02), kit.glow(kit.pick([Color("ffb060"), Color("ff9a60"), Color("80c8ff")]), 0.55), p.translated_local(Vector3(0, 0, 0.59)), Kit.GLOW)
+					kit.put(M.rounded_box(1.5, 0.25, 0.1, 0.04, 0.04), _paint("cfc8bc", 0.95), p.translated_local(Vector3(0, -0.6, 0.62)), Kit.STRUCTURE)
+				else:
+					for s in 7:
+						kit.box(Vector3(1.55, 0.13, 0.04), _paint("8a8272", 0.8), p.translated_local(Vector3(0, 0.55 - s * 0.18, 0.6)))
+				kit.text(str(row * 5 + k + (1 if side == 1 else 11)), 0.2, kit.glow(accent, 1.8), p.translated_local(Vector3(-0.95, 0.72, 0.6)))
+		for k in 3:
+			var lx := (k - 1) * 4.6
+			for s in [-0.25, 0.25]:
+				kit.bar(f * Vector3(lx + s, 0, 1.3), f * Vector3(lx + s, 3.4, 1.2), 0.035, kit.steel)
+			for r in 6:
+				kit.bar(f * Vector3(lx - 0.25, 0.5 + r * 0.5, 1.28), f * Vector3(lx + 0.25, 0.5 + r * 0.5, 1.28), 0.025, kit.steel)
+		_solid(f.origin.x + f.basis.z.x * 0.65, 0.0, 1.3, size.z - 2.2, 4.4)
+	_counter(0, -5.4, 3.6, _paint("8a8478", 0.3), _paint("3a4454"))
+	_person(_anyone(), 0, -6.4, 0.0, _coat())
+	_station(0, -3.9, "Rent a capsule")
+	_cabin("pod")
+	_tube(0, -1.6, 2.0, Color("ffe0b8"))
+	_tube(0, 3.0, 2.0, Color("ffe0b8"), 1.4)
+	_sign(0, 0, 4.2, "QUIET PLEASE", 0.45, accent)
+
+func _arcade() -> void:
+	var spots := []
+	for k in 5:
+		spots.append([-6.6, -4.6 + k * 1.9, PI / 2])
+		spots.append([6.6, -4.6 + k * 1.9, -PI / 2])
+	for k in 4:
+		spots.append([-2.9 + k * 1.95, -5.6, 0.0])
+	for k in 3:
+		spots.append([-1.9 + k * 1.9, 0.2, 0.0])
+	for s in spots:
+		var f := _at(s[0], 0, s[1], s[2])
+		var c := Color.from_hsv(_rng.randf(), 0.75, 1.0)
+		var body := kit.worn(c.darkened(0.72), 0.35, 0.1, 0.0)
+		kit.box(Vector3(1.3, 1.5, 1.2), body, f.translated_local(Vector3(0, 0.75, 0)), Kit.STRUCTURE)
+		kit.box(Vector3(1.3, 1.5, 0.7), body, f.translated_local(Vector3(0, 2.2, -0.25)), Kit.STRUCTURE)
+		kit.box(Vector3(1.05, 0.95, 0.03), kit.glow(c, 0.65), f * Transform3D(Basis(Vector3.RIGHT, -0.18), Vector3(0, 2.1, 0.13)), Kit.GLOW)
+		for k in 5: # something is happening on the screen
+			kit.box(Vector3(_rng.randf_range(0.08, 0.35), _rng.randf_range(0.05, 0.14), 0.02), kit.glow(Color.from_hsv(_rng.randf(), 0.5, 1.0), 2.2), f * Transform3D(Basis(Vector3.RIGHT, -0.18), Vector3(_rng.randf_range(-0.35, 0.35), 2.1 + _rng.randf_range(-0.32, 0.32), 0.16)), Kit.GLOW)
+		kit.box(Vector3(1.3, 0.34, 0.8), kit.glow(c, 1.6), f.translated_local(Vector3(0, 3.1, -0.2)), Kit.GLOW)
+		kit.box(Vector3(1.25, 0.08, 0.55), kit.dark, f * Transform3D(Basis(Vector3.RIGHT, 0.2), Vector3(0, 1.52, 0.42)), Kit.STRUCTURE)
+		kit.bar(f * Vector3(-0.3, 1.55, 0.45), f * Vector3(-0.3, 1.78, 0.45), 0.025, kit.steel)
+		kit.put(M.sphere(0.06), kit.tarp, f.translated_local(Vector3(-0.3, 1.8, 0.45)), Kit.STRUCTURE)
+		_solid_at(f, 1.3, 1.4, 3.2)
+	_station(-1.9, 1.9, "Play a machine")
+	stations[-1].stage = {"kind": "solo", "look": SPOT + Vector3(-1.9, 0, 0.2), "stand": SPOT + Vector3(-1.9, 0, 1.45)}
+	_person(_anyone(), 1.9, 1.7, PI, _coat())
+	_person(_anyone(), 4.9, -2.6, PI / 2, _coat())
+	_lamp(-3.6, 3.6, -1.5, Color("ff50c0"), 1.6, 9.0)
+	_lamp(3.6, 3.6, -1.5, Color("50a0ff"), 1.6, 9.0)
+	_lamp(0, 3.6, 4.0, Color("a060ff"), 1.2, 8.0)
+	for k in 5:
+		kit.box(Vector3(size.x - 1.0, 0.05, 0.05), kit.glow(Color.from_hsv(0.6 + k * 0.08, 0.8, 1.0), 1.8), _at(0, size.y - 0.2, -4.6 + k * 2.3), Kit.GLOW)
+
+func _laundry() -> void:
+	for side in [1, 3]:
+		var f := _wall(side)
+		for k in 5:
+			for row in 2:
+				var p := f.translated_local(Vector3((k - 2) * 1.55 + (0.9 if side == 1 else -0.9), 0.95 + row * 1.75, 0.6))
+				kit.put(M.rounded_box(1.45, 1.65, 1.2, 0.08, 0.05), kit.steel if row == 0 else _paint("b0b4ae", 0.3, 0.2), p.translated_local(Vector3(0, -0.85, 0)), Kit.STRUCTURE)
+				var eye := p * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, -0.05, 0.6))
+				kit.put(M.torus(0.42, 0.54), kit.dark, eye, Kit.STRUCTURE)
+				kit.put(M.cylinder(0.43, 0.43, 0.04, 20), kit.glow(Color("80d0ff"), 0.35) if _rng.randf() < 0.5 else kit.glass, eye, Kit.GLOW)
+				kit.box(Vector3(0.4, 0.1, 0.03), kit.glow(accent, 1.8), p.translated_local(Vector3(0.3, 0.62, 0.61)), Kit.GLOW)
+		_solid(f.origin.x + f.basis.z.x * 0.65, 0.9 * (-1.0 if side == 1 else -1.0), 1.4, 8.0, 3.6)
+	_b(0, 0, -1.2, 1.6, 1.4, 3.4, _paint("8a9a98", 0.4))
+	_solid(0, -1.2, 1.6, 3.4, 1.4)
+	for k in 4:
+		kit.box(Vector3(0.7, 0.2, 0.5), [kit.tarp, kit.green, kit.paper, kit.dark][k], _at(_rng.randf_range(-0.3, 0.3), 1.5, -2.5 + k * 0.8, _rng.randf_range(-0.4, 0.4)), Kit.STRUCTURE)
+	_station(0, 1.6, "Run a wash")
+	stations[-1].stage = {"kind": "solo", "look": SPOT + Vector3(9.0, 0, -0.3), "stand": SPOT + Vector3(4.3, 0, -0.3)}
+	_person(_anyone(), -2.4, -3.8, 0.4, _coat())
+	_bench(0, -4.8, 0, 4.4, kit.green)
+	_tube(-2.0, 0, 2.6, Color("f0fff8"))
+	_tube(2.0, 0, 2.6, Color("f0fff8"))
+	_sign(0, 0, 3.6, "WASH 12", 0.6, accent)
+	kit.posters(_wall(2).translated_local(Vector3(3.8, 0.4, 0)))
+	_pipes(-5.0)
+
+func _flat() -> void:
+	# somebody's one-room flat, door left on the latch
+	_bed(-4.2, -3.8, 0, 2.4, kit.pick([kit.tarp, kit.green]))
+	_window(0, 0.6, 2.6, 3.8, 2.2, 7.0)
+	_counter(4.9, -3.0, 4.4, _paint("8a7a60", 0.4), _paint("6a6a50"), -PI / 2)
+	_b(5.4, 0, 0.3, 1.0, 3.2, 1.2, _paint("b0b0a0", 0.35))
+	_solid(5.4, 0.3, 1.0, 1.2, 3.2)
+	_shelf(5.7, -3.0, -PI / 2, 4.0, 0.8, 3)
+	solids.pop_back()
+	_rug(0, 0.4, 4.4, 3.6, "5a2c2c")
+	_table(0.2, 0.2, 0.9)
+	_chair(-1.3, 0.2, PI / 2, kit.rusty)
+	_chair(1.7, 0.2, -PI / 2, kit.rusty)
+	_bench(-5.3, 1.8, PI / 2, 3.2, _paint("5a5040", 0.95))
+	_b(-2.8, 0, 5.4, 2.0, 0.9, 0.8, kit.dark)
+	kit.box(Vector3(1.6, 1.0, 0.12), kit.dark, _at(-2.8, 1.5, 5.4, PI), Kit.STRUCTURE)
+	kit.box(Vector3(1.45, 0.85, 0.03), kit.glow(Color("70a0ff"), 0.9), _at(-2.8, 1.5, 5.32, PI), Kit.GLOW)
+	_solid(-2.8, 5.4, 2.0, 0.9, 1.9)
+	_lamp(-2.8, 1.8, 4.2, Color("70a0ff"), 0.8, 5.0)
+	_person(_anyone(), 1.6, -1.8, 0.3, _coat())
+	_station(0.4, 2.2, "Sit with your neighbour")
+	kit.bar(Vector3(-5.8, 3.7, -1.2), Vector3(5.8, 3.6, -1.2), 0.012, kit.cable_mat)
+	for k in 5:
+		var h := _rng.randf_range(0.7, 1.1)
+		kit.box(Vector3(0.6, h, 0.03), kit.pick([kit.tarp, kit.paper, kit.green, kit.dark]), _at(-4.0 + k * 1.0, 3.65 - h * 0.5, -1.2))
+	_pendant(0.2, 3.4, 0.2, Color("ffb878"), 2.0, 9.0)
+	_plant(3.0, -5.2, 1.4)
+	kit.posters(_wall(3).translated_local(Vector3(3.6, 0.4, 0)))
+	kit.boxes(4.8, 4.4, 4)
+
+func _lobby() -> void:
+	_counter(0, -4.0, 5.0, _paint("c0c8d0", 0.12), _paint("262b32", 0.25, 0.4))
+	_person("crowd_c", 0, -5.4, 0.0, Color("2a2e36"))
+	_station(0, -2.5, "Ask for an appointment")
+	kit.screen(_wall(0).translated_local(Vector3(0, 4.0, -0.1)), 6.6, 3.0, _rng.randi_range(1, 2))
+	for s in [-1.0, 1.0]: # lifts either side
+		var f := _wall(0).translated_local(Vector3(s * 6.4, 0, 0))
+		kit.box(Vector3(2.6, 4.0, 0.12), kit.dark, f.translated_local(Vector3(0, 2.0, 0.06)), Kit.STRUCTURE)
+		for e in [-1.0, 1.0]:
+			kit.box(Vector3(1.05, 3.6, 0.06), kit.steel, f.translated_local(Vector3(e * 0.54, 1.8, 0.14)), Kit.STRUCTURE)
+		kit.text(["12", "47"][0 if s < 0 else 1], 0.4, kit.glow(accent, 2.2), f.translated_local(Vector3(0, 4.35, 0.1)))
+		for k in 3: # turnstiles
+			_b(s * (3.4 + k * 1.7), 0, -1.6, 0.35, 1.7, 1.4, kit.steel)
+			kit.box(Vector3(0.36, 0.04, 1.2), kit.glow(Color("40ff90") if k % 2 else Color("ff4040"), 2.0), _at(s * (3.4 + k * 1.7), 1.72, -1.6), Kit.GLOW)
+			_solid(s * (3.4 + k * 1.7), -1.6, 0.4, 1.4, 1.7)
+		_bench(s * 7.6, 3.4, -s * PI / 2, 3.6, _paint("30363e", 0.8))
+		_plant(s * 7.8, 6.0, 2.2)
+	kit.put(M.cylinder(1.4, 1.5, 0.4, 32), kit.dark, _at(-4.2, 0.2, 3.2), Kit.STRUCTURE)
+	var art := M.add(self, M.torus(0.7, 1.05), M.pbr(Color("a8b0b8"), 0.12, 1.0), Vector3(-4.2, 2.1, 3.2))
+	art.rotation = Vector3(PI / 2, 0.6, 0)
+	_solid(-4.2, 3.2, 2.6, 2.6, 1.0)
+	_person(_anyone(), 4.4, 3.6, -2.0, Color("40444c"))
+	_tube(-4.4, 0.6, 4.4, Color("e0ecff"))
+	_tube(4.4, 0.6, 4.4, Color("e0ecff"))
+	_window(1, 2.0, 3.2, 5.0, 4.0, 1.0)
+
+func _servers() -> void:
+	for r in 4:
+		for k in 5:
+			_rack(-5.2 + r * 3.45, -5.6 + k * 1.15, PI / 2 if r % 2 == 0 else -PI / 2)
+	for r in 2:
+		kit.box(Vector3(0.3, 0.02, 7.0), kit.glow(Color("40a0ff"), 1.4), _at(-3.5 + r * 6.9, 0.02, -3.2), Kit.GLOW)
+		_lamp(-3.5 + r * 6.9, 3.6, -2.6, Color("60b0ff"), 1.4, 8.0)
+	_screen_desk(5.6, 4.4, -PI / 2, accent)
+	_person(_anyone(), 4.0, 3.4, -2.4, _coat())
+	_station(-1.6, 3.4, "Rest in the warm aisle")
+	stations[-1].stage = {"kind": "solo", "look": SPOT + Vector3(-1.6, 0, 9.0)}
+	_tube(0, 4.6, 3.0, Color("d8ecff"), 1.4)
+	_duct(-1.8)
+	_duct(1.8)
+	for k in 9:
+		kit.cable(Vector3(-6.8 + k * 1.6, size.y - 0.3, -6.6), Vector3(-6.4 + k * 1.6, size.y - 0.3, 3.0), 0.3, 0.05)
+	_sign(3, 4.0, 3.8, "COLD AISLE", 0.4, accent)
+
+func _workshop() -> void:
+	# a flyer up on stands
+	var paint := kit.pick([kit.tarp, kit.green, kit.steel]) as Dictionary
+	kit.put(M.sphere(1.0), paint, _at(-1.6, 2.1, -2.2) * Transform3D(Basis.from_scale(Vector3(3.0, 0.62, 1.4)), Vector3.ZERO), Kit.STRUCTURE)
+	kit.put(M.sphere(1.0), kit.glass, _at(-1.2, 2.5, -2.2) * Transform3D(Basis.from_scale(Vector3(1.4, 0.65, 1.0)), Vector3.ZERO), Kit.STRUCTURE)
+	for sx in [-1.8, 1.8]:
+		for sz in [-0.8, 0.8]:
+			_b(-1.6 + sx, 0, -2.2 + sz, 0.3, 1.8, 0.3, kit.yellow)
+			kit.put(M.torus(0.35, 0.62), kit.steel, _at(-1.6 + sx, 1.75, -2.2 + sz * 1.9), Kit.STRUCTURE)
+	_solid(-1.6, -2.2, 5.6, 3.4, 2.7)
+	kit.box(Vector3(0.05, 0.05, 1.4), kit.glow(Color("40c0ff"), 2.0), _at(-1.6, 1.3, -2.2), Kit.GLOW)
+	_counter(4.8, -5.4, 5.4, kit.rusty, kit.green)
+	kit.box(Vector3(5.0, 1.8, 0.06), kit.dark, _wall(0).translated_local(Vector3(4.8, 2.9, 0.05)), Kit.STRUCTURE)
+	for k in 12: # tools on the board
+		kit.box(Vector3(0.09, _rng.randf_range(0.5, 1.1), 0.06), kit.steel if k % 3 else kit.tarp, _wall(0).translated_local(Vector3(2.7 + k * 0.38, 2.9 + _rng.randf_range(-0.2, 0.2), 0.12)))
+	_shelf(-7.5, -2.0, PI / 2, 5.4, 3.8, 3)
+	_person("crowd_e", 3.4, -2.8, -1.4, Color("6e6a28"))
+	_station(3.0, -0.8, "Lend a hand")
+	kit.barrels(6.4, 1.4, 4)
+	for k in 3:
+		kit.put(M.torus(0.35, 0.7), kit.plastic, _at(-6.6, 0.18 + k * 0.33, 3.8), Kit.STRUCTURE)
+	_solid(-6.6, 3.8, 1.4, 1.4, 1.2)
+	_crate(6.8, 4.8, 1.1)
+	_tube(-3.0, 0.4, 3.0, Color("ffe0b0"))
+	_tube(3.6, 0.4, 3.0, Color("ffe0b0"))
+	_lamp(-1.6, 0.8, -2.2, Color("40c0ff"), 0.8, 4.0)
+	_pipes(-5.6)
+	kit.graffiti(_wall(3).translated_local(Vector3(-3.0, 1.4, 0)))
+
+func _warehouse() -> void:
+	for r in 2:
+		for k in 2:
+			_shelf(-5.4 + r * 5.4, -4.6 + k * 4.8, PI / 2, 4.4, 5.0, 2, true)
+	for k in 4:
+		_crate(5.6 + (k % 2) * 1.5, -6.6 + (k / 2) * 1.6, 1.35)
+	_crate(5.7, -6.5, 1.2, 1.35)
+	_crate(7.0, -5.0, 1.1, 1.35)
+	# forklift
+	_b(5.0, 0.3, 0.0, 1.5, 1.0, 2.2, kit.yellow)
+	_b(5.0, 1.3, 0.5, 1.4, 0.15, 1.0, kit.dark)
+	for s in [-0.6, 0.6]:
+		_b(5.0 + s, 0.2, -1.3, 0.12, 3.6, 0.14, kit.steel)
+		_b(5.0 + s * 0.7, 0.12, -2.1, 0.2, 0.08, 1.6, kit.steel)
+		for z in [-0.75, 0.75]:
+			kit.put(M.cylinder(0.32, 0.32, 0.24, 16), kit.plastic, _at(5.0 + s * 1.3, 0.32, z) * Transform3D(Basis(Vector3.BACK, PI / 2), Vector3.ZERO), Kit.STRUCTURE)
+	_solid(5.0, -0.3, 1.8, 3.6, 2.4)
+	_person("crowd_e", 3.0, 3.6, 0.6, Color("6e6a28"))
+	_station(1.6, 5.0, "Shift some crates")
+	for k in 2:
+		_pendant(-2.7, 5.4, -3.0 + k * 6.0, Color("ffd8a0"), 2.6, 11.0)
+	_pendant(5.0, 5.4, 1.6, Color("ffd8a0"), 2.4, 10.0)
+	for s in [-1.0, 1.0]:
+		kit.box(Vector3(0.12, 0.02, 12.0), kit.yellow, _at(2.4 + s * 1.2, 0.02, 0), Kit.LITTER)
+	_duct(0)
+	kit.litter(1, 2, 4.0, 14, 0.02)
+
+func _farm() -> void:
+	var skins := [_paint("3a8a40", 0.7), _paint("6a9a30", 0.7), _paint("7a3050", 0.7)]
+	for r in 3:
+		var x: float = [-5.4, -2.2, 2.6][r]
+		for level in 3:
+			var y := 0.7 + level * 1.3
+			_b(x, y, -1.8, 1.6, 0.22, 8.4, _paint("c0c6c8", 0.4))
+			kit.box(Vector3(0.12, 0.05, 8.0), kit.glow(Color("ff3fc0"), 2.6), _at(x - 0.4, y + 1.2, -1.8), Kit.GLOW)
+			kit.box(Vector3(0.12, 0.05, 8.0), kit.glow(Color("a050ff"), 2.6), _at(x + 0.4, y + 1.2, -1.8), Kit.GLOW)
+			for k in 11:
+				_leaves(Vector3(x + _rng.randf_range(-0.4, 0.4), y + 0.2, -5.6 + k * 0.76), 0.7, 12, skins[(r + level) % 3])
+		for sx in [-0.8, 0.8]:
+			for k in 3:
+				_b(x + sx, 0, -5.9 + k * 4.1, 0.1, 4.6, 0.1, kit.steel)
+		_solid(x, -1.8, 1.8, 8.6, 4.6)
+		_lamp(x + 2.0, 3.0, -1.8, Color("ff60c8"), 1.8, 8.0)
+	_person(_anyone(), 5.8, 3.0, -2.4, Color("22707f"))
+	_station(1.6, 4.0, "Buy something fresh")
+	_counter(6.2, 4.6, 2.4, kit.steel, _paint("6a8a6a"), -PI / 2)
+	for s in [-6.9, 6.9]:
+		kit.put(M.cylinder(0.75, 0.75, 3.0, 24), _paint("4a7a9a", 0.3), _at(s, 1.5, -5.6), Kit.STRUCTURE)
+		_solid(s, -5.6, 1.5, 1.5, 3.0)
+	_tube(0, 5.0, 3.0, Color("fff0e0"), 1.2)
+	_pipes(-6.2)
+	kit.steam(Vector3(-2.8, 0.1, -2.0), 2.6)
+
+func _shrine() -> void:
+	# altar with an old service robot where the statue used to be
+	_b(0, 0, -5.4, 6.4, 0.6, 2.4, _paint("5a1c18", 0.3))
+	_b(0, 0.6, -5.8, 3.6, 1.0, 1.4, _paint("6a4a1c", 0.3, 0.4))
+	_solid(0, -5.4, 6.4, 2.4, 2.4)
+	var gold := kit.worn(Color("c89a3a"), 0.28, 0.85, 0.1)
+	kit.put(M.sphere(0.75), gold, _at(0, 2.2, -5.9) * Transform3D(Basis.from_scale(Vector3(1.15, 1.0, 0.8)), Vector3.ZERO), Kit.STRUCTURE)
+	kit.put(M.rounded_box(0.8, 0.8, 0.7, 0.2, 0.15), gold, _at(0, 3.0, -5.9), Kit.STRUCTURE)
+	for s in [-1.0, 1.0]:
+		kit.put(M.sphere(0.08), kit.glow(Color("ff9040"), 4), _at(s * 0.18, 3.45, -5.54), Kit.GLOW)
+		kit.bar(Vector3(s * 0.8, 2.4, -5.8), Vector3(s * 0.35, 1.75, -5.2), 0.14, gold, Kit.STRUCTURE, 10)
+		for k in 3: # columns down the hall
+			var z := -3.4 + k * 3.4
+			kit.put(M.cylinder(0.32, 0.36, size.y, 18), _paint("7a201a", 0.35), _at(s * 4.0, size.y * 0.5, z), Kit.STRUCTURE)
+			kit.put(M.sphere(0.32), kit.glow(Color("ff6030"), 1.6), _at(s * 4.0, 3.5, z + 0.7), Kit.GLOW)
+			_solid(s * 4.0, z, 0.8, 0.8, size.y)
+		_lamp(s * 3.2, 3.2, -0.6, Color("ff8040"), 1.8, 8.0)
+	kit.put(M.torus(1.15, 1.3), kit.glow(Color("ffb050"), 2.0), _at(0, 3.2, -6.5) * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3.ZERO), Kit.GLOW)
+	_lamp(0, 3.2, -3.6, Color("ffb060"), 0.9, 7.0)
+	for k in 26: # candles
+		var p := Vector3(_rng.randf_range(-2.9, 2.9), 0.6, -4.45 + _rng.randf_range(-0.2, 0.15))
+		var h := _rng.randf_range(0.12, 0.4)
+		kit.put(M.cylinder(0.05, 0.05, h, 8), _paint("d8c8a8", 0.6), _at(p.x, p.y + h * 0.5, p.z), Kit.STRUCTURE)
+		kit.put(M.sphere(0.035), kit.glow(Color("ffb040"), 7), _at(p.x, p.y + h + 0.05, p.z), Kit.GLOW)
+	kit.put(M.cylinder(0.6, 0.45, 0.9, 20), gold, _at(0, 0.45, -2.6), Kit.STRUCTURE)
+	_solid(0, -2.6, 1.2, 1.2, 1.0)
+	kit.steam(Vector3(0, 0.9, -2.6), 3.4)
+	_station(0, -1.2, "Light some incense")
+	_rug(0, 2.0, 2.4, 6.4, "7a1c1c")
+	_person(_anyone(), -2.2, 0.8, PI, _coat())
+	for k in 8:
+		kit.box(Vector3(0.36, 1.6, 0.03), kit.loose(kit.tarp), _at(-5.0 + k * 1.43, 4.7, 1.0))
+
+## The hall of The Last Order: a noodle bar turned into a temple. The more followers, the fuller the benches.
+func _order() -> void:
+	var red := _paint("7a201a", 0.35)
+	var wood := _paint("5a3018", 0.4)
+	var gold := kit.worn(Color("c89a3a"), 0.28, 0.85, 0.1)
+	var amber := kit.glow(Color("ffb050"), 2.2)
+	# the platform, and on it the Machine: a serving robot in the cabinet it worked in
+	_b(0, 0, -6.6, 11.0, 0.45, 3.4, red)
+	kit.box(Vector3(11.0, 0.06, 0.06), amber, _at(0, 0.42, -4.88), Kit.GLOW)
+	_solid(0, -6.6, 11.0, 3.4, 3.4)
+	kit.put(M.rounded_box(3.4, 1.1, 1.5, 0.15, 0.06), wood, _at(0, 0.45, -6.4), Kit.STRUCTURE)
+	kit.box(Vector3(3.7, 0.1, 1.8), gold, _at(0, 1.6, -6.4), Kit.STRUCTURE)
+	kit.put(M.rounded_box(1.7, 1.5, 1.0, 0.3, 0.2), gold, _at(0, 1.65, -6.8), Kit.STRUCTURE)
+	kit.box(Vector3(1.0, 0.5, 0.05), kit.glow(Color("ff8a3a"), 1.4), _at(0, 2.4, -6.28), Kit.GLOW)
+	for k in 3: # bowls behind the little window
+		kit.put(M.cylinder(0.13, 0.08, 0.12, 14), kit.dark, _at(-0.3 + k * 0.3, 2.3, -6.24))
+	kit.put(M.rounded_box(1.15, 0.95, 0.9, 0.25, 0.16), gold, _at(0, 3.25, -6.8), Kit.STRUCTURE)
+	kit.box(Vector3(0.86, 0.34, 0.05), kit.plastic, _at(0, 3.75, -6.34), Kit.STRUCTURE)
+	for s in [-1.0, 1.0]:
+		kit.put(M.sphere(0.09), kit.glow(Color("ffa040"), 4.5), _at(s * 0.22, 3.76, -6.29), Kit.GLOW)
+		kit.bar(Vector3(s * 0.95, 2.8, -6.8), Vector3(s * 1.2, 2.0, -6.2), 0.15, gold, Kit.STRUCTURE, 12)
+		kit.bar(Vector3(s * 1.2, 2.0, -6.2), Vector3(s * 0.42, 1.95, -5.75), 0.13, gold, Kit.STRUCTURE, 12)
+		kit.put(M.sphere(0.18), gold, _at(s * 1.2, 2.0, -6.2), Kit.STRUCTURE)
+	kit.put(M.cylinder(0.55, 0.32, 0.36, 24), _paint("b8322a", 0.25), _at(0, 1.98, -5.75), Kit.STRUCTURE)
+	kit.steam(Vector3(0, 2.2, -5.75), 2.2)
+	for n in 2:
+		kit.put(M.torus(1.55 + n * 0.45, 1.63 + n * 0.45), amber, _at(0, 3.6, -7.6 + n * 0.05) * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3.ZERO), Kit.GLOW)
+	for k in 16: # rays
+		var a := TAU * k / 16.0
+		kit.bar(Vector3(cos(a) * 2.3, 3.6 + sin(a) * 2.3, -7.7), Vector3(cos(a) * 2.75, 3.6 + sin(a) * 2.75, -7.7), 0.035, amber, Kit.GLOW)
+	for s in [-1.0, 1.0]:
+		for k in 10: # paper order slips on strings, one for every prayer
+			for y in 3:
+				kit.box(Vector3(0.3, 0.55, 0.02), kit.loose(kit.paper), _at(s * (3.5 + k * 0.5), 4.7 - y * 0.85 - 0.04 * (k % 3), -8.2 + 0.03 * (k % 2)))
+		for k in 9:
+			var h := _rng.randf_range(0.14, 0.42)
+			var p := Vector3(s * _rng.randf_range(2.3, 5.2), 0.45, -5.2 + _rng.randf_range(-0.6, 0.1))
+			kit.put(M.cylinder(0.05, 0.05, h, 8), _paint("d8c8a8", 0.6), _at(p.x, p.y + h * 0.5, p.z), Kit.STRUCTURE)
+			kit.put(M.sphere(0.035), kit.glow(Color("ffb040"), 7), _at(p.x, p.y + h + 0.05, p.z), Kit.GLOW)
+		for z in [-3.6, 1.6, 6.4]:
+			kit.put(M.cylinder(0.3, 0.34, size.y, 18), red, _at(s * 8.4, size.y * 0.5, z), Kit.STRUCTURE)
+			_solid(s * 8.4, z, 0.7, 0.7, size.y)
+		for z in [-1.0, 4.0]:
+			kit.bar(Vector3(s * 3.4, 4.5, z), Vector3(s * 3.4, size.y, z), 0.015, kit.cable_mat)
+			kit.put(M.sphere(0.42), kit.glow(Color("ff5a1c"), 0.75), _at(s * 3.4, 4.2, z) * Transform3D(Basis.from_scale(Vector3(1, 0.85, 1)), Vector3.ZERO), Kit.GLOW)
+			_lamp(s * 3.4, 3.3, z, Color("ff9048"), 1.4, 7.5)
+	# the counter that serves as a pulpit, with the hook for the ladle
+	kit.put(M.rounded_box(1.9, 1.35, 0.7, 0.08, 0.05), wood, _at(0, 0.0, -2.6), Kit.STRUCTURE)
+	kit.box(Vector3(2.1, 0.09, 0.9), gold, _at(0, 1.4, -2.6), Kit.STRUCTURE)
+	kit.box(Vector3(1.5, 0.05, 0.05), amber, _at(0, 1.18, -2.23), Kit.GLOW)
+	kit.text("SERVE", 0.42, kit.glow(Color("ffb050"), 2.2), _at(0, 0.7, -2.22))
+	kit.put(M.cylinder(0.3, 0.2, 0.2, 20), gold, _at(0.65, 1.55, -2.5), Kit.STRUCTURE)
+	_solid(0, -2.6, 2.1, 0.9, 1.5)
+	_lamp(0, 4.6, -1.6, Color("ffd8a0"), 2.0, 7.0)
+	_rug(0, 2.6, 2.2, 8.4, "7a1c1c")
+	# benches, with whoever came today: the front rows fill up first
+	var places := []
+	for row in 3:
+		for s in [-1.0, 1.0]:
+			var z := 0.9 + row * 2.3
+			_bench(s * 3.5, z, PI, 4.2, red)
+			for k in 3:
+				places.append(_at(s * (2.1 + k * 1.4), 0.07, z + 0.02, PI).translated_local(Vector3(0, 0, 0.9)))
+	for k in mini(3 + flock / 5, 14):
+		var seat: Transform3D = places[k * 7 % 18 if k >= 6 else [1, 3, 0, 5, 2, 4][k]]
+		var p := Person.new()
+		add_child(p)
+		p.setup(_anyone(), _coat(), accent)
+		p.transform = seat
+		p.act("Sit idle (chair)", _rng.randf_range(0.8, 1.1))
+		_guests.append({"node": p, "claps": _rng.randf() < 0.85, "late": _rng.randf_range(-0.4, 0.4)})
+	# the kitchen hatch, still in use, and the one who keeps the books
+	_counter(-7.6, -1.0, 3.4, gold, wood, PI / 2)
+	for k in 4:
+		kit.put(M.cylinder(0.2, 0.11, 0.15, 20), _paint("b8322a", 0.25), _at(-7.6, 1.73, -2.1 + k * 0.5), Kit.STRUCTURE)
+	_person("crowd_h", -6.0, -2.9, 0.9, Color("a8541a"))
+	_sign(3, -3.0, 4.6, "PLEASE WAIT TO BE SERVED", 0.34, Color("ffb050"))
+	_station(-5.0, -1.4, "Talk to the deacon", ["Take", "Look", "Serve", "Hang"])
+	_station(0, -3.95, "Step up to the pulpit", ["Give", "Take"])
+	stations[-1].stage = {"kind": "pulpit", "at": Transform3D(Basis(), SPOT + Vector3(0, 0, -3.95)), "cam": [SPOT + Vector3(1.3, 2.5, 0.1), SPOT + Vector3(-0.1, 2.45, -4.0)],
+		"hall": [SPOT + Vector3(1.9, 3.3, -6.6), SPOT + Vector3(-0.4, 1.3, 2.4)]}

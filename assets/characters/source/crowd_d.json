@@ -1,0 +1,56 @@
+{
+ "$schema": "https://ara3dgen.com/schemas/character.v1.json",
+ "kind": "ara-character",
+ "version": 1,
+ "params": {
+  "outfit": "none",
+  "rig": "game",
+  "faceBones": false,
+  "faceShapes": false,
+  "speechShapes": false,
+  "teeth": "none",
+  "tongue": false,
+  "restPose": "A",
+  "expression": "neutral",
+  "attractiveness": 0.7,
+  "proportions": 0.7,
+  "name": "crowd_d",
+  "detail": "low",
+  "seed": 74,
+  "gender": 0,
+  "ageYears": 38,
+  "african": 1,
+  "asian": 0.1,
+  "caucasian": 0.3,
+  "height": 0.55,
+  "weight": 0.6,
+  "muscle": 0.5,
+  "hair": "box_braids",
+  "hairColor": "#8d7bff",
+  "top": "oversized_tee",
+  "bottom": "baggy_jeans",
+  "shoes": "sneakers",
+  "accessories": [
+   "headphones",
+   "neon_accents"
+  ],
+  "garmentStyles": {
+   "oversized_tee": {
+    "pattern": "jersey",
+    "color": "#f2f2f2"
+   },
+   "baggy_jeans": {
+    "pattern": "denim",
+    "color": "#30344c"
+   },
+   "sneakers": {
+    "color": "#4a4c5c"
+   }
+  },
+  "breastSize": 0.4,
+  "breastFirmness": 0.6,
+  "modifiers": {
+   "breast/breast-point": -1
+  }
+ }
+}

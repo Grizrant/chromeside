@@ -1,0 +1,42 @@
+{
+ "$schema": "https://ara3dgen.com/schemas/character.v1.json",
+ "kind": "ara-character",
+ "version": 1,
+ "params": {
+  "outfit": "toigo_dress_with_tiered_skirt",
+  "rig": "game",
+  "faceBones": false,
+  "faceShapes": false,
+  "speechShapes": false,
+  "teeth": "none",
+  "tongue": false,
+  "restPose": "A",
+  "expression": "neutral",
+  "attractiveness": 0.7,
+  "proportions": 0.7,
+  "name": "revue_a",
+  "detail": "medium",
+  "seed": 211,
+  "gender": 0,
+  "ageYears": 33,
+  "african": 0.9,
+  "asian": 0.1,
+  "caucasian": 0.2,
+  "height": 0.72,
+  "weight": 0.42,
+  "muscle": 0.45,
+  "breastSize": 0.4,
+  "breastFirmness": 0.6,
+  "modifiers": {
+   "breast/breast-point": -1
+  },
+  "hair": "toigo_curled_under_bob",
+  "eyes": "brown",
+  "shoes": "heels",
+  "accessories": [
+   "gloves"
+  ],
+  "hairTint": "#1c1416",
+  "outfitTint": "#c81e3c"
+ }
+}

@@ -1,0 +1,57 @@
+{
+ "$schema": "https://ara3dgen.com/schemas/character.v1.json",
+ "kind": "ara-character",
+ "version": 1,
+ "params": {
+  "outfit": "none",
+  "rig": "game",
+  "faceBones": false,
+  "faceShapes": false,
+  "speechShapes": false,
+  "teeth": "none",
+  "tongue": false,
+  "restPose": "A",
+  "expression": "neutral",
+  "attractiveness": 0.7,
+  "proportions": 0.7,
+  "name": "crowd_h",
+  "detail": "low",
+  "seed": 78,
+  "gender": 0,
+  "ageYears": 26,
+  "african": 0.1,
+  "asian": 1,
+  "caucasian": 0.2,
+  "height": 0.5,
+  "weight": 0.42,
+  "muscle": 0.45,
+  "hair": "toigo_blunt_bob_with_bangs",
+  "hairTint": "#7ad8f0",
+  "jacket": "fur_jacket",
+  "top": "tank_top",
+  "bottom": "techwear_pants",
+  "shoes": "tall_boots",
+  "accessories": [
+   "sunglasses_sleek"
+  ],
+  "garmentStyles": {
+   "fur_jacket": {
+    "color": "#f2f2f2"
+   },
+   "tank_top": {
+    "pattern": "solid",
+    "color": "#17161e"
+   },
+   "techwear_pants": {
+    "pattern": "techwear",
+    "color": "#1f1d2a",
+    "color2": "#1a1a24"
+   }
+  },
+  "breastSize": 0.4,
+  "breastFirmness": 0.6,
+  "modifiers": {
+   "breast/breast-point": -1
+  }
+ }
+}

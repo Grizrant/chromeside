@@ -1,0 +1,48 @@
+{
+ "$schema": "https://ara3dgen.com/schemas/character.v1.json",
+ "kind": "ara-character",
+ "version": 1,
+ "params": {
+  "outfit": "none",
+  "rig": "game",
+  "faceBones": false,
+  "faceShapes": false,
+  "speechShapes": false,
+  "teeth": "none",
+  "tongue": false,
+  "restPose": "A",
+  "expression": "neutral",
+  "attractiveness": 0.7,
+  "proportions": 0.7,
+  "name": "crowd_e",
+  "detail": "low",
+  "seed": 75,
+  "gender": 1,
+  "ageYears": 63,
+  "african": 0,
+  "asian": 1,
+  "caucasian": 0.2,
+  "height": 0.4,
+  "weight": 0.5,
+  "muscle": 0.4,
+  "hair": "crop_taper",
+  "hairColor": "#c9c9d2",
+  "facialHair": "mustache",
+  "top": "uniform_shirt_long",
+  "bottom": "uniform_trousers",
+  "shoes": "combat_boots",
+  "accessories": [
+   "reflective_vest"
+  ],
+  "garmentStyles": {
+   "uniform_shirt_long": {
+    "pattern": "solid",
+    "color": "#f2f2f2"
+   },
+   "uniform_trousers": {
+    "pattern": "solid",
+    "color": "#26283a"
+   }
+  }
+ }
+}

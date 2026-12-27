@@ -1,0 +1,6 @@
+.godot/
+*.tmp
+build/*
+!build/.gdignore
+archive/*
+!archive/.gdignore

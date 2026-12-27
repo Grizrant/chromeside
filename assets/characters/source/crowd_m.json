@@ -1,0 +1,53 @@
+{
+ "$schema": "https://ara3dgen.com/schemas/character.v1.json",
+ "kind": "ara-character",
+ "version": 1,
+ "params": {
+  "outfit": "none",
+  "rig": "game",
+  "faceBones": false,
+  "faceShapes": false,
+  "speechShapes": false,
+  "teeth": "none",
+  "tongue": false,
+  "restPose": "A",
+  "expression": "neutral",
+  "attractiveness": 0.7,
+  "proportions": 0.7,
+  "name": "crowd_m",
+  "detail": "low",
+  "seed": 83,
+  "gender": 0,
+  "ageYears": 29,
+  "african": 0.1,
+  "asian": 0.9,
+  "caucasian": 0.4,
+  "height": 0.55,
+  "weight": 0.42,
+  "muscle": 0.5,
+  "hair": "ponytail01",
+  "hairTint": "#b9a5ff",
+  "top": "silk_blouse",
+  "bottom": "fitted_mini_skirt",
+  "shoes": "tall_boots",
+  "accessories": [
+   "watch",
+   "gold_necklace"
+  ],
+  "garmentStyles": {
+   "silk_blouse": {
+    "pattern": "solid",
+    "color": "#f2f2f2"
+   },
+   "fitted_mini_skirt": {
+    "pattern": "solid",
+    "color": "#23202c"
+   }
+  },
+  "breastSize": 0.4,
+  "breastFirmness": 0.6,
+  "modifiers": {
+   "breast/breast-point": -1
+  }
+ }
+}

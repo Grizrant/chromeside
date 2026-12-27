@@ -1,0 +1,46 @@
+{
+ "$schema": "https://ara3dgen.com/schemas/character.v1.json",
+ "kind": "ara-character",
+ "version": 1,
+ "params": {
+  "outfit": "none",
+  "rig": "game",
+  "faceBones": false,
+  "faceShapes": false,
+  "speechShapes": false,
+  "teeth": "none",
+  "tongue": false,
+  "restPose": "A",
+  "expression": "neutral",
+  "attractiveness": 0.7,
+  "proportions": 0.7,
+  "name": "female_low_mini",
+  "detail": "medium",
+  "seed": 11,
+  "gender": 0.1,
+  "ageYears": 26,
+  "african": 0.2,
+  "asian": 0.5,
+  "caucasian": 0.5,
+  "height": 0.6,
+  "weight": 0.42,
+  "muscle": 0.6,
+  "hair": "bob02",
+  "hairTint": "#1d5c70",
+  "eyes": "ice",
+  "top": "tank_top",
+  "bottom": "fitted_mini_skirt",
+  "shoes": "tall_boots",
+  "garmentStyles": {
+   "fitted_mini_skirt": {
+    "pattern": "solid",
+    "color": "#f2f2f2"
+   }
+  },
+  "breastSize": 0.4,
+  "breastFirmness": 0.6,
+  "modifiers": {
+   "breast/breast-point": -1
+  }
+ }
+}

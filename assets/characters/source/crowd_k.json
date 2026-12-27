@@ -1,0 +1,50 @@
+{
+ "$schema": "https://ara3dgen.com/schemas/character.v1.json",
+ "kind": "ara-character",
+ "version": 1,
+ "params": {
+  "outfit": "none",
+  "rig": "game",
+  "faceBones": false,
+  "faceShapes": false,
+  "speechShapes": false,
+  "teeth": "none",
+  "tongue": false,
+  "restPose": "A",
+  "expression": "neutral",
+  "attractiveness": 0.7,
+  "proportions": 0.7,
+  "name": "crowd_k",
+  "detail": "low",
+  "seed": 81,
+  "gender": 1,
+  "ageYears": 30,
+  "african": 0,
+  "asian": 1,
+  "caucasian": 0.3,
+  "height": 0.45,
+  "weight": 0.45,
+  "muscle": 0.5,
+  "hair": "toigo_blunt_bob",
+  "hairTint": "#20202c",
+  "top": "tropical_short_shirt",
+  "bottom": "trousers",
+  "shoes": "slides",
+  "hat": "none",
+  "accessories": [
+   "sunglasses",
+   "watch"
+  ],
+  "garmentStyles": {
+   "trousers": {
+    "pattern": "solid",
+    "color": "#34323e"
+   },
+   "tropical_short_shirt": {
+    "pattern": "tropical",
+    "color": "#f2f2f2",
+    "color2": "#8a8a96"
+   }
+  }
+ }
+}

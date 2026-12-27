@@ -1,0 +1,57 @@
+{
+ "$schema": "https://ara3dgen.com/schemas/character.v1.json",
+ "kind": "ara-character",
+ "version": 1,
+ "params": {
+  "outfit": "none",
+  "rig": "game",
+  "faceBones": false,
+  "faceShapes": false,
+  "speechShapes": false,
+  "teeth": "none",
+  "tongue": false,
+  "restPose": "A",
+  "expression": "neutral",
+  "attractiveness": 0.7,
+  "proportions": 0.7,
+  "name": "crowd_o",
+  "detail": "low",
+  "seed": 85,
+  "gender": 0,
+  "ageYears": 26,
+  "african": 0.1,
+  "asian": 0.2,
+  "caucasian": 1,
+  "height": 0.5,
+  "weight": 0.45,
+  "muscle": 0.6,
+  "hair": "bob01",
+  "hairTint": "#ff7a4a",
+  "top": "football_shirt",
+  "bottom": "pencil_skirt_midi",
+  "shoes": "sneakers",
+  "accessories": [
+   "headphones",
+   "neon_accents"
+  ],
+  "garmentStyles": {
+   "football_shirt": {
+    "pattern": "solid",
+    "color": "#f2f2f2",
+    "number": 23
+   },
+   "pencil_skirt_midi": {
+    "pattern": "solid",
+    "color": "#2b3048"
+   },
+   "sneakers": {
+    "color": "#4a4c5c"
+   }
+  },
+  "breastSize": 0.4,
+  "breastFirmness": 0.6,
+  "modifiers": {
+   "breast/breast-point": -1
+  }
+ }
+}

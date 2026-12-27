@@ -1,0 +1,55 @@
+{
+ "$schema": "https://ara3dgen.com/schemas/character.v1.json",
+ "kind": "ara-character",
+ "version": 1,
+ "params": {
+  "outfit": "none",
+  "rig": "game",
+  "faceBones": false,
+  "faceShapes": false,
+  "speechShapes": false,
+  "teeth": "none",
+  "tongue": false,
+  "restPose": "A",
+  "expression": "neutral",
+  "attractiveness": 0.7,
+  "proportions": 0.7,
+  "name": "crowd_i",
+  "detail": "low",
+  "seed": 79,
+  "gender": 1,
+  "ageYears": 52,
+  "african": 0.1,
+  "asian": 0.2,
+  "caucasian": 1,
+  "height": 0.6,
+  "weight": 0.65,
+  "muscle": 0.5,
+  "hair": "short01",
+  "hairTint": "#6a6670",
+  "facialHair": "mustache_stubble",
+  "beardColor": "#5a5660",
+  "jacket": "biker_vest",
+  "top": "fatigue_shirt",
+  "bottom": "baggy_jeans",
+  "shoes": "combat_boots",
+  "accessories": [
+   "aviators",
+   "belt"
+  ],
+  "garmentStyles": {
+   "biker_vest": {
+    "pattern": "leather",
+    "color": "#1a1820"
+   },
+   "fatigue_shirt": {
+    "pattern": "solid",
+    "color": "#f2f2f2"
+   },
+   "baggy_jeans": {
+    "pattern": "denim",
+    "color": "#23273a"
+   }
+  }
+ }
+}

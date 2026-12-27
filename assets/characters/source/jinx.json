@@ -1,0 +1,61 @@
+{
+ "$schema": "https://ara3dgen.com/schemas/character.v1.json",
+ "kind": "ara-character",
+ "version": 1,
+ "params": {
+  "outfit": "none",
+  "rig": "game",
+  "faceBones": false,
+  "faceShapes": false,
+  "speechShapes": false,
+  "teeth": "none",
+  "tongue": false,
+  "restPose": "A",
+  "expression": "neutral",
+  "attractiveness": 0.7,
+  "proportions": 0.7,
+  "name": "jinx",
+  "detail": "medium",
+  "seed": 21,
+  "gender": 0,
+  "ageYears": 31,
+  "african": 0,
+  "asian": 1,
+  "caucasian": 0.1,
+  "height": 0.45,
+  "weight": 0.55,
+  "muscle": 0.5,
+  "hair": "toigo_blunt_bob_with_bangs",
+  "hairTint": "#d92b77",
+  "eyes": "brown",
+  "top": "oversized_tee",
+  "bottom": "baggy_jeans",
+  "shoes": "sneakers",
+  "accessories": [
+   "apron",
+   "neon_accents"
+  ],
+  "garmentStyles": {
+   "oversized_tee": {
+    "pattern": "jersey",
+    "color": "#e08a1f"
+   },
+   "apron": {
+    "pattern": "solid",
+    "color": "#2a2530"
+   },
+   "baggy_jeans": {
+    "pattern": "denim",
+    "color": "#2b3048"
+   },
+   "sneakers": {
+    "color": "#4a4c5c"
+   }
+  },
+  "breastSize": 0.4,
+  "breastFirmness": 0.6,
+  "modifiers": {
+   "breast/breast-point": -1
+  }
+ }
+}

@@ -1,0 +1,54 @@
+{
+ "$schema": "https://ara3dgen.com/schemas/character.v1.json",
+ "kind": "ara-character",
+ "version": 1,
+ "params": {
+  "outfit": "none",
+  "rig": "game",
+  "faceBones": false,
+  "faceShapes": false,
+  "speechShapes": false,
+  "teeth": "none",
+  "tongue": false,
+  "restPose": "A",
+  "expression": "neutral",
+  "attractiveness": 0.7,
+  "proportions": 0.7,
+  "name": "crowd_l",
+  "detail": "low",
+  "seed": 82,
+  "gender": 0,
+  "ageYears": 33,
+  "african": 0.8,
+  "asian": 0.2,
+  "caucasian": 0.4,
+  "height": 0.55,
+  "weight": 0.5,
+  "muscle": 0.6,
+  "hair": "braid01",
+  "hairTint": "#2a1c22",
+  "top": "oversized_tee",
+  "bottom": "cargo_pants",
+  "shoes": "combat_boots",
+  "hat": "hard_hat",
+  "accessories": [
+   "sport_gloves",
+   "belt"
+  ],
+  "garmentStyles": {
+   "oversized_tee": {
+    "pattern": "jersey",
+    "color": "#f2f2f2"
+   },
+   "cargo_pants": {
+    "pattern": "solid",
+    "color": "#2b3040"
+   }
+  },
+  "breastSize": 0.4,
+  "breastFirmness": 0.6,
+  "modifiers": {
+   "breast/breast-point": -1
+  }
+ }
+}

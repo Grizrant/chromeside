@@ -1,0 +1,57 @@
+{
+ "$schema": "https://ara3dgen.com/schemas/character.v1.json",
+ "kind": "ara-character",
+ "version": 1,
+ "params": {
+  "outfit": "none",
+  "rig": "game",
+  "faceBones": false,
+  "faceShapes": false,
+  "speechShapes": false,
+  "teeth": "none",
+  "tongue": false,
+  "restPose": "A",
+  "expression": "neutral",
+  "attractiveness": 0.7,
+  "proportions": 0.7,
+  "name": "crowd_b",
+  "detail": "low",
+  "seed": 72,
+  "gender": 0,
+  "ageYears": 27,
+  "african": 0,
+  "asian": 1,
+  "caucasian": 0.3,
+  "height": 0.65,
+  "weight": 0.42,
+  "muscle": 0.5,
+  "hair": "ponytail01",
+  "hairTint": "#ff5aa0",
+  "top": "techwear_jacket",
+  "bottom": "techwear_pants",
+  "shoes": "sneakers",
+  "accessories": [
+   "neon_accents",
+   "goggles"
+  ],
+  "garmentStyles": {
+   "techwear_jacket": {
+    "pattern": "solid",
+    "color": "#f2f2f2"
+   },
+   "techwear_pants": {
+    "pattern": "techwear",
+    "color": "#2a2a3a",
+    "color2": "#1a1a24"
+   },
+   "sneakers": {
+    "color": "#4a4c5c"
+   }
+  },
+  "breastSize": 0.4,
+  "breastFirmness": 0.6,
+  "modifiers": {
+   "breast/breast-point": -1
+  }
+ }
+}

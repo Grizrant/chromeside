@@ -1,0 +1,59 @@
+{
+ "$schema": "https://ara3dgen.com/schemas/character.v1.json",
+ "kind": "ara-character",
+ "version": 1,
+ "params": {
+  "outfit": "none",
+  "rig": "game",
+  "faceBones": false,
+  "faceShapes": false,
+  "speechShapes": false,
+  "teeth": "none",
+  "tongue": false,
+  "restPose": "A",
+  "expression": "neutral",
+  "attractiveness": 0.7,
+  "proportions": 0.7,
+  "name": "crowd_f",
+  "detail": "low",
+  "seed": 76,
+  "gender": 0,
+  "ageYears": 30,
+  "african": 0.1,
+  "asian": 0.2,
+  "caucasian": 1,
+  "height": 0.7,
+  "weight": 0.45,
+  "muscle": 0.6,
+  "hair": "cornrows",
+  "hairColor": "#c98a2e",
+  "jacket": "racing_jacket",
+  "top": "tank_top",
+  "bottom": "techwear_pants",
+  "shoes": "tall_boots",
+  "accessories": [
+   "goggles"
+  ],
+  "garmentStyles": {
+   "racing_jacket": {
+    "pattern": "leather",
+    "color": "#f2f2f2",
+    "color2": "#1a1a24"
+   },
+   "techwear_pants": {
+    "pattern": "techwear",
+    "color": "#23212f",
+    "color2": "#1a1a24"
+   },
+   "tank_top": {
+    "pattern": "solid",
+    "color": "#1a1a22"
+   }
+  },
+  "breastSize": 0.4,
+  "breastFirmness": 0.6,
+  "modifiers": {
+   "breast/breast-point": -1
+  }
+ }
+}

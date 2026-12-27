@@ -1,0 +1,59 @@
+{
+ "$schema": "https://ara3dgen.com/schemas/character.v1.json",
+ "kind": "ara-character",
+ "version": 1,
+ "params": {
+  "outfit": "none",
+  "rig": "game",
+  "faceBones": false,
+  "faceShapes": false,
+  "speechShapes": false,
+  "teeth": "none",
+  "tongue": false,
+  "restPose": "A",
+  "expression": "neutral",
+  "attractiveness": 0.7,
+  "proportions": 0.7,
+  "name": "ada",
+  "detail": "medium",
+  "seed": 106,
+  "gender": 0,
+  "ageYears": 33,
+  "african": 0.3,
+  "asian": 0.1,
+  "caucasian": 0.8,
+  "height": 0.65,
+  "weight": 0.5,
+  "muscle": 0.85,
+  "breastSize": 0.4,
+  "breastFirmness": 0.6,
+  "modifiers": {
+   "breast/breast-point": -1
+  },
+  "hair": "braid01",
+  "hairTint": "#a83a1c",
+  "eyes": "green",
+  "top": "uniform_shirt_long",
+  "bottom": "baggy_jeans",
+  "shoes": "combat_boots",
+  "accessories": [
+   "goggles",
+   "gloves",
+   "apron"
+  ],
+  "garmentStyles": {
+   "uniform_shirt_long": {
+    "pattern": "solid",
+    "color": "#a8481e"
+   },
+   "baggy_jeans": {
+    "pattern": "denim",
+    "color": "#2e2c30"
+   },
+   "apron": {
+    "pattern": "solid",
+    "color": "#3c3028"
+   }
+  }
+ }
+}

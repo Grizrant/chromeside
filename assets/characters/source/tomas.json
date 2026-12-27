@@ -1,0 +1,65 @@
+{
+ "$schema": "https://ara3dgen.com/schemas/character.v1.json",
+ "kind": "ara-character",
+ "version": 1,
+ "params": {
+  "outfit": "none",
+  "rig": "game",
+  "faceBones": false,
+  "faceShapes": false,
+  "speechShapes": false,
+  "teeth": "none",
+  "tongue": false,
+  "restPose": "A",
+  "expression": "neutral",
+  "attractiveness": 0.7,
+  "proportions": 0.7,
+  "name": "tomas",
+  "detail": "medium",
+  "seed": 107,
+  "gender": 1,
+  "ageYears": 66,
+  "african": 0,
+  "asian": 0,
+  "caucasian": 1,
+  "height": 0.55,
+  "weight": 0.6,
+  "muscle": 0.5,
+  "hair": "short01",
+  "hairColor": "#c8c4bc",
+  "facialHair": "short_beard",
+  "eyes": "blue",
+  "top": "uniform_shirt_long",
+  "jacket": "overcoat",
+  "bottom": "trousers",
+  "shoes": "combat_boots",
+  "accessories": [
+   "neck_scarf",
+   "beret"
+  ],
+  "garmentStyles": {
+   "overcoat": {
+    "pattern": "solid",
+    "color": "#d0962a"
+   },
+   "uniform_shirt_long": {
+    "pattern": "solid",
+    "color": "#2c3c4c"
+   },
+   "trousers": {
+    "pattern": "solid",
+    "color": "#24303c"
+   },
+   "neck_scarf": {
+    "pattern": "solid",
+    "color": "#a03428"
+   },
+   "beret": {
+    "pattern": "solid",
+    "color": "#1c2836"
+   }
+  },
+  "hairTint": "#c8c4bc",
+  "beardColor": "#b4b0a8"
+ }
+}
