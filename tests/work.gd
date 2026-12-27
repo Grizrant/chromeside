@@ -24,6 +24,7 @@ func _run() -> void:
 	await _parcels()
 	await _cult()
 	await _old()
+	await _moved()
 	print("WORK OK" if ok else "WORK FAILED")
 	get_tree().quit()
 
@@ -108,7 +109,7 @@ func _parcels() -> void:
 	# and one of each kind for real
 	for k in ["gym", "@Q", "#-3_-2_2", "#e_-2_2", "#1_2_0"]:
 		fresh()
-		main.player.position = Vector3(0, 0, 53)
+		main.player.position = Vector3(0, 0, 173)
 		main.st.s.job = {"to": k, "left": 60.0, "pay": 50}
 		await wait(3)
 		main.ui.refresh()
@@ -120,7 +121,7 @@ func _parcels() -> void:
 		await wait(4)
 		check(main.st.s.job.is_empty() and int(main.st.s.cr) == 1050, "no pay at " + k)
 	# a parcel survives saving, also for an address that is gone since
-	main.player.position = Vector3(0, 0, 53)
+	main.player.position = Vector3(0, 0, 173)
 	for k in ["#1_2_0", "#not_a_door"]:
 		main.st.s.job = {"to": k, "left": 60.0, "pay": 50}
 		main.to_title()
@@ -200,3 +201,51 @@ func _old() -> void:
 	main.ui.open_settings()
 	main.st.pass_time(3000.0, true)
 	main.ui.close_sheet()
+
+## Lives from build 15, when the venues stood in the core: saved at home, in other rooms, and beside places that moved.
+func _moved() -> void:
+	main.st.s.loft = true
+	main.st.s.ware = {"legs": true}
+	main.st.s.fit = "suit"
+	main.to_title()
+	await wait(2)
+	var life: Dictionary = main.State.load_save()
+	life.erase("city")
+	var places: Array = main.City.PLACES.keys()
+	for e in [["home", 0, 53], ["", 0, 53], ["", 0, 47], ["club", -40, 7], ["", 40, 7], ["den", -40, -33], ["3_2_0", 113, 72], ["", 0, 167], ["", -40, -110]] + places.map(func(k): return [k, 0, 0]):
+		var old: Dictionary = life.duplicate(true)
+		old["in"] = e[0]
+		old.x = e[1]
+		old.z = e[2]
+		old.job = {"to": "club", "left": 20.0, "pay": 9}
+		var f := FileAccess.open(main.State.save_path, FileAccess.WRITE)
+		f.store_string(JSON.stringify(old))
+		f.close()
+		main.continue_life()
+		await wait(3)
+		var here: String = e[0] if e[0] in places else ""
+		check(main.room_id == here, "%s: loaded into %s" % [e, main.room_id])
+		check("Docks" in main.ui.toast_label.text and main.st.s.job.is_empty() and int(main.st.s.city) == main.State.CITY, "%s: not told about the move" % [e])
+		check(main.st.s.loft and main.st.s.ware.has("legs") and main.st.s.fit == "suit" and main.st.s.cr == life.cr, "%s: something was lost" % [e])
+		if here:
+			check(main.street_pos().distance_to(main.City.door(here)) < 0.1, here + " is not where its door is")
+			main.leave_room()
+			await wait(2)
+			check(main.player.position.distance_to(main.City.door(here)) < 3.0, "came out somewhere else than " + here)
+		check(not main.city.blocked(main.player.position.x, main.player.position.z, 0.69), "%s: stands inside something" % [e])
+		main.to_title()
+		await wait(1)
+		main.ui.toast_label.text = ""
+		main.continue_life()
+		await wait(1)
+		check(not "Docks" in main.ui.toast_label.text, "told twice")
+		main.to_title()
+		await wait(1)
+	main.new_life()
+	await wait(2)
+	main.go_through("home")
+	await get_tree().create_timer(1.0).timeout
+	check(main.room_id == "home" and main.district == "Q", "a new life does not start at the harbour")
+	for k in places:
+		var id: String = main.Districts.of(main.City.door(k))
+		check((id == "C") == (k == "ripper"), k + " is in district " + id)

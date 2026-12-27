@@ -109,6 +109,10 @@ func setup(model: String, jacket: Color, trim: Color, cloth := Color.WHITE) -> v
 		_before.clear()
 		_clip = ""
 	_body = body
+	_model = model
+	_tucked.clear()
+	_rig = null
+	_left = 0.0
 	_feet.clear()
 	_eyeballs.clear()
 	add_child(body)
@@ -278,6 +282,13 @@ func animate(dt: float, speed: float, talking := false) -> void:
 	for i in _before:
 		_skeleton.set_bone_pose_rotation(i, _before[i])
 	_before.clear()
+	if _rig:
+		_rig.step(_owed)
+		_settle(_owed)
+		if away < CLOSE:
+			_blink(_owed)
+		_owed = 0.0
+		return
 	if speed >= 0.1:
 		_move(speed / _height)
 	elif _doing:
@@ -288,6 +299,7 @@ func animate(dt: float, speed: float, talking := false) -> void:
 	else:
 		_play("Talk with gestures" if talking else "Idle", 1.0, 0.35)
 	_anim.advance(_owed)
+	_settle(_owed)
 	var close := away < CLOSE
 	_sway(_owed, speed if close else 0.0)
 	if _leaning > 0.0:
@@ -303,6 +315,83 @@ func animate(dt: float, speed: float, talking := false) -> void:
 		stepped = int(phase * 2.0) != int(_phase * 2.0)
 		_phase = phase
 	_owed = 0.0
+
+# ---------- moved by something else than clips ----------
+var _rig: RefCounted # poses the skeleton instead of the clips while it is set
+var _was := {} # the pose to come from, bone by bone
+var _was_hips := Transform3D.IDENTITY
+var _left := 0.0
+var _whole := 1.0
+
+## Hands the body to something with a step(dt), such as bedtime.gd, or back to the clips with null.
+func give(rig: RefCounted, seconds := 0.35) -> void:
+	melt(seconds)
+	if _rig and rig == null: # start the next clip from its beginning
+		_anim.stop(true)
+		_clip = ""
+	_rig = rig
+
+## Flows from the pose of this moment into whatever comes next, also when the body is put somewhere else meanwhile.
+func melt(seconds: float) -> void:
+	_was.clear()
+	for i in _skeleton.get_bone_count():
+		_was[i] = _skeleton.get_bone_pose_rotation(i)
+	var hips := _skeleton.find_bone("Hips")
+	_was_hips = _skeleton.global_transform * _skeleton.get_bone_global_pose(hips)
+	_left = seconds
+	_whole = maxf(seconds, 0.001)
+
+func _settle(dt: float) -> void:
+	if _left <= 0.0:
+		return
+	_left -= dt
+	var old := smoothstep(0.0, 1.0, clampf(_left / _whole, 0.0, 1.0))
+	var hips := _skeleton.find_bone("Hips")
+	for i in _was:
+		if not _before.has(i):
+			_before[i] = _skeleton.get_bone_pose_rotation(i)
+		if i != hips:
+			_skeleton.set_bone_pose_rotation(i, _skeleton.get_bone_pose_rotation(i).slerp(_was[i], old))
+	var from := _skeleton.global_transform.affine_inverse() * _was_hips
+	_skeleton.set_bone_pose_rotation(hips, _skeleton.get_bone_pose_rotation(hips).slerp(from.basis.get_rotation_quaternion(), old))
+	_skeleton.set_bone_pose_position(hips, _skeleton.get_bone_pose_position(hips).lerp(from.origin, old))
+
+## Gets ready to go to bed. edge and deep: from the middle of the sleeper to the edge, and down to the floor, in the world.
+func bedtime(edge: float, deep: float) -> RefCounted:
+	var k := _skeleton.global_basis.get_scale().x
+	var rig := preload("res://scripts/bedtime.gd").new(_skeleton, _anim.get_animation("Idle"), edge / k, deep / k)
+	rig.loft = 0.02 + loose() / k
+	return rig
+
+const WIDE := ["tiered", "wrap", "plaid", "ruffle"]
+const SKIRTS := ["Outfit", "Wrapper"] # what these are called in the models
+const BAGGY := ["street", "coat", "shearling", "techwear", "suit"]
+var _model := ""
+var _tucked := []
+
+func wide_skirt() -> bool:
+	return WIDE.any(func(k): return _model.ends_with("|" + k))
+
+## How far the clothes stand off from the body, in the world, for whatever is laid over them.
+func loose() -> float:
+	return 0.08 if BAGGY.any(func(k): return "|" + k in _model) else 0.0
+
+## Takes a wide skirt out of the way while it is under a quilt.
+func tuck_skirt(on: bool) -> void:
+	if on == not _tucked.is_empty() or (on and not wide_skirt()):
+		return
+	for t in _tucked:
+		if is_instance_valid(t[0]):
+			t[0].set_surface_override_material(t[1], t[2])
+	_tucked.clear()
+	for mesh: MeshInstance3D in _body.find_children("*", "MeshInstance3D", true, false) if on else []:
+		for i in mesh.mesh.get_surface_count():
+			if mesh.mesh.surface_get_material(i).resource_name in SKIRTS:
+				_tucked.append([mesh, i, mesh.get_surface_override_material(i)])
+				mesh.set_surface_override_material(i, _nothing())
+
+func scaled() -> float:
+	return _skeleton.global_basis.get_scale().x
 
 # ---------- acting ----------
 ## Plays one of the shared clips while standing. An empty name goes back to standing still.
@@ -837,6 +926,8 @@ func _bow_to(want: Vector3, amount: float) -> void:
 
 ## Lets go of everything a scene set up.
 func rest() -> void:
+	if _rig:
+		give(null, 0.0)
 	_leaning = 0.0
 	nod(0.0)
 	chew(false)

@@ -40,7 +40,7 @@ var yaw := 0.0
 var pitch := 0.36
 var dist := 12.0
 var near := {}
-var _focus := Vector3(0, 0, 53)
+var _focus := Vector3.ZERO
 var _cam_dist := 12.0
 var _shake := 0.0
 var _vel := Vector3.ZERO
@@ -57,6 +57,7 @@ func _ready() -> void:
 	_limit_frames(true)
 	print("Display: %s, v-sync mode %d, frame cap %d" % [DisplayServer.get_name(), DisplayServer.window_get_vsync_mode(), Engine.max_fps])
 	randomize()
+	_restore_window()
 	st = State.new()
 	audio = Audio.new()
 	add_child(audio)
@@ -142,6 +143,11 @@ func _spawn() -> void:
 func _dress() -> void:
 	player.setup(State.model(st.s), State.top_colour(st.s), Color("35f2e0"), State.low_colour(st.s))
 
+## Puts the player's own clothes back on.
+func dress() -> void:
+	_dress()
+	traffic._no_gi(player)
+
 ## Changes the character of the life being played, on the spot.
 func set_look(look: String) -> void:
 	st.s.look = look
@@ -184,9 +190,15 @@ func continue_life() -> void:
 		st.s = d
 		if d.get("job", {}) and not City.is_address(d.job.to):
 			d.job = {}
+		var moved := int(d.get("city", 0)) < State.CITY
+		if moved: # a parcel was timed for the old addresses
+			d.job = {}
+			d.city = State.CITY
 		weather.apply_quality(int(d.get("quality", 2)))
 		city.kit.set_reach(weather.quality)
 		_begin()
+		if moved:
+			ui.toast("Your Home Pod is at the Docks now, with all your things in it. Most other places moved out of the Plaza too: N opens the map.")
 
 func to_title() -> void:
 	save()
@@ -360,9 +372,31 @@ func set_quality(q: int) -> void:
 		st.s.quality = q
 		save()
 
+## The game starts in fullscreen (project.godot), unless the player chose a window on this computer.
+const WINDOW_FILE := "user://window.cfg"
+
+func _restore_window() -> void:
+	var f := ConfigFile.new()
+	if f.load(WINDOW_FILE) == OK and f.get_value("window", "windowed", false):
+		_go_windowed()
+
+## A window in the middle of the screen the game is on: 1600 by 900, or less on a small screen.
+func _go_windowed() -> void:
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	var area := DisplayServer.screen_get_usable_rect()
+	var size := Vector2i(1600, 900).min(area.size * 9 / 10)
+	DisplayServer.window_set_size(size)
+	DisplayServer.window_set_position(area.position + (area.size - size) / 2)
+
 func toggle_fullscreen() -> void:
 	var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
-	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+	if full:
+		_go_windowed()
+	else:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	var f := ConfigFile.new()
+	f.set_value("window", "windowed", full)
+	f.save(WINDOW_FILE)
 
 ## V-sync is off on Linux (project.godot): with it on, drawing to a hidden window can block the game
 ## for good. A frame cap keeps the graphics card from running flat out instead.

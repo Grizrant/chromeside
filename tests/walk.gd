@@ -11,8 +11,8 @@ func _init() -> void:
 	var t0 := Time.get_ticks_msec()
 	city.build()
 	print("city built in %d ms, %d nodes, %d solids, %d low obstacles" % [Time.get_ticks_msec() - t0, city.get_child_count(), city.solids.size(), city.kit.blockers.size()])
-	var seen := {Vector2i(0, int(53 / STEP)): true}
-	var todo: Array[Vector2i] = [Vector2i(0, int(53 / STEP))]
+	var seen := {Vector2i(0, int(173 / STEP)): true}
+	var todo: Array[Vector2i] = [Vector2i(0, int(173 / STEP))]
 	while todo:
 		var c: Vector2i = todo.pop_back()
 		for o in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:

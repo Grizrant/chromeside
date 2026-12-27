@@ -67,7 +67,21 @@ Kaz one forgiven netrun mistake, Vee free club entry.
 - A courier job taken at the desk inside allows five extra seconds to get out of the door.
 
 ## Districts (build 9)
-The city is nine by nine blocks. The middle five by five is the Chromeside Plaza, unchanged from build 8, so older saves stay valid.
+The city is nine by nine blocks. The middle five by five is the Chromeside Plaza. Since build 16 its only venue
+is the ripperdoc; ordinary houses stand where the others were (`VACATED` in `city.gd`), and each venue has a block of its own elsewhere:
+
+| Venue | District |
+|---|---|
+| Home Pod (where a new life starts), Dash Couriers | The Docks |
+| Helix Corp | Helix Heights |
+| Noodles 24/7 | Lantern Quarter |
+| Afterglow | Red Light |
+| Data Den | The Slums |
+| Iron Grid Gym | The Smelter |
+| Skyline Loft | Greenbelt |
+
+Jinx, Dex, Kaz and Vee moved along with their venues. Every other door is where it was in build 15. A save from before the move loads into the
+same room at its new address, with everything in it; a parcel under way is dropped, and the player is told once (save key `city`).
 
 | District | Feel | Something to do |
 |---|---|---|
@@ -80,7 +94,7 @@ The city is nine by nine blocks. The middle five by five is the Chromeside Plaza
 | The Docks | Containers, cranes, a moored ship, open water | fish for an hour, sometimes 20¢ |
 
 - Metro station in each district: 6¢ and 15 minutes a ride, not while carrying a parcel. Free once every district has been visited.
-- Couriers send half of the parcels to a district outside the core (build 15), paid by distance as before.
+- Half of the parcels stay within 130 m; the rest go to a district picked at random (build 16). Paid by distance as before.
 - New rooms: lounge (cocktail 22¢), hotel (3 hours of sleep and a shower 38¢), karaoke 16¢, slum home (free soup).
 - N opens the city map. The small map follows the player.
 
@@ -154,7 +168,18 @@ Eight whole outfits on the title screen and in the wardrobe. Skirts come with ti
 
 Eating is in `scenes.gd`: `_slurp` (bowl and chopsticks), `_eat` (bites), `_sip` (glasses, cups, cans). `_use` takes away what was eaten.
 Things done alone have a stage of the kind "solo": `look` is what the player faces, `stand` where they go. New in build 14: nutrient paste,
-dinner by drone, arcade, laundry, warm aisle, wish, candle, pools, vents, skyline. Showers are not acted out.
+dinner by drone, arcade, laundry, warm aisle, wish, candle, pools, vents, skyline.
+
+### Going to bed (build 16)
+- `scripts/bedtime.gd` moves the sleeper by curves for hips, back, hands and feet, fitted to the bed's height and edge; arms and legs follow. Tables: `_way_in`, `_way_out`, and the positions `BACK` and `SIDE`. `PACE` speeds it all up.
+- `Character.give(rig)` hands a body to such a mover, `melt(seconds)` blends out of any pose, also across a change of place.
+- `scripts/quilt.gd` and `shaders/quilt.gdshader`: the quilt lies folded on every bed the player can sleep in, is pulled up with the hands and drapes over the body on the graphics card. A room's bed comes from `_sleeper` in `interior.gd`.
+- Wide skirts are tucked away while the quilt lies over them (`tuck_skirt`).
+
+### Showers (build 16)
+- `_shower` in `scenes.gd`; a room's shower comes from `_shower` in `interior.gd` (Home Pod, gym, loft). Water: `shaders/shower.gdshader`.
+- A solid square (`shaders/censor.gdshader`) hides the body from the collarbones to the knees from every camera. It is there before the clothes change and goes after they are back; `tests/scenes.gd` fails if it is ever missing.
+- What is worn under it is plain swimwear (`player/*_top_swim`, `*_low_swim`). There is no nudity in the models, and none may be added. The swimwear is not in the wardrobe.
 
 ## Minigames can be switched off (build 15)
 Settings, "Minigames: on/off", saved with the life (`mini`, on when missing). While off, everything that starts a minigame costs

@@ -1,5 +1,7 @@
 # Chromeside
 
+Copyright and terms: see LICENSE. Godot Engine and its parts: GODOT-LICENSE.txt.
+
 A cyberpunk life simulator. Pay rent, work, hack, cook, dance, lift, make friends and buy the Skyline Loft.
 
 ## Run it

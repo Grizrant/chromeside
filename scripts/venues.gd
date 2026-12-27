@@ -8,18 +8,18 @@ const Romance = preload("res://scripts/romance.gd")
 
 const Districts = preload("res://scripts/districts.gd")
 const ABOUT := {
-	"C": "Home Pod, Helix Corp, Afterglow and the big square.", "R": "Clubs, lounges and hotels under red neon.", "K": "Shacks, squats and the best soup in the city.",
-	"L": "Shrines, market stalls and the Last Machine.", "H": "Glass towers, clean pavements, many cameras.", "G": "Greenhouses and the last real trees.",
-	"S": "Furnaces, tanks and warm ash.", "Q": "Containers, cranes and black water.",
+	"C": "The big square and the ripperdoc.", "R": "Afterglow, lounges and hotels under red neon.", "K": "Shacks, the Data Den and the best soup in the city.",
+	"L": "Noodles 24/7, shrines, market stalls and the Last Machine.", "H": "Helix Corp, clean pavements, many cameras.", "G": "Skyline Loft, greenhouses and the last real trees.",
+	"S": "Iron Grid Gym, furnaces and warm ash.", "Q": "Your Home Pod, Dash Couriers, cranes and black water.",
 }
 
-## d is the district; people without one live in the core. hang is what you do together there.
+## d is the district they are the local of; the five without one stand near a venue. hang is what you do together there.
 const NPCS := [
-	{"id": "jinx", "does": "Look around", "n": "Jinx", "role": "noodle cook", "j": "e08a1f", "h": "d92b77", "x": 44, "z": 12, "perk": "Noodles cost half.", "lines": ["Real pork? In this economy? Sit down.", "My broth is older than your implants.", "You look thin. Eat something, then talk."]},
-	{"id": "dex", "does": "Phone call", "n": "Dex", "role": "courier", "j": "b83a28", "h": "1f9a90", "x": 36, "z": 52, "perk": "Deliveries pay 30% more.", "lines": ["Never take the north road in the rain.", "Fastest legs in the sector. Ask anyone.", "I once delivered a live eel. Do not ask."]},
+	{"id": "jinx", "does": "Look around", "n": "Jinx", "role": "noodle cook", "j": "e08a1f", "h": "d92b77", "x": -76, "z": -108, "perk": "Noodles cost half.", "lines": ["Real pork? In this economy? Sit down.", "My broth is older than your implants.", "You look thin. Eat something, then talk."]},
+	{"id": "dex", "does": "Phone call", "n": "Dex", "role": "courier", "j": "b83a28", "h": "1f9a90", "x": 76, "z": 132, "perk": "Deliveries pay 30% more.", "lines": ["Never take the north road in the rain.", "Fastest legs in the sector. Ask anyone.", "I once delivered a live eel. Do not ask."]},
 	{"id": "mara", "does": "Texting", "n": "Mara", "role": "ripperdoc", "j": "5a3fc4", "h": "d8d4f0", "x": 48, "z": -28, "perk": "Cyberware is 25% off.", "lines": ["Chrome is easy. Keeping yourself is the trick.", "Hold still. Old habit, sorry.", "I fix people. Some of them even pay."]},
-	{"id": "kaz", "does": "Texting", "n": "Kaz", "role": "netrunner", "j": "1c8a4a", "h": "3fd070", "x": -36, "z": -26, "perk": "One free mistake on each netrun.", "lines": ["Corp firewalls hum. You can hear it.", "Trust the pattern, not your gut.", "I have not seen daylight since Tuesday."]},
-	{"id": "vee", "does": "Dance (groove)", "n": "Vee", "role": "singer", "j": "a01f68", "h": "e0a030", "x": -45, "z": 12, "perk": "Afterglow drinks are free.", "lines": ["I wrote a song about rent. It is very sad.", "Come to the late set. It is better.", "This city eats quiet people. Be loud."]},
+	{"id": "kaz", "does": "Texting", "n": "Kaz", "role": "netrunner", "j": "1c8a4a", "h": "3fd070", "x": -76, "z": 134, "perk": "One free mistake on each netrun.", "lines": ["Corp firewalls hum. You can hear it.", "Trust the pattern, not your gut.", "I have not seen daylight since Tuesday."]},
+	{"id": "vee", "does": "Dance (groove)", "n": "Vee", "role": "singer", "j": "a01f68", "h": "e0a030", "x": -125, "z": 52, "perk": "Afterglow drinks are free.", "lines": ["I wrote a song about rent. It is very sad.", "Come to the late set. It is better.", "This city eats quiet people. Be loud."]},
 	{"id": "bruno", "d": "R", "does": "Look around", "n": "Bruno", "role": "doorman", "j": "6a1430", "h": "17131a", "x": -106, "z": 10, "perk": "Bars, lounges, karaoke and hotels cost half.", "hang": "You walk the red arches, and nobody makes either of you queue.", "lines": ["I do not throw people out. I help them leave.", "You are on the list. I just wrote it.", "Everyone is polite to a door that can talk."]},
 	{"id": "nan", "d": "K", "does": "Look around", "n": "Nan", "role": "soup cook", "j": "b06a24", "h": "d8d4d0", "x": -160, "z": 122, "perk": "Soup in the slums is a full meal.", "hang": "You peel turnips on an upturned crate and hear who married whom.", "lines": ["You are thin. Do not argue, sit.", "I had a flat with a lift once. The lift was the best part.", "They cut the water, so we learned to catch rain."]},
 	{"id": "sora", "d": "L", "does": "Look around", "n": "Sora", "role": "shrine keeper", "j": "c8641e", "h": "1a1618", "x": -168, "z": -70, "perk": "Candles and incense are free and calm you twice as much.", "hang": "You relight the candles that the rain put out, all four hundred.", "lines": ["It served noodles for forty years. I have managed three.", "People pray for money. The Machine only ever took coins.", "Listen. Under the rain. It is still humming."]},
@@ -368,10 +368,13 @@ func addresses() -> Array:
 		+ main.city.doors.keys().map(func(id): return "#" + id)
 
 func _take_job() -> String:
-	# the district first, so that a small one gets as much post as a big one; the core gets the most, and the shortest runs
+	# half of the runs are short; for the rest the district first, so that a small one gets as much post as a big one
 	var from: Vector3 = main.street_pos()
-	var id: String = "C" if randf() < 0.5 else Districts.LIST.keys().filter(func(d): return d != "C").pick_random()
-	var k: String = addresses().filter(func(a): return Districts.of(City.door(a)) == id and City.door(a).distance_to(from) > 30.0).pick_random()
+	var id: String = Districts.LIST.keys().pick_random()
+	var short := randf() < 0.5
+	var k: String = addresses().filter(func(a):
+		var far := City.door(a).distance_to(from)
+		return far > 30.0 and (far < 130.0 if short else Districts.of(City.door(a)) == id)).pick_random()
 	var d := City.door(k)
 	var dist: float = absf(d.x - main.street_pos().x) + absf(d.z - main.street_pos().z)
 	st.s.job = {"to": k, "left": round(dist / 8.0 + (14.0 if main.room else 9.0)), "pay": int(round((25.0 + dist * 0.45) * (1.3 if st.friend("dex") else 1.0)))}
@@ -681,17 +684,17 @@ func goals() -> Dictionary:
 		if c.has("d"):
 			away.append("%s, %s: %d" % [c.n, Districts.LIST[c.d].n.capitalize(), int(st.bond(c.id))])
 		else:
-			bonds.append("%s %d" % [c.n, int(st.bond(c.id))])
+			bonds.append("%s, %s: %d" % [c.n, Districts.LIST[Districts.of(Vector3(c.x, 0, c.z))].n.capitalize(), int(st.bond(c.id))])
 	var tick := func(done: bool, t: String) -> String: return ("✔ " if done else "○ ") + t
 	var implants := State.WARE.filter(func(w): return st.s.ware.has(w.id)).map(func(w): return w.n)
 	var seen: Dictionary = st.s.get("seen", {})
 	var left := Districts.LIST.keys().filter(func(id): return not seen.has(id)).map(func(id): return Districts.LIST[id].n.capitalize())
-	var text := "%s · Rent %s\n\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n\nContacts: %s\nIn the districts: %s\nImplants: %s" % [
+	var text := "%s · Rent %s\n\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n\nContacts: %s\nLocals: %s\nImplants: %s" % [
 		State.JOBS[int(st.s.rank)].n + (" · %s, %d followers" % [State.ORDER[st.order_rank()].n, st.flock()] if st.leads() else ""), "never again" if st.s.loft else "every 3rd day, %d¢ owed" % int(st.s.debt),
 		tick.call(friends + locals > 0, "Make a friend"), tick.call(not st.s.ware.is_empty(), "Install cyberware"),
 		tick.call(int(st.s.rank) == 2, "Become a Systems architect"),
-		tick.call(st.leads() and st.order_rank() == 2, "Become Grand Oracle of The Last Order, in the Lantern Quarter (%d/%d followers)" % [mini(st.flock(), State.ORDER[2].flock) if st.leads() else 0, State.ORDER[2].flock]), tick.call(friends == 5, "Befriend all five contacts in the core (%d/5)" % friends),
-		tick.call(locals == away.size(), "Make a friend in every new district (%d/%d)" % [locals, away.size()]),
+		tick.call(st.leads() and st.order_rank() == 2, "Become Grand Oracle of The Last Order, in the Lantern Quarter (%d/%d followers)" % [mini(st.flock(), State.ORDER[2].flock) if st.leads() else 0, State.ORDER[2].flock]), tick.call(friends == 5, "Befriend Jinx, Dex, Mara, Kaz and Vee (%d/5)" % friends),
+		tick.call(locals == away.size(), "Befriend a local in every outer district (%d/%d)" % [locals, away.size()]),
 		tick.call(st.partner() != "", "Find a partner" + "".join(NPCS.filter(func(c): return c.id == st.partner()).map(func(c): return " (%s)" % c.n))),
 		tick.call(seen_all(), "Visit every district for a metro pass (%d/%d)" % [seen.size(), Districts.LIST.size()] + (". Left: " + ", ".join(left) if left.size() in [1, 2, 3] else "")),
 		tick.call(st.s.loft, "Buy the Skyline Loft (2500¢)"), " · ".join(bonds), " · ".join(away), ", ".join(implants) if implants.size() else "None yet"]

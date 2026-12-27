@@ -60,6 +60,9 @@ var _people: Array = []
 var _spin: Array = []
 var _lights: Array[OmniLight3D] = []
 var _t := 0.0
+## What lies under the quilt of a bed that can be slept in.
+const SHEET := "9a9488"
+const Quilt := preload("res://scripts/quilt.gd")
 ## A bed that is not in the room itself, for places that rent them out. Described like the stage of a bed (see _sleeper).
 var cabin := {}
 ## Where the player and a friend sit on an evening out (see _booth), or empty.
@@ -255,7 +258,14 @@ func _station(x: float, z: float, label: String, picks: Array = []) -> void:
 ## lie on, pillow the z of the head end, edge how far the side is to sit on, wide and cover for the blanket, and cam
 ## where the camera stands and looks.
 func _sleeper(at: Transform3D, top: float, pillow: float, edge: float, wide: float, cover: String, cam: Array, side := 0.0) -> Dictionary:
-	return {"kind": "bed", "at": Transform3D(at.basis, at.origin + SPOT), "top": top, "pillow": pillow, "edge": edge, "wide": wide, "cover": cover, "cam": cam, "side": side}
+	var quilt := Quilt.new(wide, pillow, Color(cover))
+	add_child(quilt)
+	quilt.transform = at.translated_local(Vector3(0, top, 0))
+	return {"kind": "bed", "at": Transform3D(at.basis, at.origin + SPOT), "top": top, "pillow": pillow, "edge": edge, "cam": cam, "side": side, "quilt": quilt}
+
+## Where the player showers: the spot under the water, the shower head and the camera. They face the camera first.
+func _shower(stand: Vector3, head: Vector3, cam: Vector3) -> Dictionary:
+	return {"kind": "shower", "stand": SPOT + stand, "head": SPOT + head, "view": SPOT + cam}
 
 ## A lit closet with clothes on a rail beside a mirror. The spot in front of it is where the player changes.
 func _wardrobe(x: float, z: float, yaw: float, w: float, lean := 1.0) -> void:
@@ -300,7 +310,7 @@ func _cabin(theme: String) -> void:
 		kit.box(Vector3(0.2, tall, 4.4), walls, f.translated_local(Vector3(s * (wide * 0.5 + 0.1), tall * 0.5, 0)), Kit.STRUCTURE)
 		kit.box(Vector3(0.05, 0.05, 4.0), kit.glow(accent if theme == "pod" else Color("6ad0ff"), 1.6), f.translated_local(Vector3(s * (wide * 0.5 - 0.05), tall - 0.12, 0)), Kit.GLOW)
 	var cover := "3a5a78" if theme == "pod" else "1a4a6a"
-	_bed_on(f, 2.3, _paint(cover, 0.95))
+	_bed_on(f, 2.3, _paint(SHEET, 0.95))
 	if theme == "pod":
 		kit.box(Vector3(0.9, 0.5, 0.05), kit.glow(Color("80c8ff"), 0.8), f.translated_local(Vector3(0, 1.85, -1.96)), Kit.GLOW)
 		kit.text("QUIET PLEASE", 0.13, kit.glow(Color("203040"), 0.4), f.translated_local(Vector3(0, 1.85, -1.93)))
@@ -616,7 +626,7 @@ func _home() -> void:
 	# sleeping pod in the back corner
 	_b(-2.9, 0, -2.6, 3.4, 0.7, 3.6, kit.dark)
 	kit.put(M.rounded_box(3.0, 0.3, 3.2, 0.15, 0.1), _paint("8d8678", 0.95), _at(-2.9, 0.7, -2.6), Kit.STRUCTURE)
-	kit.put(M.rounded_box(3.05, 0.14, 1.9, 0.15, 0.06), _paint("6a2f48", 0.95), _at(-2.9, 0.96, -1.95), Kit.STRUCTURE)
+	kit.put(M.rounded_box(3.05, 0.14, 1.9, 0.15, 0.06), _paint(SHEET, 0.95), _at(-2.9, 0.96, -1.95), Kit.STRUCTURE)
 	kit.put(M.rounded_box(1.4, 0.22, 0.7, 0.14, 0.09), _paint("c8c0b0", 0.95), _at(-2.9, 1.0, -3.75), Kit.STRUCTURE)
 	_b(-2.9, 2.7, -2.6, 3.5, 0.25, 3.7, kit.steel)
 	kit.box(Vector3(3.3, 0.05, 0.06), kit.glow(accent, 2.4), _at(-2.9, 2.66, -0.78), Kit.GLOW)
@@ -624,7 +634,7 @@ func _home() -> void:
 	_lamp(-2.9, 2.3, -2.6, accent, 0.8, 4.0)
 	_solid(-2.9, -2.6, 3.5, 3.7, 1.0)
 	_station(-0.3, -2.4, "Lie down", ["Sleep", "Power nap"])
-	stations[-1].stage = _sleeper(_at(-2.9, 0, -2.6), 1.1, -1.15, 1.7, 3.15, "6a2f48", [Vector3(3.4, 2.9, 3.2), Vector3(0.2, 1.3, -0.2)])
+	stations[-1].stage = _sleeper(_at(-2.9, 0, -2.6), 1.1, -1.15, 1.7, 3.15, "6a2f48", [Vector3(3.4, 2.9, 3.2), Vector3(0.2, 1.3, -0.2)], 0.3)
 	_wardrobe(3.25, 4.0, PI, 2.2)
 	# shower stall in the other back corner
 	_b(3.4, 0, -3.3, 2.4, 0.15, 2.2, kit.steel)
@@ -636,6 +646,7 @@ func _home() -> void:
 	kit.steam(Vector3(3.5, 0.2, -3.6), 2.6)
 	_solid(3.4, -3.5, 2.5, 1.9, 1.0)
 	_station(3.2, -1.5, "Use the shower", ["Vapor shower"])
+	stations[-1].stage = _shower(Vector3(3.4, 0.15, -3.62), Vector3(3.4, 3.4, -3.85), Vector3(2.85, 2.3, 0.35))
 	# kitchen strip
 	_counter(4.05, 0.45, 2.4, kit.steel, _paint("5a5f66"), -PI / 2)
 	_b(4.2, 1.65, 0.0, 0.7, 0.9, 0.8, kit.dark)
@@ -922,6 +933,7 @@ func _gym() -> void:
 		kit.put(M.cylinder(0.06, 0.22, 0.12, 14), kit.steel, _at(-9.1, 3.6, 1.4 + k * 1.3), Kit.STRUCTURE)
 	kit.steam(Vector3(-8.6, 0.1, 2.6), 3.2)
 	_station(-7.6, 2.4, "Take a shower", ["Shower"])
+	stations[-1].stage = _shower(Vector3(-8.75, 0.0, 2.7), Vector3(-9.1, 3.6, 2.7), Vector3(-5.1, 2.3, 3.4))
 	_tube(-4.5, -1.0, 3.2, Color("ffe8c8"))
 	_tube(4.0, -1.5, 3.2, Color("ffe8c8"))
 	_tube(0, 4.2, 3.0, Color("ffe8c8"), 1.2)
@@ -933,7 +945,7 @@ func _loft(owned: bool) -> void:
 	# the whole back wall is glass
 	_window(0, 0, 3.0, 20.0, 5.2, 24.0)
 	_window(3, -4.0, 3.0, 7.0, 5.2, 24.0)
-	_bed(-7.0, -4.8, 0, 2.8, _paint("39465e", 0.9))
+	_bed(-7.0, -4.8, 0, 2.8, _paint(SHEET if owned else "39465e", 0.9))
 	_b(-9.2, 0, -6.2, 0.9, 0.9, 0.9, kit.dark)
 	kit.put(M.sphere(0.24), kit.glow(Color("ffc080"), 2.4), _at(-9.2, 1.2, -6.2), Kit.GLOW)
 	_lamp(-8.6, 1.9, -5.6, Color("ffb878"), 1.0, 6.0)
@@ -966,6 +978,7 @@ func _loft(owned: bool) -> void:
 		stations[-1].stage = _sleeper(_at(-7.0, 0, -4.8), 0.9, -1.25, 1.475, 2.98, "39465e", [Vector3(3.6, 2.9, 3.4), Vector3(0.2, 1.1, -0.2)], 0.45)
 		_wardrobe(-7.0, 8.0, PI, 3.2)
 		_station(-7.0, 2.2, "Take a rain shower", ["Rain shower"])
+		stations[-1].stage = _shower(Vector3(-9.0, 0.12, 1.6), Vector3(-9.2, 3.9, 1.6), Vector3(-5.0, 2.4, 3.0))
 		_station(3.2, 5.8, "Order dinner", ["Order dinner"])
 		stations[-1].stage = {"kind": "solo", "look": SPOT + Vector3(3.2, 0, -4.0)}
 		_station(-1.2, -6.4, "Watch the skyline", ["Watch"])

@@ -40,7 +40,7 @@ The browser version (`../web/`) was ported to Godot with all venues, contacts, r
 | `scripts/venues.gd` | Menu contents and their effects, contacts, goals |
 | `scripts/minigames.gd` | Nine games as inner classes of one `Game` base. `auto()` is the result when minigames are switched off |
 | `scripts/ui.gd` | HUD, minimap, sheets, title and settings |
-| `scripts/city.gd` | Procedural city, decides what goes where; `PLACES` holds venue positions; `solids` is the collision list |
+| `scripts/city.gd` | Procedural city, decides what goes where; `PLACES` holds venue positions. One random generator throws the whole city, so a change in the middle would move every later door: new things are built last, with a seed of their own (`DICE` here and `TAKEN` in `districts.gd` skip what used to be built); `solids` is the collision list |
 | `scripts/districts.gd` | The seven districts around the core. `MAP` places them, `LIST` holds the look of each (colours, shapes, rooms, signs, air, metro and activity spots), and one function per landmark block builds it with the functions of `city.gd` |
 | `scripts/city_kit.gd` | The props. Collects parts and merges them per block, all weathered finishes in one material and all neon in another; `blockers` stop people but not the camera, `overhead` the reverse |
 | `shaders/facade.gdshaderinc` | Shared by `building` (walls, windows) and `shopfront` (street level); per-building data comes in as instance uniforms |
@@ -59,10 +59,11 @@ The browser version (`../web/`) was ported to Godot with all venues, contacts, r
 
 Collision is a hand-rolled AABB test (`City.blocked`), not Godot physics. `City.around(point)` returns only the boxes near a point;
 it is filled at the end of `build()`, so add solids before that.
-Saves go to `user://neon_lease.json`. `fit` is the last whole outfit (older saves lack it and get techwear), `top`, `low` and `lc` (colour of the bottom) are what was picked since; always ask `State.worn`. `mini` is false when minigames are off. `cult` is {on, flock, last} for The Last Order. A parcel's `to` can be "#" and the id of a door. `love` holds the spark per contact and `with` the partner. `seen` lists visited districts (older saves lack it); a parcel for a district has `to` = "@" and its letter. `x`/`z` are always a street position; the optional key `in` names the room the player was in. The tour uses a separate `user://tour_save.json`.
+Saves go to `user://neon_lease.json`. `fit` is the last whole outfit (older saves lack it and get techwear), `top`, `low` and `lc` (colour of the bottom) are what was picked since; always ask `State.worn`. `mini` is false when minigames are off. `cult` is {on, flock, last} for The Last Order. A parcel's `to` can be "#" and the id of a door. `love` holds the spark per contact and `with` the partner. `seen` lists visited districts (older saves lack it); a parcel for a district has `to` = "@" and its letter. `city` is the build whose city layout the save knows (`State.CITY`). `x`/`z` are always a street position; the optional key `in` names the room the player was in. The tour uses a separate `user://tour_save.json`.
 
 ## Test commands
-Run from the project folder. `godot` is your Godot 4.8 binary.
+Run from the project folder. `godot` is your Godot 4.8 binary. The game starts in fullscreen; add `--windowed` for tests with a window.
+F11 is remembered in `user://window.cfg`, apart from the save.
 
     godot --headless --path . --import
     godot --path . res://tests/tour.tscn              # screenshots + menus + games, into /tmp/shots

@@ -38,7 +38,7 @@ func _run() -> void:
 	main.new_life()
 	main.st.s.min = 22 * 60.0
 	main.ui.toast_panel.visible = false
-	at(0, 53, 0, 0.24, 12)
+	at(0, 173, 0, 0.24, 12)
 	await wait(30)
 	await shot("home")
 	at(9, 24, 0.55, 0.3, 13)

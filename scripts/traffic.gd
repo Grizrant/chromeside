@@ -163,7 +163,7 @@ func _gather(city) -> void:
 				continue
 			if Venues.NPCS.any(func(c): return absf(c.x - at.x) < 6.0 and absf(c.z - at.z) < 4.5): # they stroll about there
 				continue
-			if at.distance_to(Vector3(0, 0, 53)) < 7.0: # where a new life starts
+			if at.distance_to(City.door("home") + Vector3(0, 0, 6)) < 7.0: # where a new life starts
 				continue
 			var some := []
 			for j in 2 + n % 2:

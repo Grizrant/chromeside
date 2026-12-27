@@ -7,6 +7,7 @@ var bad := 0
 var played := 0
 var longest := 0.0
 var filming := false
+var body := ""
 var every := 6
 var city_too := false
 var _n := 0
@@ -30,6 +31,8 @@ func _run() -> void:
 			place = a.substr(3)
 		elif a.begins_with("wear="): # such as wear=fit:night
 			dress = a.substr(5)
+		elif a.begins_with("look="): # male or female
+			body = a.substr(5)
 		elif a == "city":
 			city_too = true
 		elif a.begins_with("out="):
@@ -40,6 +43,8 @@ func _run() -> void:
 	if picks:
 		main.weather.apply_quality(0)
 	main.new_life()
+	if body:
+		main.set_look(body)
 	if dress:
 		main.wear(dress)
 	# the test runs faster than the clock, so the clothes are loaded beforehand
@@ -85,6 +90,7 @@ func _run() -> void:
 			await _sight(id)
 	if picks.is_empty() and part in ["", "cuts"]:
 		await _cut_short()
+		await _cut_home()
 	if picks.is_empty() and part in ["", "evening"]:
 		await _cut_evening()
 	print("%d scenes, longest %.1f s, %d problems" % [played, longest, bad])
@@ -131,6 +137,49 @@ func _cut_short() -> void:
 			await wait(4)
 			if main.scenes.active or main.scenes.other or main.ui.sheet_open() or not main.ui.hud.visible:
 				_fail("%s after %d frames: something is left of the scene" % [how, frames])
+
+## The same for a night and a shower at home, which put the player somewhere else and change their clothes.
+func _cut_home() -> void:
+	for label in ["Sleep 8", "Vapor"]:
+		for how in ["skip", "leave", "title"]:
+			for frames in [3, 12, 40, 90, 160, 250, 330]:
+				_ready_up()
+				main.st.s.min = 22 * 60.0
+				main.enter_room("home")
+				for s in main.room.stations:
+					if s.picks.any(func(p): return label.begins_with(p.left(5))):
+						main.player.global_position = s.pos
+				await wait(3)
+				main.interact()
+				await wait(2)
+				var began := false
+				for b in main.ui.sheet_box.get_children():
+					if b is Button and b.text.begins_with(label):
+						b.pressed.emit()
+						began = true
+						break
+				if not began:
+					_fail("%s: not on the menu" % label)
+				await wait(frames)
+				match how:
+					"skip":
+						main.scenes.skip()
+						await wait(3)
+						main.ui.close_sheet()
+					"leave":
+						main.leave_room()
+					"title":
+						main.to_title()
+						await wait(2)
+						main.continue_life()
+				await wait(4)
+				var what := "%s, %s after %d frames" % [label, how, frames]
+				if main.scenes.active or main._shade.color.a > 0.0 or main.has_node("Censor"):
+					_fail("%s: something is left of the scene" % what)
+				if "|swim|" in main.player._model or main.player._rig or absf(main.player.global_position.y) > 0.3:
+					_fail("%s: the player is not themselves" % what)
+				if main.audio._shower and main.audio._shower.playing:
+					_fail("%s: the water still runs" % what)
 
 func _ready_up() -> void:
 	main.st.s.cr = 9000
@@ -452,6 +501,8 @@ func _scene(what: String, shoot: bool) -> void:
 	while main.scenes.active and t < 20.0:
 		if main.ui.sheet_open():
 			_fail("%s: the menu shows during the scene" % what)
+		if "|swim|" in main.player._model and not main.has_node("Censor"):
+			_fail("%s: undressed without the square" % what)
 		var o = main.scenes.other
 		if filming and every >= 8:
 			# undrawn frames are quick; needs --fixed-fps, and rain is not right in these pictures
@@ -465,6 +516,8 @@ func _scene(what: String, shoot: bool) -> void:
 		await wait(1)
 		t += 0.05
 	played += 1
+	if "|swim|" in main.player._model:
+		_fail("%s: still undressed" % what)
 	longest = maxf(longest, t)
 	if t >= 20.0:
 		_fail("%s: never ends" % what)

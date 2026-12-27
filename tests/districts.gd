@@ -58,7 +58,7 @@ func _run() -> void:
 	await wait(5)
 	main.st.s.cr = 5000
 	main.st.s["min"] = 1300.0
-	check(main.district == "C", "a new life starts in the core")
+	check(main.district == "Q", "a new life starts at the harbour")
 	check(main.venues.fare() > 0, "the metro is free too early")
 	var ids: Array = D.LIST.keys()
 	for n in ids.size():

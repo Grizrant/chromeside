@@ -73,6 +73,12 @@ const SIGNS := {
 	"lounge": ["ROUGE", "SCARLET", "MOONLIGHT"], "hotel": ["HOTEL HEART", "HOTEL AMOUR", "HOTEL LUNA"], "karaoke": ["KARAOKE", "SING SING"], "shack": ["NO. 14", "NO. 9B", "NO. 31"],
 }
 
+## Blocks where a venue stands instead of the houses of build 15, and where the dice stood after those houses: see DICE in city.gd.
+const TAKEN := {
+	Vector2i(-2, -3): 7184849985652683823, Vector2i(-1, -3): 4528344667206310552, Vector2i(3, -1): 5808543151895252781, Vector2i(-3, 1): 9027641621927343117,
+	Vector2i(3, 2): 4780900015019819991, Vector2i(-2, 3): 8060173588456313519, Vector2i(2, 3): -9165561944471006815, Vector2i(0, 4): -4795756368494338530,
+}
+
 var city
 var kit: Kit
 var _rng: RandomNumberGenerator
@@ -126,14 +132,17 @@ func build() -> void:
 			if maxi(absi(i), absi(j)) <= CORE:
 				continue
 			var id := letter(i, j)
-			_dress_as(id)
+			dress_as(id)
 			_ground(i, j, paving[id])
-			if special.has(Vector2i(i, j)):
+			if TAKEN.has(Vector2i(i, j)):
+				city.skip_block()
+				_rng.state = TAKEN[Vector2i(i, j)]
+			elif special.has(Vector2i(i, j)):
 				special[Vector2i(i, j)].call(i, j)
 			else:
 				city._block(i, j)
 	for id in LIST:
-		_dress_as(id)
+		dress_as(id)
 		_station(id)
 		if LIST[id].has("sight"):
 			_mark(sight(id), Color(LIST[id].c))
@@ -145,10 +154,10 @@ func build() -> void:
 		_join(s, true)
 	for s in SHUT_SOUTH:
 		_join(s, false)
-	_dress_as("C")
+	dress_as("C")
 
 ## Hands the look of a district to the builders in city.gd.
-func _dress_as(id: String) -> void:
+func dress_as(id: String) -> void:
 	var d: Dictionary = LIST[id]
 	city.neon = d.neon.map(func(c): return Color(c)) if d.has("neon") else city.NEON
 	city.walls = d.walls.map(func(c): return Color(c)) if d.has("walls") else city.WALLS
@@ -892,7 +901,7 @@ func _streets() -> void:
 				continue
 			n += 1
 			var id := letter(a if x < 0 else a + 1, b if z < 0 else b + 1)
-			_dress_as(id)
+			dress_as(id)
 			var lamps: Array = LIST[id].get("lamp", ["ff9238"])
 			var c: String = lamps[n % lamps.size()]
 			city._lamp(x, z, Color(c) if c else Color("ff9238"), false, c != "")
@@ -909,7 +918,7 @@ func _streets() -> void:
 			if maxi(absi(i), absi(j)) <= CORE:
 				continue
 			var id := letter(i, j)
-			_dress_as(id)
+			dress_as(id)
 			city.lantern_share = LIST[id].lanterns
 			for k in LIST[id].spans:
 				var o := _rng.randf_range(-13, 13)
@@ -928,7 +937,7 @@ func _streets() -> void:
 func _join(s: Vector3i, east: bool) -> void:
 	var at := Vector3(s.x * 40.0 + (20.0 if east else 0.0), 0, s.y * 40.0 + (0.0 if east else 20.0))
 	var id := letter(s.x, s.y)
-	_dress_as(id)
+	dress_as(id)
 	var turn := 0.0 if east else PI / 2
 	M.add(city, M.prism(M.outline(17.0, 30.9, 0.4), 0.197, true, 0.02), city._ground_mat(Color(LIST[id].get("paving", "3b383f")), 1, 0), at).rotation.y = turn
 	var f := Transform3D(Basis(Vector3.UP, turn), at) # z runs along the old street

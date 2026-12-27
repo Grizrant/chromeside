@@ -54,6 +54,18 @@ func build() -> void:
 	_thunder = _wav(_gen_thunder(), false)
 	_siren = _wav(_gen_siren(), false)
 
+var _shower: AudioStreamPlayer
+
+## The hiss of a shower, made of the rain.
+func shower(on: bool) -> void:
+	if _shower == null:
+		_shower = _player(_rain.stream, -24.0)
+		_shower.pitch_scale = 1.5
+	if on:
+		_shower.play()
+	else:
+		_shower.stop()
+
 func _player(stream: AudioStream, db: float) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
 	p.stream = stream

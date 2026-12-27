@@ -23,6 +23,7 @@ const FOR := {
 	"Watch the show": ["show"], "Tip the dancers": ["tip", "card"],
 	"Eat nutrient paste": ["paste"], "Order dinner": ["dinner"], "Play for a while": ["arcade"], "Wash your clothes": ["wash"],
 	"Doze in the warm aisle": ["doze"], "Leave a wish": ["offer", "note"], "Light a candle": ["offer", "candle"],
+	"Vapor shower": ["shower"], "Rain shower": ["shower"], "Shower": ["shower"],
 	"Sit by the pools": ["behold"], "Breathe at the vents": ["breathe"], "Watch the skyline": ["behold"],
 	"Synth stomach": ["implant"], "Aux heart": ["implant"], "Neural co-processor": ["implant"],
 }
@@ -796,62 +797,90 @@ func _night(bed: Dictionary, mins: int, cut: bool) -> void:
 	var me: Node3D = main.player
 	var from := me.global_transform
 	var at: Transform3D = bed.at # origin: middle of the bed at floor height, z towards the feet
-	var lying := at.translated_local(Vector3(bed.get("side", 0.0), bed.top, bed.pillow + 1.85))
-	var sitting := at.translated_local(Vector3(bed.edge + 0.6, bed.top - 0.72, 0.1)) * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO)
-	var floor_ := Transform3D(sitting.basis, Vector3(sitting.origin.x, from.origin.y, sitting.origin.z))
+	var middle: float = bed.pillow + 1.11 # where the hips lie
+	var place := at.translated_local(Vector3(bed.side, bed.top, middle))
+	var beside := at * Vector3(bed.edge + 0.4, 0, middle)
+	beside.y = from.origin.y
+	var out := beside + at.basis.x
 	me.watch(null)
 	me.face(null)
 	if cut:
 		await _fade(1.0)
 		_cut = true
+		me.global_transform = place
 	_shot = [at * bed.cam[0], at * bed.cam[1]]
 	if not cut:
-		me.go(floor_.origin)
+		me.go(beside)
 		await _until_there()
-		me.hurry()
-		await _glide(me.global_transform, floor_, 0.3)
-		me.act("Sit down (chair)", 1.5)
-		await _glide(floor_, sitting, 1.25)
-		me.act("Sleep", 1.0, 0.9)
-		await _glide(sitting, lying, 1.0)
-		await _for(0.2)
-		await _fade(1.0)
-	me.global_transform = lying
-	me.act("Sleep", 0.9)
-	me.sleep(true)
-	await _for(0.25) # so that the body lies in its place before the blanket is laid over it
-	var blanket := _blanket(me, at, bed)
-	var now: float = main.st.s.min
-	_say("", _hour(now))
-	await _fade(0.0)
-	var long := 3.4 if mins > 150 else 2.6
-	var t := 0.0
-	while t < long and not _skip:
-		t += await _tick
-		blanket.scale.y = 1.0 + 0.045 * sin(t * 2.2)
-		_say("", _hour(now + mins * smoothstep(0.15, 0.9, t / long)))
-	await _fade(1.0)
-	_say("", "")
-	blanket.queue_free()
-	me.sleep(false)
+		me.face(out)
+		await _for(0.35)
+		me.face(null)
+	var body: RefCounted = me.bedtime(bed.edge - bed.side, bed.top)
+	var quilt: Node3D = bed.quilt
+	me.give(body, 0.4)
+	me.global_transform = place
+	body.take("in", body.SAT + 1.5 if cut else 0.0)
 	if cut:
+		await _fade(0.0)
+	while not body.done() and not _skip:
+		await _lie(body, quilt, middle)
+		if body.t > body.IN - 0.5:
+			me.sleep(true)
+	me.sleep(true)
+	body.take("back")
+	# the night goes by
+	var now: float = main.st.s.min
+	var long := 5.6 if mins > 150 else 3.2
+	var t := 0.0
+	var close := [_shot[0].lerp(_shot[1], 0.27) + Vector3(0, 0.15, 0), _shot[1].lerp(at * Vector3(bed.side, bed.top, bed.pillow + 0.6), 0.6)]
+	if not _skip:
+		_shot = close
+	while t < long and not _skip:
+		if t > 1.0 and body.way == "back" and mins > 150 and t < 3.0:
+			body.take("side")
+		elif t > 3.9 and body.way == "side":
+			body.take("back")
+		main._shade.color.a = 0.42 * smoothstep(0.0, 0.7, t) * (1.0 - smoothstep(long - 0.8, long, t))
+		_say("", _hour(now + mins * smoothstep(0.08, 0.92, t / long)))
+		t += await _lie(body, quilt, middle)
+	main._shade.color.a = 0.0
+	_say("", "")
+	me.sleep(false)
+	body.take("out")
+	_shot = [at * bed.cam[0], at * bed.cam[1]]
+	while not body.done() and not _skip and not (cut and body.t > 2.4):
+		await _lie(body, quilt, middle)
+	if cut:
+		await _fade(1.0)
 		_shot = []
 		_cut = true
-	else:
-		me.global_transform = sitting
-		me.act("Stand up (chair)", 1.3)
-		await _for(0.05)
-		await _fade(0.0)
-		await _glide(sitting, floor_, 1.1)
+	quilt.fold()
+	me.tuck_skirt(false)
 	me.act("")
-	me.global_transform = from
+	me.give(null, 0.0 if cut or _skip else 0.4)
+	if cut or _skip:
+		me.global_transform = from
+	else:
+		me.global_transform = Transform3D(Basis(Vector3.UP, atan2(out.x - beside.x, out.z - beside.z)), beside)
 	if cut and other:
 		_begin_watching()
 	_shot = []
 	await _fade(0.0)
-	if not cut:
+	if not cut and not _skip:
+		me.face(null)
+		me.go(from.origin)
+		await _until_there()
 		me.act("Look around", 1.5)
-		await _for(1.0)
+		await _for(0.8)
+	me.global_transform = from
+
+## One moment in bed: the quilt follows the hands and the body.
+func _lie(body: RefCounted, quilt: Node3D, middle: float) -> float:
+	var me: Node3D = main.player
+	var dt: float = await _tick
+	if is_instance_valid(quilt) and is_instance_valid(me):
+		quilt.lie_over(me, middle, body.cover * me.scaled(), body.tucked, body.breath)
+	return dt
 
 # ---------- alone ----------
 ## Puts the camera in front of the player and to one side, or behind them to share the view.
@@ -1042,6 +1071,137 @@ func _doze(_thing_: String, _line: String) -> void:
 	me.act("Look around", 1.5)
 	await _for(1.1)
 	_shot = []
+
+## A shower. The camera only sees it with a solid square over the body, which is there before the clothes are off and
+## goes after they are back on; and what is worn under it is plain swimwear, never nothing.
+func _shower(_thing_: String, _line: String) -> void:
+	var me: Node3D = main.player
+	var from := me.global_transform
+	var tall: float = me.height()
+	var bare := "player/%s|swim|swim" % main.st.s.get("look", "female")
+	Person.fetch(bare)
+	await _fade(1.0)
+	while not Person.fetched(bare) and not _skip:
+		await _tick
+	var out: Vector3 = stage.view - stage.stand
+	out.y = 0.0
+	out = out.normalized()
+	var spot := Transform3D(Basis(Vector3.UP, atan2(out.x, out.z)), stage.stand)
+	var censor := _censor(tall)
+	var water := _water(stage.head, stage.stand.y)
+	if not _skip:
+		me.global_transform = spot
+		me.setup(bare, Color.WHITE, Color("35f2e0"))
+		me.act("")
+		me.face(null)
+		_shot = [stage.view, stage.stand + Vector3(0, 1.75, 0)]
+		_cut = true
+		_mix = 1.0
+		main.audio.shower(true)
+	_over(censor, me)
+	await _fade(0.0)
+	var t := 0.0
+	while t < 8.6 and not _skip:
+		if t < 1.4: # face up into the water
+			me.nod(-0.32)
+		elif t < 4.2: # hair
+			me.nod(0.14)
+			for side in ["Left", "Right"]:
+				var x := 0.19 if side == "Left" else -0.19
+				var round_ := t * 9.0 + (0.0 if side == "Left" else PI)
+				me.reach(Vector3(x + 0.035 * cos(round_), tall * 0.965 + 0.05 * sin(round_), 0.04 + 0.05 * sin(round_ * 0.5)), side)
+		elif t < 6.3: # turns round, and does the shoulders
+			me.nod(0.08)
+			me.face(stage.stand - out.rotated(Vector3.UP, 0.5) * 5.0)
+			var stroke := 0.5 - 0.5 * cos((t - 4.2) * 6.0)
+			me.reach(Vector3(0.36, lerpf(tall * 0.83, tall * 0.68, stroke), 0.2), "Right")
+			me.reach(null, "Left")
+		elif t < 7.9: # back again, and the face
+			me.face(stage.stand + out * 5.0)
+			var up := 0.5 - 0.5 * cos((t - 6.9) * 5.5) if t > 6.9 else 0.0
+			me.nod(-0.12)
+			for side in ["Left", "Right"]:
+				me.reach(Vector3(0.09 if side == "Left" else -0.09, lerpf(tall * 0.9, tall * 0.975, up), lerpf(0.3, 0.2, up)), side)
+		else:
+			me.nod(0.1)
+			for side in ["Left", "Right"]:
+				me.reach(null, side)
+		t += await _tick
+		_over(censor, me)
+	await _fade_with(1.0, censor)
+	main.audio.shower(false)
+	for side in ["Left", "Right"]:
+		me.reach(null, side)
+	me.nod(0.0)
+	main.dress()
+	me.face(null)
+	me.global_transform = from
+	water.queue_free()
+	censor.queue_free()
+	_shot = []
+	_mix = 0.0
+	_last = []
+	await _fade(0.0)
+	if not _skip:
+		me.act("Look around", 1.5)
+		await _for(0.9)
+
+func _fade_with(to: float, censor: Node3D) -> void:
+	var shade: ColorRect = main._shade
+	while absf(shade.color.a - to) > 0.001 and not _skip:
+		shade.color.a = move_toward(shade.color.a, to, (await _tick) * 2.6)
+		_over(censor, main.player)
+	shade.color.a = to if not _skip else 0.0
+
+## A solid square that hides somebody from the collarbones to the knees, from wherever the camera is.
+func _censor(tall: float) -> MeshInstance3D:
+	var card := QuadMesh.new()
+	card.size = Vector2.ONE
+	var look := ShaderMaterial.new()
+	look.shader = preload("res://shaders/censor.gdshader")
+	look.set_shader_parameter("side", tall * 0.53)
+	var node := M.add(main, card, look, Vector3.ZERO, false)
+	node.name = "Censor"
+	node.extra_cull_margin = 4.0
+	return node
+
+func _over(censor: Node3D, p: Node3D) -> void:
+	if is_instance_valid(censor) and is_instance_valid(p):
+		censor.global_position = p.bone("Hips").lerp(p.bone("Neck"), 0.2)
+
+## Falling water, the splash on the floor and steam.
+func _water(head: Vector3, floor_: float) -> Node3D:
+	var root := Node3D.new()
+	main.add_child(root)
+	root.global_position = head
+	var high := head.y - floor_
+	for k in 2:
+		var cone := CylinderMesh.new()
+		cone.cap_top = false
+		cone.cap_bottom = false
+		cone.top_radius = 0.1 + 0.1 * k
+		cone.bottom_radius = 0.3 + 0.3 * k
+		cone.height = high
+		cone.radial_segments = 24
+		cone.rings = 1
+		var wet := ShaderMaterial.new()
+		wet.shader = preload("res://shaders/shower.gdshader")
+		wet.set_shader_parameter("strength", 1.0 - 0.25 * k)
+		var fall := M.add(root, cone, wet, Vector3(0, -high * 0.5, 0), false)
+		fall.rotation.y = k * 1.3
+	if main.room:
+		for at in [Vector3(-0.5, 0, 0.35), Vector3(0.45, 0, -0.2)]:
+			var card := QuadMesh.new()
+			card.size = Vector2.ONE
+			card.center_offset = Vector3(0, 0.5, 0)
+			var mist := ShaderMaterial.new()
+			mist.shader = preload("res://shaders/steam.gdshader")
+			mist.set_shader_parameter("noise", main.room.kit.noise)
+			mist.set_shader_parameter("color", Color(0.85, 0.92, 0.96, 0.3))
+			var cloud := M.add(root, card, mist, Vector3(at.x, -high, at.z), false)
+			cloud.scale = Vector3.ONE * 2.6
+			cloud.extra_cull_margin = 2.0
+	return root
 
 ## Leaves a candle or a note at a sight in the open.
 func _offer(thing: String, _line: String) -> void:
@@ -1648,62 +1808,6 @@ func _glide(a: Transform3D, b: Transform3D, seconds: float) -> void:
 		t = minf(1.0, t + (await _tick) / seconds)
 		main.player.global_transform = a.interpolate_with(b, smoothstep(0.0, 1.0, t))
 	main.player.global_transform = b
-
-## A cover that drapes over whoever lies in the bed.
-func _blanket(p: Node3D, at: Transform3D, bed: Dictionary) -> MeshInstance3D:
-	var inside := at.translated_local(Vector3(0, bed.top, 0))
-	var limbs := []
-	for l in [["Hips", "Spine2", 0.27], ["LeftUpLeg", "LeftLeg", 0.24], ["LeftLeg", "LeftFoot", 0.22], ["LeftFoot", "LeftToe_End", 0.13],
-			["LeftArm", "LeftForeArm", 0.17], ["LeftForeArm", "LeftHand", 0.15], ["LeftHand", "LeftHandMiddle4", 0.09]]:
-		for right in [false, true]:
-			var a: String = l[0].replace("Left", "Right") if right else l[0]
-			var b: String = l[1].replace("Left", "Right") if right else l[1]
-			limbs.append([inside.affine_inverse() * p.bone(a), inside.affine_inverse() * p.bone(b), l[2]])
-	var nx := 40
-	var nz := 44
-	var x0: float = -bed.wide * 0.5
-	var z0: float = bed.pillow + 0.62
-	var long: float = 1.8 - z0
-	var high := PackedFloat32Array()
-	for j in nz + 1:
-		for i in nx + 1:
-			var q := Vector2(x0 + bed.wide * i / nx, z0 + long * j / nz)
-			var y := 0.07
-			for l in limbs:
-				var a2 := Vector2(l[0].x, l[0].z)
-				var b2 := Vector2(l[1].x, l[1].z)
-				var u := clampf((q - a2).dot(b2 - a2) / maxf(0.0001, (b2 - a2).length_squared()), 0.0, 1.0)
-				var d := q.distance_to(a2.lerp(b2, u))
-				var top: float = lerpf(l[0].y, l[1].y, u) + l[2] + 0.03
-				y = maxf(y, top * (1.0 - smoothstep(l[2] * 0.8, l[2] * 0.8 + 0.4, d)))
-			# tucked in at the sides and the foot
-			var rim := minf(bed.wide * 0.5 - absf(q.x), 1.8 - q.y)
-			high.append(maxf(0.05, y * smoothstep(0.0, 0.2, rim)) if rim > 0.01 else -0.14)
-	for turn in 3: # cloth bridges the gaps, and never sinks below what it lies on
-		var soft := high.duplicate()
-		for j in range(1, nz):
-			for i in range(1, nx):
-				var k := j * (nx + 1) + i
-				soft[k] = maxf(maxf(high[k] - 0.02, 0.05), (high[k - 1] + high[k + 1] + high[k - nx - 1] + high[k + nx + 1]) * 0.25)
-		high = soft
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_smooth_group(0)
-	for j in nz + 1:
-		for i in nx + 1:
-			st.set_uv(Vector2(i, j) / 8.0)
-			st.add_vertex(Vector3(x0 + bed.wide * i / nx, high[j * (nx + 1) + i], z0 + long * j / nz))
-	for j in nz:
-		for i in nx:
-			var k := j * (nx + 1) + i
-			for v in [k, k + 1, k + nx + 1, k + 1, k + nx + 2, k + nx + 1]:
-				st.add_index(v)
-	st.generate_normals()
-	var look := M.pbr(Color(bed.cover).darkened(0.3), 0.95, 0.0).duplicate()
-	look.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var cloth := M.add(main, st.commit(), look)
-	cloth.global_transform = inside
-	return cloth
 
 ## At the wardrobe: reach in, turn round, and a ring of light changes the clothes on the way up.
 func _wear(thing: String, _line: String) -> void:

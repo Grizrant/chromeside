@@ -30,7 +30,7 @@ func _run() -> void:
 	await wait(150)
 	hold(KEY_W, false)
 	print("stopped at ", main.player.position, ", near ", main.near, ", ring ", main.city.near_ring)
-	ok = ok and main.player.position.z > 43.0 and not main.city.blocked(main.player.position.x, main.player.position.z, 0.69)
+	ok = ok and main.player.position.z > 163.0 and not main.city.blocked(main.player.position.x, main.player.position.z, 0.69)
 	# an old save that stands inside today's dumpster
 	var b: AABB = main.city.kit.blockers[0]
 	main.st.s.x = b.get_center().x

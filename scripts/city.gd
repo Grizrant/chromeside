@@ -41,17 +41,26 @@ const ADS := [
 	[Vector2i(-1, 2), Vector2(1, -1), 2, 2, "SLEEP LESS"], [Vector2i(1, 2), Vector2(-1, -1), 2, 1, "SELL A KIDNEY"],
 	[Vector2i(0, 2), Vector2(-1, -1), 2, 0, "YOU ARE\nSEEN"], [Vector2i(2, -1), Vector2(-1, -1), 3, 2, "HELIX LIFE"],
 ]
+## The venues: one to a district, and only the ripperdoc in the core. Until build 15 all of them stood in the core.
 const PLACES := {
-	"home": {"n": "HOME POD", "c": "35f2e0", "b": Vector2i(0, 1), "h": 22.0},
-	"noodle": {"n": "NOODLES 24/7", "c": "ffc04d", "b": Vector2i(1, 0), "h": 11.0},
-	"corp": {"n": "HELIX CORP", "c": "7fd4ff", "b": Vector2i(0, -1), "h": 48.0},
-	"club": {"n": "AFTERGLOW", "c": "ff3d8b", "b": Vector2i(-1, 0), "h": 16.0},
+	"home": {"n": "HOME POD", "c": "35f2e0", "b": Vector2i(0, 4), "h": 22.0},
+	"noodle": {"n": "NOODLES 24/7", "c": "ffc04d", "b": Vector2i(-2, -3), "h": 11.0},
+	"corp": {"n": "HELIX CORP", "c": "7fd4ff", "b": Vector2i(-1, -3), "h": 48.0},
+	"club": {"n": "AFTERGLOW", "c": "ff3d8b", "b": Vector2i(-3, 1), "h": 16.0},
 	"ripper": {"n": "RIPPERDOC", "c": "8d7bff", "b": Vector2i(1, -1), "h": 14.0},
-	"den": {"n": "DATA DEN", "c": "5dff8a", "b": Vector2i(-1, -1), "h": 13.0},
-	"courier": {"n": "DASH COURIERS", "c": "ff8a3d", "b": Vector2i(1, 1), "h": 12.0},
-	"gym": {"n": "IRON GRID GYM", "c": "ff5b5b", "b": Vector2i(-1, 1), "h": 15.0},
-	"loft": {"n": "SKYLINE LOFT", "c": "ffe27a", "b": Vector2i(0, -2), "h": 58.0},
+	"den": {"n": "DATA DEN", "c": "5dff8a", "b": Vector2i(-2, 3), "h": 13.0},
+	"courier": {"n": "DASH COURIERS", "c": "ff8a3d", "b": Vector2i(2, 3), "h": 12.0},
+	"gym": {"n": "IRON GRID GYM", "c": "ff5b5b", "b": Vector2i(3, 2), "h": 15.0},
+	"loft": {"n": "SKYLINE LOFT", "c": "ffe27a", "b": Vector2i(3, -1), "h": 58.0},
 }
+
+## Blocks of the core that held a venue until build 15, and how high the houses there may be. The title screen looks
+## over the low ones.
+const VACATED := {Vector2i(0, 1): 17.0, Vector2i(1, 0): 13.0, Vector2i(-1, 0): 16.0, Vector2i(-1, -1): 13.0, Vector2i(1, 1): 12.0,
+	Vector2i(-1, 1): 14.0, Vector2i(0, -1): 44.0, Vector2i(0, -2): 54.0}
+## Where the dice stood in build 15 once the venues were built. The rest of the city is thrown from there, so every
+## street and door that did not have to move is where it was: saves name doors, and players know their way.
+const DICE := 372871863056683825
 
 ## The venue ring the player stands at, drawn larger.
 var near_ring := ""
@@ -189,11 +198,9 @@ func build() -> void:
 	_door_mesh.size = Vector2(3.7, 3.2)
 	kit = Kit.new(self, font, _grime, _rng)
 	_build_ground()
-	for key in PLACES:
-		_build_venue(key)
-	var used := {Vector2i(0, 0): true}
-	for key in PLACES:
-		used[PLACES[key].b] = true
+	_rng.state = DICE
+	var used := {Vector2i(0, 0): true, PLACES.ripper.b: true}
+	used.merge(VACATED)
 	for i in range(-2, 3):
 		for j in range(-2, 3):
 			if used.has(Vector2i(i, j)):
@@ -205,6 +212,15 @@ func build() -> void:
 	_build_overhead()
 	_districts = Districts.new(self)
 	_districts.build()
+	# what changed in build 16 comes last and has dice of its own
+	for key in PLACES:
+		_rng.seed = hash(key)
+		_districts.dress_as(Districts.letter(PLACES[key].b.x, PLACES[key].b.y))
+		_build_venue(key)
+	_districts.dress_as("C")
+	for b in VACATED:
+		_rng.seed = hash(b)
+		_vacated(b, VACATED[b])
 	kit.flush()
 	_sort_boxes()
 
@@ -293,6 +309,31 @@ func _block(i: int, j: int) -> void:
 		towers.append(t)
 		_building(t)
 	_alley(cx, cz, towers)
+
+## Ordinary houses where a venue was.
+func _vacated(b: Vector2i, top: float) -> void:
+	var towers := []
+	var tall_ones := top > 30.0
+	for o in [Vector2(-7.5, -7.5), Vector2(7.5, -7.5), Vector2(-7.5, 7.5), Vector2(7.5, 7.5)]:
+		var shapes := ["glass", "flared", "slab", "octagon"] if tall_ones else ["crammed", "works", "slab", "octagon"]
+		var t := {"x": b.x * 40.0 + o.x, "z": b.y * 40.0 + o.y, "w": _rng.randf_range(10.5, 12.0), "d": _rng.randf_range(10.5, 12.0), "o": o,
+			"shape": shapes[(towers.size() + absi(b.x * 2 + b.y)) % 4], "id": "%d_%d_%d" % [b.x, b.y, towers.size()], "bare": false, "h": top * _rng.randf_range(0.72, 1.0)}
+		if Districts.shut(b.x * 40.0 + o.x, b.y * 40.0 + signf(o.y) * 20.0): # a house stands in that street
+			t.door_to = 1 if o.x > 0 else 3
+		elif Districts.shut(b.x * 40.0 + signf(o.x) * 20.0, b.y * 40.0 + o.y):
+			t.door_to = 0 if o.y > 0 else 2
+		towers.append(t)
+		_building(t)
+	_alley(b.x * 40.0, b.y * 40.0, towers)
+
+## Deals the cards of a district block without building it, because a venue stands there now.
+func skip_block() -> void:
+	for n in 4:
+		var nth: int = _dealt.get(room_set, 0)
+		_dealt[shape_set] = _dealt.get(shape_set, 0) + 1
+		_dealt[room_set] = nth + 1
+		var room: String = room_set[nth % room_set.size()]
+		_dealt["@" + room] = _dealt.get("@" + room, 0) + 1
 
 ## Deals shapes like cards, so all of them turn up and neighbours differ.
 func _next_shape(plain: bool) -> String:

@@ -5,6 +5,8 @@ signal notice(text: String)
 
 static var save_path := "user://neon_lease.json"
 const RENT := 150
+## The layout of the city, by the build that last moved the venues. A save with a lower number is told about it once.
+const CITY := 16
 const BGS := {
 	"street": {"n": "Street kid", "d": "Charm 3, Body 2. Starts with 180 credits.", "s": {"tech": 1, "body": 2, "charm": 3}, "cr": 180},
 	"corpo": {"n": "Corp dropout", "d": "Tech 2, Charm 2. Starts with 320 credits.", "s": {"tech": 2, "body": 1, "charm": 2}, "cr": 320},
@@ -89,7 +91,7 @@ func fresh(player_name: String, bg: String, jacket: String, look: String, fit :=
 	var b: Dictionary = BGS[bg]
 	s = {"v": 1, "name": player_name, "look": look, "fit": fit, "jk": jacket, "day": 1, "min": 480.0, "cr": b.cr, "food": 75.0, "energy": 85.0, "clean": 80.0, "fun": 65.0, "social": 55.0,
 		"sk": b.s.duplicate(), "rank": 0, "shifts": 0, "lastShift": 0, "debt": 0, "ware": {}, "rel": {}, "talked": {}, "loft": false,
-		"x": 0.0, "z": 53.0, "job": {}, "weather": true, "quality": 2}
+		"x": 0.0, "z": 173.0, "city": CITY, "job": {}, "weather": true, "quality": 2}
 
 static func load_save() -> Dictionary:
 	# the copy from the save before is there in case the newest one is damaged
