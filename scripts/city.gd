@@ -5,6 +5,7 @@ extends Node3D
 const M = preload("res://scripts/mesh_lib.gd")
 const Kit = preload("res://scripts/city_kit.gd")
 const Districts = preload("res://scripts/districts.gd")
+const Vending = preload("res://scripts/vending.gd")
 const BUILDING = preload("res://shaders/building.gdshader")
 const GROUND = preload("res://shaders/ground.gdshader")
 const HOLO = preload("res://shaders/hologram.gdshader")
@@ -77,6 +78,8 @@ var room_set: Array = []
 var lantern_share := 0.3
 ## Where people stand and talk, away from the core: {pos, n, night}.
 var hangouts: Array = []
+## Every vending machine: {kind: "food" or "drink", at: a frame on it, pos: where the customer stands}.
+var vendors: Array = []
 var _around := {}
 var _districts: Districts
 var _deck: Array[String] = []
@@ -221,6 +224,7 @@ func build() -> void:
 	for b in VACATED:
 		_rng.seed = hash(b)
 		_vacated(b, VACATED[b])
+	Vending.new(self).build()
 	kit.flush()
 	_sort_boxes()
 
@@ -1123,25 +1127,6 @@ func _build_street_props() -> void:
 				kit.steam(Vector3(x + 1.5, 0.02, z + 10.0), 4.6)
 			for o in [Vector2(4.1, 14), Vector2(-4.1, -12), Vector2(12, 4.1), Vector2(-13, -4.1)]:
 				kit.litter(x + o.x, z + o.y, 0.5 if absf(o.x) < 5.0 else 3.0, 5, 0.012)
-	# vending machines beside each venue
-	var i := 0
-	for key in PLACES:
-		var d := door(key)
-		var vx := d.x + 9.2
-		var vz := d.z - 3.0
-		var c: Color = NEON[i % 4]
-		i += 1
-		var v := Kit.at(vx, 0.2, vz)
-		kit.put(M.rounded_box(1.7, 2.9, 1.1, 0.12, 0.08), [kit.tarp, kit.green, kit.dark][i % 3], v, Kit.STRUCTURE)
-		kit.box(Vector3(1.1, 1.75, 0.04), kit.glow(c, 0.55), v.translated_local(Vector3(-0.17, 1.75, 0.55)), Kit.GLOW)
-		kit.box(Vector3(1.5, 0.34, 0.06), kit.glow(c, 1.8), v.translated_local(Vector3(0, 2.66, 0.55)), Kit.GLOW)
-		kit.box(Vector3(1.2, 0.3, 0.1), kit.plastic, v.translated_local(Vector3(-0.17, 0.5, 0.54)))
-		kit.box(Vector3(0.24, 0.5, 0.06), kit.steel, v.translated_local(Vector3(0.62, 1.6, 0.56)))
-		for row in 4:
-			kit.box(Vector3(1.1, 0.03, 0.08), kit.steel, v.translated_local(Vector3(-0.17, 1.0 + row * 0.42, 0.59)), Kit.LITTER)
-			for k in 5:
-				kit.put(M.cylinder(0.075, 0.075, 0.27, 10), kit.worn(NEON[(row + k) % 4].darkened(0.35), 0.3, 0.5, 0.0), v.translated_local(Vector3(-0.6 + k * 0.215, 1.15 + row * 0.42, 0.6)), Kit.LITTER)
-		solids.append(AABB(Vector3(vx - 0.85, 0, vz - 0.55), Vector3(1.7, 3, 1.1)))
 	# bollards along the kerbs: some bent, some gone, few still lit
 	for bi in range(-2, 3):
 		for bj in range(-2, 3):

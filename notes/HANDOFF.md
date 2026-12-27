@@ -59,7 +59,7 @@ The browser version (`../web/`) was ported to Godot with all venues, contacts, r
 
 Collision is a hand-rolled AABB test (`City.blocked`), not Godot physics. `City.around(point)` returns only the boxes near a point;
 it is filled at the end of `build()`, so add solids before that.
-Saves go to `user://neon_lease.json`. `fit` is the last whole outfit (older saves lack it and get techwear), `top`, `low` and `lc` (colour of the bottom) are what was picked since; always ask `State.worn`. `mini` is false when minigames are off. `cult` is {on, flock, last} for The Last Order. A parcel's `to` can be "#" and the id of a door. `love` holds the spark per contact and `with` the partner. `seen` lists visited districts (older saves lack it); a parcel for a district has `to` = "@" and its letter. `city` is the build whose city layout the save knows (`State.CITY`). `x`/`z` are always a street position; the optional key `in` names the room the player was in. The tour uses a separate `user://tour_save.json`.
+Saves go to `user://neon_lease.json`. `fit` is the last whole outfit (older saves lack it and get techwear), `top`, `low` and `lc` (colour of the bottom) are what was picked since; always ask `State.worn`. `mini` is false when minigames are off. `drops` counts parcels delivered on time. `cult` is {on, flock, last} for The Last Order. A parcel's `to` can be "#" and the id of a door. `love` holds the spark per contact and `with` the partner. `seen` lists visited districts (older saves lack it); a parcel for a district has `to` = "@" and its letter. `city` is the build whose city layout the save knows (`State.CITY`). `x`/`z` are always a street position; the optional key `in` names the room the player was in. The tour uses a separate `user://tour_save.json`.
 
 ## Test commands
 Run from the project folder. `godot` is your Godot 4.8 binary. The game starts in fullscreen; add `--windowed` for tests with a window.
@@ -89,6 +89,9 @@ The screenshot path `/tmp/shots` is set at the top of `tests/tour.gd`; change it
     godot --path . res://tests/districts.tscn                 # every district: metro, activity, parcel, crowd, map, saves
 
     godot --headless --path . res://tests/work.tscn           # minigames off, a parcel to every address, The Last Order
+
+`scripts/vending.gd` places the vending machines after everything else, without the city's random numbers. `_fits` keeps them off the road
+and away from doors, contacts and other things to do; `city.vendors` lists them.
 
 Run `rooms.gd` after changing an interior. Run `walk.gd` after moving or adding anything solid.
 

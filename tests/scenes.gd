@@ -64,6 +64,8 @@ func _run() -> void:
 		await _contact(c, picks)
 		if picks.is_empty() or picks.any(func(p): return p.begins_with(c.data.id + ":") and p.get_slice(":", 1) in LOVE):
 			await _love(c, picks)
+	if part in ["", "cuts"] and (picks.is_empty() or picks.any(func(p): return p.begins_with("door:"))):
+		await _doors(picks)
 	var ids: Array = main.City.PLACES.keys()
 	var kinds := {}
 	for id in main.city.doors:
@@ -88,6 +90,10 @@ func _run() -> void:
 	for id in main.Districts.LIST if part in ["", "rooms"] else {}:
 		if main.Districts.LIST[id].has("sight") and (picks.is_empty() or picks.has("sight:" + id)):
 			await _sight(id)
+	if part in ["", "rooms"]:
+		for kind in ["food", "drink"]:
+			if picks.is_empty() or picks.any(func(p): return p.begins_with("vend:" + kind)):
+				await _vendor(kind, picks)
 	if picks.is_empty() and part in ["", "cuts"]:
 		await _cut_short()
 		await _cut_home()
@@ -137,6 +143,53 @@ func _cut_short() -> void:
 			await wait(4)
 			if main.scenes.active or main.scenes.other or main.ui.sheet_open() or not main.ui.hud.visible:
 				_fail("%s after %d frames: something is left of the scene" % [how, frames])
+
+## A parcel handed over at every sort of address, and broken off at any moment. Pictures: film=door:gym,door:@Q
+func _doors(picks: Array) -> void:
+	var keys: Array = ["gym", "home", "noodle"] + main.Districts.LIST.keys().filter(func(id): return main.Districts.LIST[id].has("sight")).map(func(id): return "@" + id) + main.city.doors.keys().filter(func(id): return hash(id) % 12 == 0).map(func(id): return "#" + id)
+	if picks:
+		keys = picks.filter(func(p): return p.begins_with("door:")).map(func(p): return p.substr(5))
+	for key in keys:
+		_arrive(key)
+		await wait(2)
+		if not main.scenes.active:
+			_fail("nobody comes to the door at " + key)
+			continue
+		var spot: Array = main.scenes._doorstep(key)
+		if spot[0].distance_to(spot[1]) < 1.2 or main.city.blocked(spot[1].x, spot[1].z, 0.6):
+			_fail("no room before the door at %s" % key)
+		await _scene("parcel to " + key, picks.size() > 0)
+		_gone("the parcel to " + key)
+		if int(main.st.s.cr) != 9050 or not main.ui.toast_panel.visible:
+			_fail("the parcel to %s is not paid" % key)
+	for how in ["skip", "leave", "title"] if picks.is_empty() else []:
+		for frames in [1, 5, 9, 14, 20, 30, 38, 45, 52, 60, 75, 90, 105]:
+			_arrive("gym")
+			await wait(frames)
+			match how:
+				"skip": main.scenes.skip()
+				"leave": main.scenes.part(false)
+				"title":
+					main.to_title()
+					await wait(2)
+					main.continue_life()
+			await wait(4)
+			_gone("%s after %d frames of a parcel" % [how, frames])
+			if int(main.st.s.cr) != 9050:
+				_fail("%s after %d frames: the parcel is not paid" % [how, frames])
+
+func _arrive(key: String) -> void:
+	_ready_up()
+	var door: Vector3 = main.City.door(key)
+	main.player.position = main.city.free_spot(door + Vector3(1.0, 0, 1.6))
+	main._focus = main.player.position
+	main.st.s.job = {"to": key, "left": 20.0, "pay": 50}
+
+func _gone(what: String) -> void:
+	if main.scenes.active or main.scenes.other or main.scenes._client or main._shade.color.a > 0.0 or main.player._load:
+		_fail(what + ": something is left of the scene")
+	if main.city.blocked(main.player.position.x, main.player.position.z, 0.6):
+		_fail(what + ": the player is stuck")
 
 ## The same for a night and a shower at home, which put the player somewhere else and change their clothes.
 func _cut_home() -> void:
@@ -427,6 +480,28 @@ func _sight(id: String) -> void:
 		await _choose(a.label, "sight %s %s" % [id, a.label])
 	_leave("sight " + id)
 	await wait(4)
+
+## Everything a machine sells, from one machine of each kind. work.gd goes round all of them.
+func _vendor(kind: String, picks: Array) -> void:
+	main.city.visible = true
+	for v in main.city.vendors:
+		if v.kind != kind:
+			continue
+		main.player.global_position = v.pos
+		main._focus = v.pos
+		await wait(30)
+		for a in main.venues.vending(kind).acts:
+			if picks and not picks.any(func(p): return "vend:%s:%s" % [kind, a.scene[1]] == p or p == "vend:" + kind):
+				continue
+			_ready_up()
+			if main.near.get("vendor") != v:
+				_fail("the %s machine is not in reach" % kind)
+				return
+			main.interact()
+			await _choose(a.label, "vending %s" % a.label)
+			_leave("vending " + kind)
+			await wait(4)
+		return
 
 func _room(id: String, kind: String, picks: Array) -> void:
 	main.st.s.min = 22 * 60.0

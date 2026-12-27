@@ -493,6 +493,10 @@ func interact() -> void:
 	elif near.has("sight"):
 		scenes.stage = {"kind": "solo"}
 		ui.open_sheet(venues.sight.bind(near.sight))
+	elif near.has("vendor"):
+		var v: Dictionary = near.vendor
+		scenes.stage = {"kind": "solo", "look": Vector3(v.at.origin.x, 0, v.at.origin.z), "stand": v.pos, "machine": v.at}
+		ui.open_sheet(venues.vending.bind(v.kind))
 	elif near.has("exit"):
 		go_through("")
 	elif near.has("place"):
@@ -710,6 +714,7 @@ func _update_player(dt: float) -> void:
 	var s := st.s
 	var speed := 0.0
 	var menu := ui.sheet_open() or _moving or scenes.active
+	var delivered := [] # to where, with how much time left, and what to say about it
 	for pad in Input.get_connected_joypads():
 		var look := Vector2(Input.get_joy_axis(pad, JOY_AXIS_RIGHT_X), Input.get_joy_axis(pad, JOY_AXIS_RIGHT_Y))
 		if look.length() > 0.2 and not menu:
@@ -751,13 +756,17 @@ func _update_player(dt: float) -> void:
 				s.cr += s.job.pay
 				st.add_need("energy", -6)
 				st.add_need("fun", 6)
-				ui.toast("Delivered to %s. +%d¢.%s" % [City.place_name(s.job.to), int(s.job.pay), st.train("body", 0.15)])
-				audio.beep(880, 0.25)
+				delivered = [s.job.to, s.job.left, "Delivered to %s. +%d¢.%s%s" % [City.place_name(s.job.to), int(s.job.pay), st.train("body", 0.15), venues.delivered()]]
 				s.job = {}
 			elif s.job.left <= 0:
 				s.job = {}
 				ui.toast("Too slow. The client cancelled.")
+		var fit: bool = s.energy > 0 and s.food > 0
 		_check_collapse()
+		if delivered and fit:
+			scenes.deliver(delivered[0], delivered[1], func():
+				if playing:
+					ui.toast(delivered[2]))
 	if scenes.other or scenes.stage:
 		speed = player.walk_on(dt)
 	_fidget(dt, speed > 0.0 or menu or scenes.other != null or not scenes.stage.is_empty())
@@ -788,6 +797,12 @@ func _update_player(dt: float) -> void:
 				best = d
 				near = {"door": id}
 				label = "Enter " + city.doors[id].sign
+		for v in city.vendors:
+			var d: float = v.pos.distance_to(player.position)
+			if d < best:
+				best = d
+				near = {"vendor": v}
+				label = "Buy something to eat" if v.kind == "food" else "Buy a drink"
 		for k in City.PLACES:
 			var d := City.door(k)
 			if Vector2(player.position.x - d.x, player.position.z - d.z).length() < 3.5:

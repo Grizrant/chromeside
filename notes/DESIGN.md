@@ -94,7 +94,7 @@ same room at its new address, with everything in it; a parcel under way is dropp
 | The Docks | Containers, cranes, a moored ship, open water | fish for an hour, sometimes 20¢ |
 
 - Metro station in each district: 6¢ and 15 minutes a ride, not while carrying a parcel. Free once every district has been visited.
-- Half of the parcels stay within 130 m; the rest go to a district picked at random (build 16). Paid by distance as before.
+- Three kinds of run (build 18), see "Parcels to every door".
 - New rooms: lounge (cocktail 22¢), hotel (3 hours of sleep and a shower 38¢), karaoke 16¢, slum home (free soup).
 - N opens the city map. The small map follows the player.
 
@@ -167,6 +167,10 @@ Eight whole outfits on the title screen and in the wardrobe. Skirts come with ti
 - **Body** leans into turns, and forwards or back with changes of speed.
 
 Eating is in `scenes.gd`: `_slurp` (bowl and chopsticks), `_eat` (bites), `_sip` (glasses, cups, cans). `_use` takes away what was eaten.
+Boxes are carried in both hands (`carry`, `reach_for`, `let_go` in `character.gd`; the boxes are in `gifts.gd`). Build 18: a delivery ends at the
+door with somebody who takes the parcel (`deliver` in `scenes.gd`, the same person at the same door). Pay and count happen on arrival, before
+the scene; the message comes after it. A present is unwrapped, and each contact gets their own (`present` in `gifts.gd`); from bond 60 a hug follows.
+
 Things done alone have a stage of the kind "solo": `look` is what the player faces, `stand` where they go. New in build 14: nutrient paste,
 dinner by drone, arcade, laundry, warm aisle, wish, candle, pools, vents, skyline.
 
@@ -182,7 +186,7 @@ dinner by drone, arcade, laundry, warm aisle, wish, candle, pools, vents, skylin
 - What is worn under it is plain swimwear (`player/*_top_swim`, `*_low_swim`). There is no nudity in the models, and none may be added. The swimwear is not in the wardrobe.
 
 ### Her body (build 17)
-- The female player has broader shoulders, a narrower waist, slimmer and slightly longer legs and light muscle tone. Natural, adult and not sexualised; keep it so. How to change it: `assets/characters/README.md`.
+- The female player has broader shoulders, a narrower waist, slimmer and slightly longer legs and light muscle tone. Natural, adult and not sexualised; keep it so. Build 18 made the bust larger (`breastSize` .76; from .8 on it pushes through the blouse), still in natural proportion, with nothing more revealing and no body detail showing through the cloth. How to change it: `assets/characters/README.md`.
 - Tank and blouse are tucked into trousers, and the frill of the lace top hangs over any waistband (`_tuck` in `character.gd`).
 
 ## Minigames can be switched off (build 15)
@@ -198,10 +202,21 @@ the same time, money and energy and gives an ordinary result at once (`auto()` i
 | Dance | 18 of 28 notes, 16¢ in tips |
 | Sermon | 70% of the hall |
 
-## Parcels to every door (build 15)
-Half of the parcels stay in the core, the others go to one of the seven districts, picked evenly. Within it any door, venue or
-sight more than 30 m away can be the address. Pay and time follow the distance as before. The hardest run from the desk needs
-6.8 m/s on the shortest way, a jog is 8.5. The city map (N) names the address.
+## Parcels to every door (build 15, three kinds of run since build 18)
+| Run | Metres along the streets | Pay | Energy needed | Opens after |
+|---|---|---|---|---|
+| Short run | 30 to 130 | 25¢ + 0.45¢ a metre | 15 | at once |
+| Cross-town run | 130 to 280 | 35¢ + 0.50¢ a metre | 20 | 3 deliveries |
+| Long haul | more than 280 | 50¢ + 0.55¢ a metre | 30 | 8 deliveries in all |
+
+Deliveries on time are counted from build 18 on (save key `drops`); older saves have no count and start at none. The district is picked first, evenly, then any door, venue or sight in it. The timer allows 8 m/s plus
+9 seconds; the hardest run from the desk needs 7.1 m/s on the shortest way, a jog is 8.5. The city map (N) names the address.
+Table: `RUNS` in `venues.gd`.
+
+## Vending machines (build 18)
+33 pairs, one machine for food and one for drinks: a pair to the right of every venue's entrance and three more by the doors of each
+district, as far from the others as they fit. Prices and effects are in `vending` in `venues.gd`: 3¢ to 16¢, five minutes, always a little
+worse value than noodles, a proper drink or sleep. What you buy is eaten on the spot (`_vend` in `scenes.gd`). Blue squares on the maps.
 
 ## The Last Order (build 15)
 A job as leader of the people who believe in the Last Machine, the noodle robot. The hall is in the Lantern Quarter, across the road from

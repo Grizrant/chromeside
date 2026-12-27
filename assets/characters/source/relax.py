@@ -1,7 +1,8 @@
-"""Relaxes tops that cling to the body. Usage: python3 relax.py in.glb out.glb (needs numpy)."""
+"""Relaxes tops that cling to the body. Usage: python3 relax.py in.glb out.glb [fine] (needs numpy).
+fine: only takes out small detail and keeps the shape of the chest; for her tops since build 18."""
 import sys,json,struct,numpy as np
-TOPS={"Techwear jacket","Tank top"}
-def run(src,dst):
+TOPS={"Techwear jacket","Tank top","Football shirt","Peplum top","Open racing jacket","Lace top"}
+def run(src,dst,fine):
     b=bytearray(open(src,'rb').read()); n=struct.unpack('<I',b[12:16])[0]; j=json.loads(b[20:20+n]); base=20+n+8
     A=j['accessors']; V=j['bufferViews']; out=[]
     def view(i):
@@ -27,7 +28,7 @@ def run(src,dst):
             on0=np.zeros_like(X); np.add.at(on0,inv,N.astype(float)); on0/=np.linalg.norm(on0,axis=1,keepdims=True)+1e-12
             front=(on0[:,2]>.15)&(X[:,2]>0); w=w*np.clip((on0[:,2]-.15)/.35,0,1)
             idx=np.where((w>0)&front)[0]; src_=np.where(front&(deg>0))[0]
-            for width in (.035,.02):
+            for width in ((.025,.017) if fine else (.035,.02)):
                 d2=((X[idx,None,:2]-X[None,src_,:2])**2).sum(2); g=np.exp(-d2/(2*width**2))*av[src_]
                 X[idx,2]+=((g@X[src_,2])/g.sum(1)-X[idx,2])*w[idx]
             for _ in range(15):
@@ -41,5 +42,11 @@ def run(src,dst):
             nn=on*(1-w[:,None])+vn*w[:,None]; nn/=(np.linalg.norm(nn,axis=1,keepdims=True)+1e-12)
             P[:]=X[inv]; mv=w[inv]>0; N[mv]=nn[inv][mv]
             print(dst,j['materials'][p['material']]['name'],'moved',int((w>0).sum()),'max mm',round(float(np.abs(X-q).max()*1000),1))
+    # the edge of the lace top comes up to the skin, or a slit is left open between them
+    lace=[(m,p) for m in j['meshes'] for p in m['primitives'] if j['materials'][p['material']]['name']=='Lace top']
+    if lace and fine:
+        P=view(lace[0][1]['attributes']['POSITION']); u=np.unique(np.concatenate([view(p['indices']).ravel() for _,p in lace])).astype(int)
+        u=u[(np.abs(P[u,0])<.15)&(P[u,2]>0)]; top=P[u,1].max()
+        P[u,1]+=.018*np.clip((P[u,1]-top+.05)/.05,0,1)
     open(dst,'wb').write(b)
-run(sys.argv[1],sys.argv[2])
+run(sys.argv[1],sys.argv[2],"fine" in sys.argv)

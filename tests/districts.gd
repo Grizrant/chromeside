@@ -4,6 +4,7 @@ extends "res://tests/doors.gd"
 const D = preload("res://scripts/districts.gd")
 
 func stand(at: Vector3) -> void:
+	main.scenes.part(false) # nobody at the door from the last delivery
 	main.player.position = at
 	main._focus = at
 	main._vel = Vector3.ZERO
@@ -145,7 +146,7 @@ func _run() -> void:
 	# courier work reaches every district
 	var kinds := {}
 	for k in 200:
-		main.venues._take_job()
+		main.venues._take_job(k % 3)
 		kinds[D.of(main.City.door(main.st.s.job.to))] = true
 		check(main.st.s.job.left > 5 and main.st.s.job.pay > 20, "odd parcel")
 	check(kinds.size() == D.LIST.size(), "parcels only go to %s" % [kinds.keys()])

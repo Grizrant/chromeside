@@ -323,6 +323,7 @@ func animate(dt: float, speed: float, talking := false) -> void:
 	_look(_owed)
 	for side in _arms:
 		_reach(side, _owed)
+	_carry_load(_owed)
 	_stand(_owed, speed, close)
 	if close:
 		_blink(_owed)
@@ -619,6 +620,77 @@ func hold(item: Node3D, side := "Right") -> Node3D:
 		_carry()
 	return had
 
+# ---------- things in both hands ----------
+var _load: Node3D # a box, see gifts.gd
+var _way := "" # how the hands go around it: under it like a tray, or at its sides
+var _slip := Vector3.ZERO # what is left of the way from where the box was before
+var _spin := 0.0
+var _taken := false
+
+## Holds a box in both hands with its middle at `at` (as for reach), or moves it there. From somebody else's hands it glides over.
+func carry(item: Node3D, at: Vector3, way := "tray") -> void:
+	if item != _load:
+		let_go()
+		var from: Transform3D = item.global_transform if item.is_inside_tree() else Transform3D()
+		_taken = item.is_inside_tree()
+		var giver := item.get_parent()
+		if giver and giver.has_method("let_go") and giver._load == item:
+			giver.let_go()
+		elif giver:
+			giver.remove_child(item)
+		add_child(item)
+		_load = item
+		_spin = 0.0
+		if _taken:
+			item.global_transform = from
+			# boxes look the same from the front and the back, so nobody has to turn one round
+			_spin = wrapf(item.rotation.y, -PI * 0.5, PI * 0.5)
+	_hands_at(item, at, way)
+
+## Puts both hands to a box that somebody else holds out.
+func reach_for(item: Node3D, way := "sides") -> void:
+	_hands_at(item, to_local(item.global_position), way)
+
+func _hands_at(item: Node3D, at: Vector3, way: String) -> void:
+	_way = way
+	for side in ["Left", "Right"]:
+		reach(at + _spot(item, side), side)
+
+## Where a hand goes on a box, from its middle.
+func _spot(item: Node3D, side: String) -> Vector3:
+	var half: Vector3 = item.get_meta("half")
+	var out := 1.0 if side == "Left" else -1.0
+	if _way == "tray":
+		return Vector3(out * half.x * 0.5, -half.y - 0.05, -half.z * 0.45)
+	return Vector3(out * (half.x + 0.05), -half.y * 0.3, -half.z * 0.3)
+
+## Gives up the box and lowers the hands. Returns it, without a place in the world.
+func let_go() -> Node3D:
+	var had := _load
+	_load = null
+	if _way:
+		_way = ""
+		reach(null, "Left")
+		reach(null)
+	if had and is_instance_valid(had):
+		remove_child(had)
+		return had
+	return null
+
+func _carry_load(dt: float) -> void:
+	if _load == null or not is_instance_valid(_load):
+		return
+	var middle := Vector3.ZERO
+	for side in ["Left", "Right"]:
+		middle += (to_local(hand(side)) - _spot(_load, side)) * 0.5
+	if _taken:
+		_slip = _load.position - middle
+		_taken = false
+	_slip *= exp(-dt * 9.0)
+	_spin *= exp(-dt * 6.0)
+	_load.position = middle + _slip
+	_load.rotation = Vector3(0, _spin, 0)
+
 ## Things in the hand stay upright, so that nobody pours soup on the floor.
 func _carry() -> void:
 	for side in _items:
@@ -641,6 +713,8 @@ func _carry() -> void:
 const GRIPS := {
 	"cup": [Vector3(0.45, 0.0, 0.9), Vector3(0.9, 0.0, -0.45), Vector3(0.8, 0.05, 0.55), Vector3(0.55, 0.0, -0.8), [0.75, 0.75, 0.45], 0.35, 0.036],
 	"bowl": [Vector3(0.75, 0.1, 0.65), Vector3(0.0, 1.0, -0.1), Vector3(0.8, 0.1, 0.5), Vector3(0.0, 1.0, -0.1), [0.35, 0.3, 0.2], 0.0, 0.028],
+	"tray": [Vector3(0.3, 0.05, 0.95), Vector3(0.05, 1.0, -0.05), Vector3(0.3, 0.05, 0.95), Vector3(0.05, 1.0, -0.05), [0.12, 0.12, 0.08], 0.0, 0.0],
+	"sides": [Vector3(0.1, -0.12, 1.0), Vector3(1.0, 0.12, -0.05), Vector3(0.1, -0.12, 1.0), Vector3(1.0, 0.12, -0.05), [0.2, 0.15, 0.1], 0.1, 0.0],
 	"pinch": [Vector3(0.55, -0.15, 0.8), Vector3(0.6, -0.75, -0.3), Vector3(0.75, 0.3, -0.35), Vector3(0.1, -0.35, -0.9), [0.85, 0.7, 0.4], 0.45, 0.03],
 }
 static var _hands := {} # rest poses of hands, by skeleton and side
@@ -682,7 +756,9 @@ static func _aim(item: Node3D, arm: Dictionary) -> Vector3:
 
 func _grip_of(side: String) -> Array:
 	var item = _items.get(side)
-	return GRIPS[item.get_meta("grip")] if item and is_instance_valid(item) and item.has_meta("grip") else []
+	if item and is_instance_valid(item):
+		return GRIPS[item.get_meta("grip")] if item.has_meta("grip") else []
+	return GRIPS[_way] if _way else []
 
 ## The middle of a thing in the hand, in the space of the skeleton.
 func _hold_at(side: String) -> Vector3:
@@ -951,6 +1027,10 @@ func rest() -> void:
 	_goal = null
 	_facing = null
 	watch(null)
+	var box := let_go()
+	if box:
+		box.queue_free()
+	_slip = Vector3.ZERO
 	for side in ["Left", "Right"]:
 		reach(null, side)
 		var item := hold(null, side)

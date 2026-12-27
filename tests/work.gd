@@ -9,6 +9,7 @@ func check(yes: bool, what: String) -> void:
 		print("PROBLEM ", what)
 
 func fresh() -> void:
+	main.scenes.part(false) # nobody at the door from the last delivery
 	for k in main.State.NEEDS:
 		main.st.s[k] = 80.0
 	main.st.s.cr = 1000
@@ -22,6 +23,8 @@ func _run() -> void:
 	await wait(2)
 	await _switch()
 	await _parcels()
+	await _runs()
+	await _machines()
 	await _cult()
 	await _old()
 	await _moved()
@@ -120,6 +123,9 @@ func _parcels() -> void:
 		main.player.position = main.City.door(k)
 		await wait(4)
 		check(main.st.s.job.is_empty() and int(main.st.s.cr) == 1050, "no pay at " + k)
+		check(main.scenes.active and main.scenes._client != null, "nobody comes to the door at " + k)
+		main.scenes.part(false)
+		check(main.scenes._client == null and not main.scenes.active, "somebody is left at the door of " + k)
 	# a parcel survives saving, also for an address that is gone since
 	main.player.position = Vector3(0, 0, 173)
 	for k in ["#1_2_0", "#not_a_door"]:
@@ -130,6 +136,85 @@ func _parcels() -> void:
 		await wait(2)
 		check(main.st.s.job.is_empty() == (k == "#not_a_door"), "the parcel for %s after loading: %s" % [k, main.st.s.job])
 	main.st.s.job = {}
+
+## Three kinds of run: each further and better paid than the last, together they reach every address.
+func _runs() -> void:
+	var v = main.venues
+	# the longer runs open after 3 and 8 deliveries; a save from before the count starts at none
+	main.st.s.erase("drops")
+	fresh()
+	for n in 9:
+		var whys: Array = v.menu("courier").acts.map(func(a): return a.why)
+		check(whys[0] == "" and (whys[1] == "") == (n >= 3) and (whys[2] == "") == (n >= 8), "after %d deliveries: %s" % [n, whys])
+		if n < 3:
+			check("%d more" % (3 - n) in whys[1], "does not say how many are left: " + whys[1])
+		main.player.position = Vector3(0, 0, 173)
+		main.st.s.job = {"to": "#1_2_0", "left": 60.0, "pay": 50}
+		main.player.position = main.City.door("#1_2_0")
+		await wait(4)
+		main.scenes.part(false) # the message comes after the scene at the door
+		check(int(main.st.s.drops) == n + 1, "the delivery does not count")
+		check(("open to you" in main.ui.toast_label.text) == (n + 1 in [3, 8]), "after %d: %s" % [n + 1, main.ui.toast_label.text])
+	main.enter_room("courier")
+	await wait(2)
+	var reached := {}
+	var least := 0
+	for tier in 3:
+		fresh()
+		main.ui.open_sheet(v.menu.bind("courier"))
+		await wait(1)
+		var offer: Dictionary = v.menu("courier").acts[tier]
+		print("  %s: %s, %d addresses" % [offer.label, offer.info, v.run_addresses(tier).size()])
+		check(offer.why == "" and offer.has("scene") == false and main.Scenes.pick(offer.label) == ["buy", "parcel"], offer.label + " cannot be taken")
+		var low := 100000
+		for i in 60:
+			main.st.s.job = {}
+			offer.run.call()
+			var job: Dictionary = main.st.s.job
+			var far: float = v._walk(job.to)
+			check(far <= v.RUNS[tier].far and far > (v.RUNS[tier - 1].far if tier else 30.0), "%s goes %d m" % [offer.label, far])
+			check(far / job.left < 8.0, "no time for %s" % job.to)
+			low = mini(low, job.pay)
+		check(low > least, offer.label + " pays no better")
+		least = low
+		for k in v.run_addresses(tier):
+			reached[k] = true
+		main.st.s.job = {}
+		main.st.s.energy = v.RUNS[tier].energy - 1.0
+		check(v.menu("courier").acts[tier].why != "", offer.label + " is open to somebody too tired")
+	check(reached.size() >= v.addresses().size() - 4, "only %d addresses in reach" % reached.size())
+	main.st.s.job = {}
+	fresh()
+	main.ui.close_sheet()
+	main.leave_room()
+	await wait(2)
+
+## Food and drinks from the machines on the street: some in every district, all within reach.
+func _machines() -> void:
+	var there := {}
+	for v in main.city.vendors:
+		var id: String = main.Districts.of(v.pos)
+		there[id + v.kind] = there.get(id + v.kind, 0) + 1
+		fresh()
+		main.player.position = v.pos
+		await wait(2)
+		check(main.near.get("vendor") == v, "the %s machine at %s cannot be used" % [v.kind, v.pos])
+	print("  machines: %s" % there)
+	for id in main.Districts.LIST:
+		for kind in ["food", "drink"]:
+			check(there.get(id + kind, 0) >= 3, "too few %s machines in %s" % [kind, id])
+	for kind in ["food", "drink"]:
+		for a in main.venues.vending(kind).acts:
+			fresh()
+			main.st.s.cr = 0
+			check(main.venues.vending(kind).acts.all(func(b): return b.why != ""), "something is free at a machine")
+			main.st.s.cr = 100
+			for k in main.State.NEEDS:
+				main.st.s[k] = 40.0
+			a.run.call()
+			check(int(main.st.s.cr) < 100, a.label + " costs nothing")
+			check(main.st.s["food" if kind == "food" else ("fun" if "soda" in a.label else "energy")] > 41.0, a.label + " does nothing")
+			check(a.has("scene"), a.label + " has no scene")
 
 func _cult() -> void:
 	var st = main.st

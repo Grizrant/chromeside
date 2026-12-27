@@ -93,6 +93,9 @@ class Minimap extends Control:
 				if not main.st.s.get("seen", {}).has(id):
 					draw_string_outline(font, _put(mid) + Vector2(-90, 21), "not visited yet", HORIZONTAL_ALIGNMENT_CENTER, 180, 12, 5, Color(0.03, 0.02, 0.08, 0.9))
 					draw_string(font, _put(mid) + Vector2(-90, 21), "not visited yet", HORIZONTAL_ALIGNMENT_CENTER, 180, 12, Color("ffd890"))
+		for i in range(0, main.city.vendors.size(), 2): # they stand in pairs
+			var p := _put(main.city.vendors[i].at.origin)
+			draw_rect(Rect2(p - Vector2(3, 3), Vector2(6, 6)), Color("5fd8ff"))
 		for id in Districts.LIST:
 			var p := _put(Districts.metro(id))
 			if Rect2(Vector2.ZERO, size).grow(8).has_point(p):
@@ -440,7 +443,7 @@ func banner(text: String, color: Color) -> void:
 
 func open_map() -> void:
 	if not sheet_open():
-		open_sheet(func(): return {"title": "Lumina Nova", "text": "H Home Pod, P Couriers, X Helix, N Noodles, A Afterglow, D Data Den, G Gym, R Ripperdoc, L Loft, O The Last Order. M is the metro, a diamond something to do, a yellow dot a contact, an orange frame your parcel.", "map": true, "acts": []})
+		open_sheet(func(): return {"title": "Lumina Nova", "text": "H Home Pod, P Couriers, X Helix, N Noodles, A Afterglow, D Data Den, G Gym, R Ripperdoc, L Loft, O The Last Order. M metro, diamond something to do, yellow dot a contact, blue square vending machines, orange frame your parcel.", "map": true, "acts": []})
 
 # ---------- sheets ----------
 func sheet_open() -> bool:

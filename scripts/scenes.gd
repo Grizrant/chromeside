@@ -6,7 +6,9 @@ const M := preload("res://scripts/mesh_lib.gd")
 const Person := preload("res://scripts/character.gd")
 const State := preload("res://scripts/state.gd")
 const Romance := preload("res://scripts/romance.gd")
+const Vending := preload("res://scripts/vending.gd")
 const Talk := preload("res://scripts/smalltalk.gd")
+const Gifts := preload("res://scripts/gifts.gd")
 
 ## Which scene goes with a menu entry, by how its label starts, and what is handed over in it.
 const FOR := {
@@ -18,13 +20,15 @@ const FOR := {
 	"Lend a hand": ["work"], "Shift crates": ["crates"], "Eat a real tomato": ["meal", "tomato"],
 	"Light incense": ["incense"], "Work the room": ["mingle"], "Take a night course": ["ask"],
 	"Order a cocktail": ["drink", "glass"], "Rent a quiet room": ["rent", "180"], "Sing with strangers": ["mingle"], "Share a pot of soup": ["tea", "cup"],
-	"Take a delivery": ["buy", "parcel"], "Buy the loft": ["deal", "card"], "Reflex legs": ["implant"],
+	"Short run": ["buy", "parcel"], "Cross-town run": ["buy", "parcel"], "Long haul": ["buy", "parcel"], "Buy the loft": ["deal", "card"], "Reflex legs": ["implant"],
 	"Take up the golden ladle": ["ordain", "ladle"], "Give the daily sermon": ["sermon", "ladle"], "Look for followers": ["seek"], "Serve free noodles": ["feast", "bowl"],
 	"Watch the show": ["show"], "Tip the dancers": ["tip", "card"],
 	"Eat nutrient paste": ["paste"], "Order dinner": ["dinner"], "Play for a while": ["arcade"], "Wash your clothes": ["wash"],
 	"Doze in the warm aisle": ["doze"], "Leave a wish": ["offer", "note"], "Light a candle": ["offer", "candle"],
 	"Vapor shower": ["shower"], "Rain shower": ["shower"], "Shower": ["shower"],
 	"Sit by the pools": ["behold"], "Breathe at the vents": ["breathe"], "Watch the skyline": ["behold"],
+	"Soy crisps": ["vend", "crisps"], "Protein bar": ["vend", "bar"], "Steamed bun": ["vend", "bun"],
+	"Filtered water": ["vend", "water"], "Cherry soda": ["vend", "soda"], "Iced coffee": ["vend", "coffee"], "Volt tonic": ["vend", "volt"],
 	"Synth stomach": ["implant"], "Aux heart": ["implant"], "Neural co-processor": ["implant"],
 }
 ## What strangers behind counters say.
@@ -134,6 +138,8 @@ func skip() -> void:
 
 func update(dt: float) -> void:
 	_clock += dt
+	if is_instance_valid(_client) and _client.visible: # nobody else moves them
+		_client.animate(dt, _client.walk_on(dt))
 	_tick.emit(dt)
 
 ## The scene for a menu entry, or an empty array when nobody is there to act it out with.
@@ -260,6 +266,8 @@ func _name() -> String:
 
 # ---------- things ----------
 func _thing(kind: String) -> Node3D:
+	if kind == "parcel":
+		return Gifts.parcel()
 	var n := Node3D.new()
 	var white := M.pbr(Color("e8e4da"), 0.35, 0.0)
 	match kind:
@@ -292,6 +300,43 @@ func _thing(kind: String) -> Node3D:
 			M.add(n, M.cylinder(0.055, 0.055, 0.2, 16), M.pbr(Color("2a9a90"), 0.25, 0.8), Vector3(0, 0.02, 0))
 			M.add(n, M.cylinder(0.057, 0.057, 0.05, 16), M.pbr(Color("f0e6d0"), 0.4, 0.1), Vector3(0, 0.03, 0))
 			_held(n, "cup", 0.05, Vector3(0, 0.12, -0.045))
+		"soda", "coffee", "volt": # a slim can with a stripe and an open lid
+			var c: Color = {"soda": Color("c8243c"), "coffee": Color("5a3a26"), "volt": Color("c8e020")}[kind]
+			M.add(n, M.cylinder(0.052, 0.052, 0.2, 18), M.pbr(c, 0.25, 0.6), Vector3(0, 0.02, 0))
+			M.add(n, M.cylinder(0.0535, 0.0535, 0.045, 18), M.neon(Color("f4ecdc") if kind != "volt" else Color("40f0a0"), 0.6), Vector3(0, 0.03, 0))
+			M.add(n, M.cylinder(0.044, 0.05, 0.012, 18), M.pbr(Color("c4c8cc"), 0.25, 0.9), Vector3(0, 0.125, 0))
+			_held(n, "cup", 0.048, Vector3(0, 0.13, -0.042))
+		"water":
+			M.add(n, M.cylinder(0.05, 0.05, 0.22, 16), _clear(), Vector3(0, 0.0, 0), false)
+			M.add(n, M.cylinder(0.022, 0.05, 0.06, 16), _clear(), Vector3(0, 0.14, 0), false)
+			M.add(n, M.cylinder(0.0515, 0.0515, 0.06, 16), M.pbr(Color("2a8ad0"), 0.5, 0.0), Vector3(0, 0.01, 0))
+			_fill(n, 0.044, 0.044, 0.2, -0.105, M.pbr(Color("9ad4e8"), 0.05, 0.0))
+			_held(n, "cup", 0.046, Vector3(0, 0.175, -0.01))
+		"bar": # out of its wrapper, bitten off from the end
+			for k in 3:
+				M.add(n, M.rounded_box(0.075, 0.075, 0.045, 0.012, 0.008), M.pbr(Color("6a4024"), 0.6, 0.0), Vector3(0, -0.12 - k * 0.075, 0)).name = "Piece%d" % k
+			M.add(n, M.rounded_box(0.085, 0.13, 0.055, 0.012, 0.008), M.pbr(Color("e0a020"), 0.3, 0.5), Vector3(0, -0.06, 0))
+			_held(n, "pinch", 0.0, Vector3(0, -0.3, 0))
+			n.set_meta("aim", [Vector3(0.35, 0.8, 0.45), Vector3(0.7, 0.1, -0.7)])
+			n.set_meta("bites", [-0.075, -0.15, -0.225, -0.3])
+		"bun":
+			var whole := M.add(n, M.sphere(0.1), M.pbr(Color("f0e6d2"), 0.55, 0.0), Vector3.ZERO)
+			whole.name = "Whole"
+			M.add(whole, M.sphere(0.03), M.pbr(Color("d8402a"), 0.5, 0.0), Vector3(0, 0.082, 0))
+			M.add(n, M.cylinder(0.07, 0.085, 0.05, 14), M.pbr(Color("d8c8a0"), 0.9, 0.0), Vector3(0, -0.075, 0))
+			_held(n, "cup", 0.085, Vector3(0, 0.03, -0.09))
+		"crisps": # an open bag
+			var foil := M.pbr(Color("d8402a"), 0.28, 0.45)
+			M.add(n, M.sphere(0.1), foil, Vector3(0, -0.02, 0)).scale = Vector3(1.0, 1.35, 0.52)
+			M.add(n, M.rounded_box(0.185, 0.19, 0.05, 0.02, 0.015), foil, Vector3(0, -0.02, 0))
+			M.add(n, M.sphere(0.055), M.pbr(Color("f6e4a8"), 0.5, 0.0), Vector3(0, -0.02, 0)).scale = Vector3(1.1, 1.0, 1.0)
+			for y in [-0.145, 0.105]:
+				M.add(n, M.rounded_box(0.19, 0.03, 0.02, 0.008, 0.005), M.pbr(Color("c8ccd0"), 0.25, 0.8), Vector3(0, y, 0))
+			_held(n, "cup", 0.05, Vector3(0, 0.12, 0))
+		"crisp":
+			var chip := M.add(n, M.sphere(0.034), M.pbr(Color("e8b850"), 0.6, 0.0), Vector3(0, -0.01, 0.03))
+			chip.scale = Vector3(1.0, 0.25, 1.0)
+			_held(n, "pinch", 0.0, Vector3(0, -0.02, 0.05))
 		"glass":
 			M.add(n, M.cylinder(0.068, 0.052, 0.21, 16), _clear(), Vector3(0, 0.02, 0), false)
 			_fill(n, 0.058, 0.046, 0.17, -0.075, M.neon(Color("ff8a3d"), 0.8))
@@ -336,13 +381,6 @@ func _thing(kind: String) -> Node3D:
 			M.add(n, M.rounded_box(0.12, 0.04, 0.075, 0.01), M.neon(Color("30d8a0"), 1.0), Vector3(0, 0.1, 0))
 		"card":
 			M.add(n, M.rounded_box(0.2, 0.13, 0.02, 0.01), M.neon(Color("35f2e0"), 1.2), Vector3(0, 0.07, 0))
-		"parcel":
-			M.add(n, M.rounded_box(0.5, 0.34, 0.36, 0.03), M.pbr(Color("a87848"), 0.8, 0.0), Vector3(0, 0.1, 0))
-			M.add(n, M.rounded_box(0.51, 0.35, 0.06, 0.01), M.neon(Color("ff9a3d"), 0.9), Vector3(0, 0.1, 0))
-		"gift":
-			M.add(n, M.rounded_box(0.32, 0.26, 0.32, 0.03), M.pbr(Color("7a2fd0"), 0.3, 0.2), Vector3(0, 0.1, 0))
-			M.add(n, M.rounded_box(0.33, 0.27, 0.06, 0.01), M.neon(Color("ff3d8b"), 1.4), Vector3(0, 0.1, 0))
-			M.add(n, M.rounded_box(0.06, 0.27, 0.33, 0.01), M.neon(Color("ff3d8b"), 1.4), Vector3(0, 0.1, 0))
 		"ladle": # held upright, like a sceptre
 			var brass := M.pbr(Color("e0b050"), 0.2, 0.9)
 			M.add(n, M.cylinder(0.02, 0.024, 0.85, 10), brass, Vector3(0, 0.2, 0))
@@ -391,7 +429,7 @@ func _use(item: Node3D, left: float) -> void:
 		var piece: Node3D = item.get_node_or_null("Piece%d" % k)
 		if piece and k >= int(round(left * 3.0)):
 			piece.visible = false
-			item.set_meta("edge", Vector3(0, -0.36 + 0.095 * (3 - k), 0))
+			item.set_meta("edge", Vector3(0, item.get_meta("bites")[k] if item.has_meta("bites") else -0.36 + 0.095 * (3 - k), 0))
 	if item.has_node("Whole"):
 		item.get_node("Whole").scale = Vector3.ONE * lerpf(0.45, 1.0, left)
 	if item.has_node("Skin"):
@@ -403,6 +441,9 @@ func _front(p: Node3D, ahead := 0.85, up := 0.62) -> Vector3:
 
 ## Hands something from one to the other. Over a wide counter it slides the last bit.
 func _pass(from: Node3D, to: Node3D, item: Node3D) -> void:
+	if item.has_meta("half"):
+		await _pass_box(from, to, item)
+		return
 	from.hold(item)
 	from.reach(_front(from))
 	await _for(0.45)
@@ -423,6 +464,34 @@ func _pass(from: Node3D, to: Node3D, item: Node3D) -> void:
 	to.hold(item)
 	from.reach(null)
 	await _for(0.25)
+
+## In front of the belly, for a box in both hands.
+func _lap(p: Node3D, ahead := 0.62, up := 0.56) -> Vector3:
+	return Vector3(0, p.height() * up, ahead) + p.drop()
+
+## Hands over a box: it is held out on both palms, taken by its sides, and both have it for a moment.
+func _pass_box(from: Node3D, to: Node3D, item: Node3D) -> void:
+	if item.get_parent() != from:
+		from.carry(item, _lap(from))
+		await _for(0.45)
+	to.watch(item)
+	from.carry(item, _lap(from, 0.84, 0.6))
+	await _for(0.3)
+	var t := 0.0
+	while t < 0.5 and not _skip and is_instance_valid(to):
+		to.reach_for(item)
+		t += await _tick
+	if not is_instance_valid(to) or not is_instance_valid(from):
+		return # whoever had the box took it along
+	to.carry(item, _lap(to, 0.7, 0.6), "sides")
+	from.nod(0.12)
+	await _for(0.3)
+	if not is_instance_valid(to):
+		return
+	to.carry(item, _lap(to), "sides")
+	from.nod(0.0)
+	from.watch(to)
+	await _for(0.3)
 
 ## Drinks from what is in the hand. The head goes back further as it empties.
 func _sip(p: Node3D, times: int, side := "Right", rest_at := Vector3(-0.12, 0.62, 0.52)) -> void:
@@ -548,16 +617,238 @@ func _chat(_thing_: String, line: String) -> void:
 	other.act("Laugh" if randf() < 0.6 else "Thumbs up")
 	await _for(1.7)
 
+## A present: brought out from behind the back, handed over, unwrapped, looked at from close by and pocketed.
 func _gift(_thing_: String, _line: String) -> void:
-	await _pass(main.player, other, _thing("gift"))
-	other.reach(_front(other, 0.55, 0.66))
-	_say(_name(), THANKS.get(who.get("id", ""), "For me?"))
-	await _for(1.5)
+	var me: Node3D = main.player
+	var id: String = who.get("id", "")
+	var bond: float = main.st.bond(id)
+	var gift := Gifts.wrapped(id)
+	gift.visible = false # until the hand is behind the back
+	me.hold(gift)
+	me.reach(Vector3(-0.5, me.height() * 0.42, -0.25))
+	_approach(1.5)
+	await _until_there()
+	await _for(0.3)
+	await _beside(1.5)
+	if not is_instance_valid(other):
+		return
+	_zoom = 0.72
+	me.hold(null)
+	me.add_child(gift)
+	gift.position = Vector3(-0.45, me.height() * 0.44, -0.3)
+	gift.visible = true
+	me.carry(gift, _lap(me, 0.66, 0.6))
+	other.act("")
+	other.watch(gift)
+	await _for(0.55)
+	await _pass_box(me, other, gift)
+	if _skip or not is_instance_valid(other):
+		return
+	# a look at the wrapping, a look at who brought it
+	other.nod(0.12)
+	await _for(0.35)
+	other.nod(0.0)
+	other.watch(me)
+	await _for(0.4)
+	other.watch(gift)
+	main.audio.beep(660, 0.1)
+	var paper := _glitter(gift, 12)
+	_zoom = 0.58
+	var t := 0.0
+	while t < 1.0 and not _skip and is_instance_valid(gift):
+		t = minf(1.0, t + (await _tick) / 1.4)
+		if is_instance_valid(gift):
+			Gifts.unwrap(gift, t)
+			_drift(paper, t)
+	if _skip or not is_instance_valid(other):
+		return
+	main.audio.beep(990, 0.14)
+	other.carry(gift, _lap(other, 0.6, 0.7))
+	_say(_name(), THANKS.get(id, "For me?"))
+	me.nod(0.08)
+	await _for(1.0)
+	if not is_instance_valid(other):
+		return
+	other.watch(me)
+	other.nod(0.1)
+	await _for(0.45)
+	if not is_instance_valid(other):
+		return
+	other.nod(0.0)
+	await _for(0.55)
+	if _skip or not is_instance_valid(other):
+		return
+	# into the pocket
+	me.nod(0.0)
+	_zoom = 0.8
+	other.let_go()
+	other.hold(gift)
+	other.reach(Vector3(-0.42, other.height() * 0.46, 0.05))
+	t = 0.0
+	while t < 0.45 and not _skip and is_instance_valid(gift):
+		t += await _tick
+		if is_instance_valid(gift):
+			gift.scale = Vector3.ONE * maxf(0.001, 1.0 - smoothstep(0.2, 0.45, t))
+	if not is_instance_valid(other):
+		return
 	other.reach(null)
 	_drop(other)
-	other.act("Cheer" if main.st.bond(who.get("id", "")) >= 30 else "Clap")
-	main.player.act("Laugh")
-	await _for(1.9)
+	if bond >= 60 and not _skip:
+		_say("", "")
+		await _hug("", "")
+	else:
+		await _apart()
+		if not is_instance_valid(other):
+			return
+		other.act("Clap" if bond >= 30 else "Bow")
+		me.act("Laugh" if bond >= 30 else "Thumbs up")
+		await _for(1.7)
+
+## Scraps of light that come off the paper. They belong to the present, so they go when it goes.
+func _glitter(on: Node3D, n: int) -> Node3D:
+	var all := Node3D.new()
+	on.add_child(all)
+	for i in n:
+		var bit := M.add(all, M.sphere(0.014 + 0.006 * (i % 3)), M.neon(Gifts.RIBBON if i % 2 else Color("35f2e0"), 2.5), Vector3.ZERO, false)
+		bit.scale = Vector3.ONE * 0.001
+	return all
+
+func _drift(all: Node3D, t: float) -> void:
+	if not is_instance_valid(all):
+		return
+	for i in all.get_child_count():
+		var u := clampf(t * 1.35 - 0.12 - 0.02 * i, 0.0, 1.0)
+		var a := i * 2.4 + u * 1.5
+		all.get_child(i).position = Vector3(cos(a), 0, sin(a)) * (0.12 + 0.3 * u) + Vector3(0, 0.05 + u * (0.35 + 0.06 * (i % 4)), 0)
+		all.get_child(i).scale = Vector3.ONE * maxf(0.001, sin(u * PI))
+
+# ---------- the parcel ----------
+## What people say at their door, by how much time was left.
+const EARLY := ["Already? I only just ordered it.", "That was quick. Did you fly?", "My noodles are not even cold yet."]
+const DOOR := ["Finally, my rice cooker.", "Is it heavy? It should be heavy.", "Oh! The fan belt. Bless you.", "You did not shake it, did you?", "This is for my neighbour. I will be nosy.",
+	"I forgot I ordered this.", "Careful. It bites. I am joking.", "Dry, even. You are good at this."]
+const LATE := ["One more minute and I would have cancelled.", "Breathe. You made it.", "Cutting it fine, courier."]
+
+var _client: Node3D # who takes the parcel, while they are out on the street
+
+## The end of a delivery: whoever lives there steps out and takes the parcel. It is paid for already. `done` runs when it is over.
+func deliver(key: String, left: float, done: Callable) -> void:
+	var me: Node3D = main.player
+	if active or other or stage or _client:
+		done.call()
+		return
+	var spot := _doorstep(key)
+	_client = Person.new()
+	var kit := RandomNumberGenerator.new()
+	kit.seed = hash(key) # the same door, the same person
+	main.add_child(_client)
+	_client.setup(Person.CROWD[kit.randi() % Person.CROWD.size()], Color.from_hsv(kit.randf(), kit.randf_range(0.15, 0.5), kit.randf_range(0.25, 0.6)), Color("ffc04d"))
+	_client.visible = false
+	_client.position = spot[0]
+	other = _client
+	who = {}
+	_begin()
+	me.watch(null)
+	me.face(null)
+	var parcel := _thing("parcel")
+	parcel.visible = false # until it is dark
+	me.carry(parcel, _lap(me))
+	await _fade(1.0)
+	if is_instance_valid(parcel):
+		parcel.visible = true
+	await _hand_over(spot[0], spot[1], left)
+	_end()
+	me.rest()
+	other = null
+	_side = Vector3.ZERO
+	_mix = 0.0
+	_last = []
+	if is_instance_valid(_client):
+		_client.queue_free()
+	_client = null
+	done.call()
+
+func _hand_over(door: Vector3, step: Vector3, left: float) -> void:
+	var me: Node3D = main.player
+	var out := (step - door).normalized()
+	_client.visible = true
+	_client.rotation.y = atan2(out.x, out.z)
+	if not _skip:
+		me.global_position = Vector3(step.x, me.global_position.y, step.z)
+		me.rotation.y = atan2(-out.x, -out.z)
+		main._focus = me.global_position
+	_begin_watching()
+	_side = Vector3.ZERO
+	_last = []
+	_mix = 1.0
+	_cut = true
+	_zoom = 0.72
+	main.audio.beep(660, 0.12)
+	await _for(0.15)
+	main.audio.beep(520, 0.2)
+	await _fade(0.0)
+	_client.go(door + out * maxf(0.0, step.distance_to(door) - 1.5))
+	await _until_there()
+	var parcel: Node3D = me._load
+	await _pass_box(me, _client, parcel)
+	main.audio.beep(880, 0.25)
+	if _skip:
+		return
+	_say("", (LATE if left < 6.0 else (EARLY if left > 25.0 else DOOR)).pick_random())
+	_client.nod(0.15)
+	await _for(0.5)
+	_client.nod(0.0)
+	_client.watch(me)
+	me.nod(0.12)
+	await _for(0.35)
+	me.nod(0.0)
+	await _for(0.8)
+	# back inside with it
+	_client.watch(null)
+	_client.face(null)
+	_client.go(door)
+	me.act("Wave")
+	await _for(0.85)
+	await _fade(1.0)
+	_say("", "")
+	_client.visible = false
+	_side = Vector3.ZERO
+	_mix = 0.0
+	_last = []
+	me.act("")
+	await _fade(0.0)
+
+## Where the door of an address is and where the courier stands before it.
+func _doorstep(key: String) -> Array:
+	var door: Vector3 = main.City.door(key)
+	var here: Vector3 = main.player.global_position
+	var out := Vector3(0, 0, 1)
+	if key.begins_with("#"):
+		out = main.city.doors[key.substr(1)].out
+	elif key.begins_with("@"): # no door here: they come from the side of the sight
+		out = Vector3(here.x - door.x, 0, here.z - door.z).normalized()
+		if out == Vector3.ZERO:
+			out = Vector3(0, 0, 1)
+	if main.city.blocked(door.x, door.z, 0.7):
+		door = main.city.free_spot(door)
+	for i in 12: # as close to the wall as somebody can stand
+		var closer := door - out * 0.1
+		if key.begins_with("@") or main.city.blocked(closer.x, closer.z, 0.7):
+			break
+		door = closer
+	for far in [2.3, 1.9, 1.5]:
+		for i in 9: # straight ahead first, then more and more to a side
+			var way := out.rotated(Vector3.UP, ceilf(i * 0.5) * (1.0 if i % 2 else -1.0) * PI / 8.0)
+			var step: Vector3 = door + way * far
+			var clear := true
+			for k in 4:
+				var at: Vector3 = door.lerp(step, (k + 1) / 4.0)
+				clear = clear and not main.city.blocked(at.x, at.z, 0.7)
+			for c in main.contacts:
+				clear = clear and c.node.position.distance_to(step) > 1.2 and c.node.position.distance_to(door) > 1.2
+			if clear:
+				return [door, step]
+	return [door, here if here.distance_to(door) > 1.0 else main.city.free_spot(door + out * 1.5)]
 
 func _hang(_thing_: String, _line: String) -> void:
 	var me: Node3D = main.player
@@ -944,6 +1235,76 @@ func _paste(_thing_: String, _line: String) -> void:
 	me.nod(0.0)
 	await _for(0.3)
 	_shot = []
+
+## Something from a vending machine: pick, pay, take it out of the slot and finish it right there.
+func _vend(thing: String, _line: String) -> void:
+	var me: Node3D = main.player
+	var f: Transform3D = stage.machine
+	stage.look = Vector3(f.origin.x, 0, f.origin.z)
+	me.go(stage.stand)
+	_face_stage()
+	await _until_there()
+	_film_me(-2.2, 3.4, 2.3, 1.75) # from the side of the hand that reaches
+	await _for(0.35)
+	for k in 2: # the number, and then the reader
+		me.reach(_at_machine(f, Vending.KEYS - Vector3(0, 0.22 * k, 0)))
+		await _for(0.5)
+		main.audio.beep([880, 1175][k], 0.08)
+		await _for(0.2)
+	me.reach(_front(me, 0.4, 0.5))
+	await _for(0.45)
+	var item := _thing(thing)
+	main.add_child(item)
+	item.global_transform = f * Transform3D(Basis(Vector3.BACK, 1.4), Vending.SLOT)
+	main.audio.beep(196, 0.07)
+	me.nod(0.3)
+	me.reach(_at_machine(f, Vending.SLOT + Vector3(0, 0.05, 0.02)))
+	await _for(0.75)
+	me.hold(item)
+	me.reach(_front(me, 0.5, 0.6))
+	me.nod(0.0)
+	# turned half to the camera for the best part
+	var turned := me.global_position + f.basis.z.rotated(Vector3.UP, 0.75 if _shot and (_shot[0] - me.global_position).dot(f.basis.x) > 0.0 else -0.75) * 5.0
+	me.face(turned)
+	if stage:
+		stage.look = turned
+	await _for(0.55)
+	_film_me(0.35, 2.7, 1.95, 1.8)
+	await _for(0.45)
+	match thing:
+		"crisps":
+			me.hold(null)
+			me.reach(null)
+			me.hold(item, "Left")
+			me.reach(Vector3(0.12, me.height() * 0.56, 0.5), "Left")
+			await _for(0.45)
+			for i in 3:
+				me.reach(Vector3(0.06, me.height() * 0.62, 0.5))
+				await _for(0.4)
+				me.hold(_thing("crisp"))
+				me.sip()
+				await _for(0.5)
+				_drop(me)
+				me.reach(_front(me, 0.45, 0.58))
+				me.chew(true)
+				await _for(0.5)
+				me.chew(false)
+			_put_away(me, "Left")
+		"bar", "bun":
+			await _eat(me, 3)
+		_:
+			await _sip(me, 3)
+	_put_away(me, "Right")
+	me.nod(0.1)
+	await _for(0.35)
+	me.nod(0.0)
+	await _for(0.25)
+	_shot = []
+
+## A spot on a machine as the player in front of it would reach for it.
+func _at_machine(f: Transform3D, spot: Vector3) -> Vector3:
+	var me: Node3D = main.player
+	return Transform3D(Basis(Vector3.UP, atan2(-f.basis.z.x, -f.basis.z.z)), me.global_position).affine_inverse() * (f * spot)
 
 ## Dinner by drone: it comes in over the kitchen island and lets the box down into the player's hands.
 func _dinner(_thing_: String, _line: String) -> void:

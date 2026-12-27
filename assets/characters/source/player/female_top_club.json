@@ -48,7 +48,7 @@
     "color": "#4a4c5c"
    }
   },
-  "breastSize": 0.4,
+  "breastSize": 0.76,
   "breastFirmness": 0.6,
   "modifiers": {
    "breast/breast-point": -1,

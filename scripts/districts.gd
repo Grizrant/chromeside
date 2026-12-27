@@ -790,7 +790,7 @@ func _yard(i: int, j: int) -> void:
 	var x := i * 40.0
 	var z := j * 40.0
 	_rows(x, [z - 11.5, z - 5.4], 4)
-	_rows(x - 6.6, [z + 1.6], 3)
+	_rows(x, [z + 1.6], 3)
 	kit.barrels(x - 12.0, z + 6.0, 6)
 	kit.boxes(x - 7.0, z + 6.4, 5)
 	city._light(Vector3(x, 6.0, z + 8.0), Color("ffc080"), 3.0, 15.0, 1.6)
@@ -931,7 +931,7 @@ func _streets() -> void:
 	# the strip: lit arches down the middle road of the red light district
 	var words := ["RED LIGHT", "", "ALL NIGHT", "", "ROUGE"]
 	for k in 5:
-		_arch(Kit.at(-140.0, 0, -50.0 + k * 22.0 + (2.0 if k == 3 else 0.0)), words[k], Color("ff2f5e") if k % 2 == 0 else Color("ff4aa0"))
+		_arch(Kit.at(-140.0, 0, -50.0 + k * 22.0 + (-2.0 if k == 3 else 0.0)), words[k], Color("ff2f5e") if k % 2 == 0 else Color("ff4aa0"))
 
 ## Joins two blocks: pavement over the street, a low building between the houses, and a yard where doors need room.
 func _join(s: Vector3i, east: bool) -> void:

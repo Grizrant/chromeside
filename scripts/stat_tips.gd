@@ -8,9 +8,9 @@ const State = preload("res://scripts/state.gd")
 ## what: the effect. up and down: what moves it. low: the level below which warn applies (at or below, for 0).
 const TIPS := {
 	"food": {"n": "Food", "what": "How well fed you are. At 0 you pass out: a clinic takes up to 100¢, and you wake up at home without your parcel.",
-		"up": "Noodles, snacks, soup, nutrient paste.", "down": "Time. Slower while you sleep.", "low": 25, "warn": "Eat something soon."},
+		"up": "Noodles, snacks, vending machines, soup, nutrient paste.", "down": "Time. Slower while you sleep.", "low": 25, "warn": "Eat something soon."},
 	"energy": {"n": "Energy", "what": "Work, training, netruns and dancing need it. Below 12 you move 40% slower. At 0 you pass out: a clinic takes up to 100¢, and you wake up at home without your parcel.",
-		"up": "Sleep, naps, coffee, stim patches.", "down": "Time awake, sprinting, work, training, netruns.", "low": 30, "warn": "Too tired for a Helix shift, which needs 30. Most other work needs 15 to 20."},
+		"up": "Sleep, naps, coffee, drinks from vending machines, stim patches.", "down": "Time awake, sprinting, work, training, netruns.", "low": 30, "warn": "Too tired for a Helix shift, which needs 30. Most other work needs 15 to 20."},
 	"clean": {"n": "Hygiene", "what": "Below 25, Helix security will not let you in to work.",
 		"up": "Showers, the laundromat, cleansing wipes.", "down": "Time, lifting, dancing, cooking shifts, hoops, scrap.", "low": 25, "warn": "Shower before your next Helix shift."},
 	"fun": {"n": "Fun", "what": "One fifth of your mood. Below 40 mood, Helix shifts pay 30% less.",

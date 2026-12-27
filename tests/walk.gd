@@ -46,6 +46,14 @@ func _init() -> void:
 		if city.blocked(h.pos.x, h.pos.z, 1.3):
 			bad += 1
 			print("NO ROOM FOR PEOPLE AT ", h.pos)
+	# nothing big stands on a road
+	for b in city.solids + city.kit.blockers:
+		for f in [Vector3(0, 0, 0), Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(1, 0, 1), Vector3(0.5, 0, 0.5)]:
+			var p: Vector3 = b.position + b.size * f
+			if absf(p.x) < 184.0 and absf(p.z) < 184.0 and not D.shut(p.x, p.z) and maxf(absf(p.x - roundf(p.x / 40.0) * 40.0), absf(p.z - roundf(p.z / 40.0) * 40.0)) > 15.9:
+				bad += 1
+				print("ON THE ROAD: ", b)
+				break
 	# every spot, blocked or not, must resolve to one that connects to the rest of the city
 	var stuck := 0
 	for x in range(-183, 184):

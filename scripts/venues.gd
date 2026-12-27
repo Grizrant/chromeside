@@ -129,6 +129,19 @@ func room(key: String) -> Dictionary:
 func sight(id: String) -> Dictionary:
 	return _acted(_sight(id))
 
+## What the machines on the street sell. Small, quick, and never better value than a proper meal or a night's sleep.
+func vending(kind: String) -> Dictionary:
+	if kind == "food":
+		return _acted({"title": "Hot bites", "text": "Open all night. It hums when you stand close. \"No refunds\" is painted on, twice.", "acts": [
+			_act("Soy crisps", "A little food", 6, 5, {"food": 10, "fun": 2}, "Mostly air. The air was salty."),
+			_act("Protein bar", "Some food, a little energy", 11, 5, {"food": 15, "energy": 3}, "Flavour: brown."),
+			_act("Steamed bun", "More food, a little mood", 15, 5, {"food": 22, "fun": 3}, "Hot all the way through. Nobody knows how the machine does it.")]})
+	return _acted({"title": "Cold drinks", "text": "Every can is lit like a jewel. The price goes up when it rains, or so people say.", "acts": [
+		_act("Filtered water", "A sip of energy", 3, 5, {"energy": 2}, "Tastes of nothing. You pay for the nothing."),
+		_act("Cherry soda", "A little mood", 6, 5, {"fun": 6}, "No cherry was involved."),
+		_act("Iced coffee", "A little energy", 9, 5, {"energy": 8}, "Cold, sweet, and faintly electric."),
+		_act("Volt tonic", "Energy, but it sits badly", 16, 5, {"energy": 14, "food": -4}, "You can hear the neon now.")]})
+
 func _sight(id: String) -> Dictionary:
 	match id:
 		"R":
@@ -353,31 +366,66 @@ func _den() -> Dictionary:
 		acts.append(_a("%s  ·  %d¢" % [j[1], hack_pay(j[3]) if st.games_on() else auto_hack(hack_pay(j[3]))], _game(j[2], "Without playing: " + ("full pay, thanks to Kaz" if st.friend("kaz") else "three quarters of the pay")), main.start_game.bind(j[0]), why))
 	return {"title": "Data Den", "text": "Four kinds of netrun. Higher Tech raises every payout.", "acts": acts}
 
+## The three kinds of delivery, by how far it is along the streets: up to `far` metres. `rate` is the pay for each metre on top of `pay`.
+## `after` is how many deliveries on time open it, counted from the first (save key `drops`).
+const RUNS := [
+	{"n": "Short run", "d": "Around the corner.", "far": 130.0, "pay": 25.0, "rate": 0.45, "energy": 15, "after": 0},
+	{"n": "Cross-town run", "d": "Mostly into the next districts.", "far": 280.0, "pay": 35.0, "rate": 0.5, "energy": 20, "after": 3},
+	{"n": "Long haul", "d": "The far side of the city.", "far": INF, "pay": 50.0, "rate": 0.55, "energy": 30, "after": 8},
+]
+
 func _courier() -> Dictionary:
 	var why := ""
 	if not st.s.job.is_empty():
 		why = "You already have a parcel"
 	elif st.s.energy < 15:
 		why = "Too tired"
-	return {"title": "Dash Couriers", "text": "Any of %d doors in eight districts. Run the parcel to the orange beam before the timer ends. Hold Shift to sprint, N for the map." % addresses().size(), "acts": [
-		_a("Take a delivery", "Pay depends on distance", _take_job, why)]}
+	return {"title": "Dash Couriers", "text": "Any of %d doors in eight districts. Further is better paid. Run the parcel to the orange beam before the timer ends. Hold Shift to sprint, N for the map." % addresses().size(), "acts": range(RUNS.size()).map(_run_offer.bind(why))}
+
+## One kind of run on the menu, with what it pays from here.
+func _run_offer(tier: int, why: String) -> Dictionary:
+	var run: Dictionary = RUNS[tier]
+	var far := run_addresses(tier).map(_walk)
+	var short_of: int = run.after - int(st.s.get("drops", 0))
+	if short_of > 0:
+		why = "Opens after %d more %s. Pays %d to %d¢" % [short_of, "delivery" if short_of == 1 else "deliveries", run_pay(tier, far.min()), run_pay(tier, far.max())]
+	elif why == "" and st.s.energy < run.energy:
+		why = "Needs %d energy" % run.energy
+	return _a(run.n, "%s %d to %d m, %d to %d¢" % [run.d, far.min(), far.max(), run_pay(tier, far.min()), run_pay(tier, far.max())], _take_job.bind(tier), why)
 
 ## Everywhere a parcel can go: the venues, the sight of each district and every other door in the city.
 func addresses() -> Array:
 	return City.PLACES.keys().filter(func(k): return k != "courier" and k != "loft") + Districts.LIST.keys().filter(func(id): return id != "C").map(func(id): return "@" + id) \
 		+ main.city.doors.keys().map(func(id): return "#" + id)
 
-func _take_job() -> String:
-	# half of the runs are short; for the rest the district first, so that a small one gets as much post as a big one
-	var from: Vector3 = main.street_pos()
-	var id: String = Districts.LIST.keys().pick_random()
-	var short := randf() < 0.5
-	var k: String = addresses().filter(func(a):
-		var far := City.door(a).distance_to(from)
-		return far > 30.0 and (far < 130.0 if short else Districts.of(City.door(a)) == id)).pick_random()
-	var d := City.door(k)
-	var dist: float = absf(d.x - main.street_pos().x) + absf(d.z - main.street_pos().z)
-	st.s.job = {"to": k, "left": round(dist / 8.0 + (14.0 if main.room else 9.0)), "pay": int(round((25.0 + dist * 0.45) * (1.3 if st.friend("dex") else 1.0)))}
+## Counts a parcel that arrived on time. Returns what that opened, for the message.
+func delivered() -> String:
+	var n := int(st.s.get("drops", 0)) + 1
+	st.s.drops = n
+	for run in RUNS:
+		if run.after == n:
+			return " %s: open to you at Dash Couriers from now on." % run.n
+	return ""
+
+## Metres to an address from where the player is, along streets that run straight.
+func _walk(k: String) -> float:
+	var way: Vector3 = City.door(k) - main.street_pos()
+	return absf(way.x) + absf(way.z)
+
+func run_addresses(tier: int) -> Array:
+	var from: float = RUNS[tier - 1].far if tier else 30.0
+	return addresses().filter(func(k): return _walk(k) > from and _walk(k) <= RUNS[tier].far)
+
+func run_pay(tier: int, metres: float) -> int:
+	return int(round((RUNS[tier].pay + metres * RUNS[tier].rate) * (1.3 if st.friend("dex") else 1.0)))
+
+func _take_job(tier := 0) -> String:
+	# the district first, so that a small one gets as much post as a big one
+	var pool := {}
+	for a in run_addresses(tier):
+		pool.get_or_add(Districts.of(City.door(a)), []).append(a)
+	var k: String = pool.values().pick_random().pick_random()
+	st.s.job = {"to": k, "left": round(_walk(k) / 8.0 + (14.0 if main.room else 9.0)), "pay": run_pay(tier, _walk(k))}
 	main.ui.close_sheet()
 	main.ui.toast("Parcel for %s. Follow the orange beam." % City.place_name(k))
 	return ""

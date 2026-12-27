@@ -48,7 +48,9 @@ a bottom. To add one, copy a spec in `source/player/`, change the garments but n
 
 All parts of one body need the same body settings, or the seams open. Her body was given a clearer shape in build 17: change `proportions`,
 `muscle`, `weight` or the `modifiers` in every `source/player/female_*.json` alike (the swimwear too) and export all of them again.
-Before the split run `source/relax.py` on the exported techwear top (three times) and on racer, coat, tank, shearling and swimwear (once).
+Before the split run `source/relax.py in.glb out.glb` on her exported tops, or the cloth clings to the body. With `fine` as a last word it
+takes out small detail and keeps the shape: techwear once without and twice with it, racer, club, shoulder, tank and swimwear twice with
+it, lace, coat and shearling once with it. It also lifts the edge of the lace top to the skin.
 Do the same for `male_`. Tops are exported over plain trousers, bottoms under a tank top. Dye whatever takes the player's colour white.
 Last, run `python3 source/share.py` on every model you added or exported again, passers-by included. It moves the pictures inside a model
 to `textures/`, where models that use the same picture share one file. Keep the `.import` files there: they turn mipmaps on.
@@ -56,3 +58,9 @@ to `textures/`, where models that use the same picture share one file. Keep the 
 `--tights` puts tights on the legs; for a passer-by in a skirt use the part `all`. Below the waist a
 top is cut into surfaces named "... band", "... hem" and "... tail". `_tuck` in `character.gd` says which of them a skirt or, for her close-fitting tops (`FITTED`), a pair of trousers draws in or hides.
 After any change to a body, picture every top over every bottom against a bright background, standing and walking: gaps show up at once.
+
+## Last step for every woman: smooth.py
+After an export (and after `split.py` and `share.py` for the player's parts) run, from this folder:
+`python3 source/smooth.py player/female_top_*.glb`, and the same with the file of any other woman, such as `jinx.glb`.
+The clothes are copies of the body's surface, so its relief and the point where its weave narrows show through them. This lays an even
+curve over the chest, with even shading and weave. Without it a ring is visible in slanted light. Look at each top close up, lit from the side.
