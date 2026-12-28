@@ -408,17 +408,18 @@ class Cameras extends Twist:
 	const FAR := 14.0
 	const HALF := 0.42 # half of what it sees, in radians
 	const SWING := 0.95
-	const CALL := 60.0 # metres in which watchers hear it
+	const CALL := 45.0 # metres in which watchers hear it
+	const NOTICE := 0.8 # seconds in its sight until it calls them
 	const HUE := Color("ff5a3c")
 	const CUTS := 90 # directions for which the way to the next wall is known
-	var all: Array = [] # {pos, mid, late, turn, free, head, fan, mat, seen}
+	var all: Array = [] # {pos, mid, late, turn, free, head, fan, mat, seen, doubt}
 	var _t := 0.0
 
 	func build() -> void:
 		for c in wire.map.cameras:
 			var p := at(c[0])
 			var to := at(c[1]) - p
-			var cam := {"pos": p, "mid": atan2(to.x, to.z), "late": all.size() * 1.7, "turn": 0.0, "seen": 0.0, "free": PackedFloat32Array()}
+			var cam := {"pos": p, "mid": atan2(to.x, to.z), "late": all.size() * 1.7, "turn": 0.0, "seen": 0.0, "doubt": 0.0, "free": PackedFloat32Array()}
 			for k in CUTS:
 				var way := Vector3(sin(k * TAU / CUTS), 0, cos(k * TAU / CUTS))
 				var far := 0.5
@@ -447,7 +448,7 @@ class Cameras extends Twist:
 			if c.seen < 3.0: # it stares for a moment
 				c.turn = c.mid + sin(_t * 0.75 + c.late) * SWING
 			c.head.rotation = Vector3(0.35, c.turn, 0)
-			c.mat.set_shader_parameter("heat", 1.0 if c.seen > 0.0 else 0.25)
+			c.mat.set_shader_parameter("heat", 1.0 if c.seen > 0.0 else 0.25 + c.doubt / NOTICE * 0.6)
 			c.fan.clear_surfaces()
 			c.fan.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 			for k in 12:
@@ -458,13 +459,21 @@ class Cameras extends Twist:
 					c.fan.surface_add_vertex(v)
 			c.fan.surface_end()
 			if busy or c.seen > 0.0 or wire._safe > 0.0 or not spots(c, me()):
+				c.doubt = maxf(0.0, c.doubt - dt)
 				continue
+			if c.doubt == 0.0:
+				wire.main.audio.beep(620, 0.1)
+			c.doubt += dt
+			if c.doubt < NOTICE:
+				continue
+			c.doubt = 0.0
 			c.seen = 5.0
 			wire.main.audio.beep(980, 0.25, true)
-			wire.main.ui.toast("A camera has you. The watchers are coming: run, or get out of their sight.")
-			for w in wire.watchers:
-				if w.node.position.distance_to(c.pos) < CALL:
-					w.hunt = Hunters.LONG
+			wire.main.ui.toast("A camera has you. The watchers are coming to this place: be gone before they get here.")
+			for t in wire.twists.filter(func(t): return t is Hunters):
+				for w in wire.watchers:
+					if w.node.position.distance_to(c.pos) < CALL:
+						t.call_to(w, me())
 
 	func draw_map(on: Control, put: Callable) -> void:
 		for c in all:
@@ -474,23 +483,71 @@ class Cameras extends Twist:
 				on.draw_line(p, put.call(c.pos + Vector3(sin(c.turn + s), 0, cos(c.turn + s)) * _free(c, c.turn + s)), Color(HUE, 0.6), 1.0)
 
 
-## Watchers that leave their wire: they run after a player they can see or were told about, faster than one walks but slower than one sprints.
+## Watchers that leave their wire for a player. They see only what lies in the light before them, not behind themselves or through walls. Whoever
+## stands in it has NOTICE seconds to step out; then they give chase, to where they saw the player last. That is faster than walking and slower than
+## sprinting, and they give up soon after losing sight.
 class Hunters extends Twist:
+	const FAR := 13.0 # metres, and half of what they see in radians
+	const HALF := 0.55
+	const NOTICE := 1.3
 	const PACE := 10.0
-	const SIGHT := 15.0
-	const LONG := 7.0 # seconds they keep at it
+	const LONG := 8.0 # seconds a chase lasts at most
+	const LOSE := 2.0 # and how long without seeing the player
+	const CALM := 4.0 # how long they see nobody afterwards
+	const TURN := 3.5 # radians in a second
+	const RAYS := 14
+	const RED := Color("ff2440")
 	const HUE := Color("ff9a1e")
+	const LIGHT := Color("ffd23a")
 	var _grid: AStarGrid2D
+	var _told := false
 
 	func build() -> void:
 		_grid = wire.WireMap.grid(wire.solids, wire.district, 0.9)
+		for w in wire.watchers:
+			w.merge({"face": 0.0, "last": w.node.position, "doubt": 0.0, "hunt": 0.0, "lost": 0.0, "calm": 0.0, "away": false, "goal": Vector3.ZERO})
+			w.mat = wire._shade(FLARE, {"color": LIGHT, "flat_": true, "heat": 0.2, "power": 0.5})
+			w.fan = ImmediateMesh.new()
+			M.add(wire, w.fan, w.mat, Vector3(0, 0.09, 0), false).custom_aabb = AABB(-wire.size, wire.size * 2.0)
+			w.sign = wire._words(Vector3(0, 4.2, 0), w.node)
+			w.sign.font_size = 180
 
-	func _clear(from: Vector3, to: Vector3) -> bool:
-		var n := ceili(from.distance_to(to) / 1.5)
-		for k in range(1, n):
-			if wire.walled(wire.SPOT + from.lerp(to, k / float(n)), 0.1):
-				return false
-		return true
+	## How far one can look from a place in a direction before a wall is in the way.
+	func ray(from: Vector3, a: float) -> float:
+		var way := Vector2(sin(a), cos(a))
+		var free := FAR
+		for b in wire.solids:
+			if from.x + FAR < b.position.x or from.x - FAR > b.end.x or from.z + FAR < b.position.z or from.z - FAR > b.end.z:
+				continue
+			var enter := 0.0
+			var leave := free
+			for k in 2:
+				var o: float = from.x if k == 0 else from.z
+				var low: float = b.position.x if k == 0 else b.position.z
+				var high: float = b.end.x if k == 0 else b.end.z
+				if absf(way[k]) < 0.0001:
+					if o < low or o > high:
+						leave = -1.0
+				else:
+					var s := (low - o) / way[k]
+					var t := (high - o) / way[k]
+					enter = maxf(enter, minf(s, t))
+					leave = minf(leave, maxf(s, t))
+			if enter <= leave:
+				free = enter
+		return free
+
+	func spots(w: Dictionary, p: Vector3) -> bool:
+		var d := Vector2(p.x - w.node.position.x, p.z - w.node.position.z)
+		var a := atan2(d.x, d.y)
+		return d.length() < FAR and absf(angle_difference(a, w.face)) < HALF and d.length() < ray(w.node.position, a)
+
+	## Sends a watcher to a place where the player was seen.
+	func call_to(w: Dictionary, p: Vector3) -> void:
+		w.hunt = LONG
+		w.goal = p
+		w.lost = -minf(w.node.position.distance_to(p) / PACE, LONG - LOSE) # so that it gets there
+		w.doubt = 0.0
 
 	## A step along the streets towards a place.
 	func _go(w: Dictionary, to: Vector3, step: float, dt: float) -> void:
@@ -509,24 +566,84 @@ class Hunters extends Twist:
 
 	func leads(w: Dictionary, dt: float) -> bool:
 		var here := me()
-		var hunting: bool = w.get("hunt", 0.0) > 0.0
-		if not hunting and wire._safe <= 0.0 and w.node.position.distance_to(here) < SIGHT and _clear(w.node.position, here):
-			w.hunt = LONG
-			hunting = true
-			wire.main.audio.beep(420, 0.15, true)
-		if hunting:
-			w.hunt -= dt
-			w.away = true
-			if wire._safe > 0.0: # it has bitten, or something else has: enough for now
+		var moved: Vector3 = w.node.position - w.last
+		w.last = w.node.position
+		if moved.length() > 0.001:
+			w.face = rotate_toward(w.face, atan2(moved.x, moved.z), TURN * dt)
+		w.calm -= dt
+		var still := false
+		if wire._safe > 0.0 or wire.main.ui.game != null: # it has bitten, or the player is busy with a lock: enough for now
+			w.doubt = 0.0
+			if w.hunt > 0.0:
 				w.hunt = 0.0
-			_go(w, here, PACE * dt, dt)
-		elif w.get("away", false): # back to its wire
-			var post: Vector3 = wire._point(w.path, w.along)
-			_go(w, post, 6.5 * dt, dt)
-			w.away = w.node.position.distance_to(post) > 0.3
+				w.calm = CALM
+		var sees: bool = w.calm <= 0.0 and wire._safe <= 0.0 and wire.main.ui.game == null and spots(w, here)
+		if w.hunt > 0.0:
+			w.away = true
+			w.hunt -= dt
+			w.lost = 0.0 if sees else w.lost + dt
+			if sees:
+				w.goal = here
+			if w.lost > LOSE:
+				w.hunt = 0.0
+			if w.hunt <= 0.0:
+				w.calm = CALM
+			if w.node.position.distance_to(w.goal) > 1.0:
+				_go(w, w.goal, PACE * dt, dt)
+			else: # nobody here: it looks about
+				w.face += TURN * dt
+		else:
+			if sees:
+				if w.doubt == 0.0:
+					wire.main.audio.beep(420, 0.12)
+					if not _told:
+						_told = true
+						wire.main.ui.toast("A watcher is looking at you. Step out of its light before it is sure.")
+				w.doubt += dt
+				still = true
+				if w.doubt >= NOTICE:
+					call_to(w, here)
+					wire.main.audio.beep(760, 0.25, true)
+			else:
+				still = w.doubt > NOTICE * 0.4
+				w.doubt = maxf(0.0, w.doubt - dt * 0.8)
+			if w.away and not still: # back to its wire
+				var post: Vector3 = wire._point(w.path, w.along)
+				_go(w, post, 6.5 * dt, dt)
+				w.away = w.node.position.distance_to(post) > 0.3
+		_show(w)
+		return w.away or still
+
+	func _show(w: Dictionary) -> void:
+		var sure := clampf(w.doubt / NOTICE, 0.0, 1.0)
+		var on: bool = w.hunt > 0.0
 		for k in 4:
-			w.node.get_child(k).material_override.set_shader_parameter("color", HUE if w.get("hunt", 0.0) > 0.0 else Color("ff2440"))
-		return w.get("away", false)
+			w.node.get_child(k).material_override.set_shader_parameter("color", HUE if on else RED)
+		w.sign.text = "!" if on else ("?" if sure > 0.0 else "")
+		w.sign.modulate = HUE if on else LIGHT
+		w.mat.set_shader_parameter("color", RED if on else LIGHT.lerp(RED, sure))
+		w.mat.set_shader_parameter("heat", 0.9 if on else 0.2 + sure * 0.6)
+		w.mat.set_shader_parameter("power", 0.12 if w.calm > 0.0 and not on else 0.5)
+		w.fan.clear_surfaces()
+		w.fan.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+		var from: Vector3 = w.node.position
+		var edge := []
+		for k in RAYS + 1:
+			var a: float = w.face - HALF + HALF * 2.0 * k / RAYS
+			edge.append(Vector3(sin(a), 0, cos(a)) * ray(from, a))
+		for k in RAYS:
+			for v in [Vector3.ZERO, edge[k], edge[k + 1]]:
+				w.fan.surface_set_uv(Vector2(v.length() / FAR * 0.8, 0.0))
+				w.fan.surface_add_vertex(Vector3(from.x, 0, from.z) + v)
+		w.fan.surface_end()
+
+	func draw_map(on: Control, put: Callable) -> void:
+		for w in wire.watchers:
+			if w.calm > 0.0 or not wire.twists.all(func(t): return t.sees(w.node.position)):
+				continue
+			var p: Vector2 = put.call(w.node.position)
+			for s in [-HALF, HALF]:
+				on.draw_line(p, put.call(w.node.position + Vector3(sin(w.face + s), 0, cos(w.face + s)) * FAR), Color(HUE if w.hunt > 0.0 else LIGHT, 0.7), 1.0)
 
 
 static func make(what: String, wire) -> Twist:

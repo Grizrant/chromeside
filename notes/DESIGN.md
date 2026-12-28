@@ -370,7 +370,11 @@ Owner, 2026-12-28, asked whether each district should have a terminal or the dis
 | 4 | Greenbelt, Golden Hive | 7 | free vending machines | 220¢, 1200¢ | hedges grow shut behind the player; a way round always stays, if need be the oldest withers |
 | 5 | Red Light, Afterglow | 8 | working the room is free | 250¢, 1500¢ | eight decoys with the names of real nodes; no wire leads to them; 8 s |
 | 6 | Lantern Quarter, Paper Moon | 9 | Noodles 24/7 is free | 280¢, 1800¢ | darkness; lanterns light up when one walks up to them, and the map shows only what is lit |
-| 7 | Helix Heights, Helix Corp | 10 | shifts pay 25% more | 310¢, 2100¢ | cameras call the watchers for 7 s; watchers chase whoever they see within 15 m, faster than walking, slower than sprinting |
+| 7 | Helix Heights, Helix Corp | 10 | shifts pay 25% more | 310¢, 2100¢ | cameras that call the watchers, and watchers that give chase, see below |
 | 8 | Chromeside Plaza, Ripperdoc | 10 and the other seven Roots | implants cost 25% less | 400¢, 3000¢ | a little of every twist, dark only in the west |
 
   Data pays more with Tech and implants. What the own node gives lasts until midnight, and for good with the Root.
+- Watchers in Helix Heights and the Plaza (build 29; owner on build 28: "i can't see how to avoid getting seen by watchers in helix heights"; they saw 15 m all round, at once, and nothing showed it). Now a
+  watcher sees only the light on the ground before it: 13 m, about 63 degrees, not through walls or behind its back. It stops with a "?" and needs 1.3 s to be sure; whoever steps out in time is left alone. Then "!"
+  and a chase to where it last saw the player, faster than walking, slower than sprinting, over after 2 s without sight or 8 s in all; afterwards it is blind for 4 s. A bite or a lock ends it too, and nothing
+  bites for 1.5 s after a lock. Cameras need 0.8 s and call the watchers within 45 m to that place. `part=stealth` of the wire test proves that every node can be reached at walking pace without anybody getting sure.

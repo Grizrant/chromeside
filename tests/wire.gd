@@ -1,6 +1,6 @@
 extends "res://tests/tour.gd"
 ## The Chromewire: in from the Data Den, every node on foot, the way out, being traced, what it changes in the city, and old saves.
-## godot --headless --fixed-fps 30 --path . res://tests/wire.tscn  (-- part=levels, part=chain, part=six or part=run for one of them)
+## godot --headless --fixed-fps 30 --path . res://tests/wire.tscn  (-- part=levels, part=chain, part=six, part=stealth or part=run for one of them)
 ## Pictures: godot --path . res://tests/wire.tscn -- film out=/tmp/x  (and `walls` for the firewalls only, `docks` for the Docks, `six` for the others or `sixSG` for some)
 const STEP := 0.5
 var ok := true
@@ -39,6 +39,8 @@ func _run() -> void:
 		await _chain()
 	if part == "" or part.begins_with("six"): # or part=sixSG for some of them, by their letters
 		await _six(part.substr(3))
+	if part == "" or part.begins_with("stealth"): # or part=stealthH
+		await _stealth(part.substr(7))
 	if part in ["", "run"]:
 		main.leave_room()
 		main.st.s.erase("wire") # the parts before this one own every Root
@@ -672,25 +674,55 @@ func _try_twists(room) -> void:
 		check(w.node.position.distance_to(room.nodes.metro.pos) > 5.0 or w.node.position.distance_to(a.pos) < 20.0, "no watcher comes when a camera calls")
 	var hu = _twist(room, "hunters")
 	if hu:
-		var w: Dictionary = room.watchers[0]
-		w.path = room.wires[1].path
-		w.long = 1.0
-		w.along = 0.0
-		w.wait = 1e6
-		w.away = false
-		w.hunt = 0.0
-		w.node.position = room._point(w.path, 0.0)
-		main.player.position = room.SPOT + w.node.position + (Vector3(sin(room.facing), 0, cos(room.facing)) * 9.0 if w.path[0].distance_to(room.nodes.exit.pos) < 1.0 else (w.path[1] - w.path[0]).normalized() * 9.0)
+		await _watched(room, hu)
+
+## A watcher sees what is in its light and nothing else, takes its time, and can be shaken off.
+func _watched(room, hu) -> void:
+	var rest: Array = room.twists
+	room.twists = [hu]
+	var w: Dictionary = room.watchers[0]
+	w.path = room.wires[1].path
+	w.long = 1.0
+	w.along = 0.0
+	w.wait = 1e6
+	w.node.position = room._point(w.path, 0.0)
+	var to: Vector3 = Vector3(sin(room.facing), 0, cos(room.facing)) if w.path[0].distance_to(room.nodes.exit.pos) < 1.0 else (w.path[1] - w.path[0]).normalized()
+	var calm := func() -> void:
+		w.merge({"face": atan2(to.x, to.z), "last": w.node.position, "doubt": 0.0, "hunt": 0.0, "calm": 0.0, "away": false}, true)
 		room._safe = 0.0
-		var t: float = room.left
-		await wait(75)
-		check(room.left < t - 14.0, "a watcher does not give chase, trace %.1f to %.1f" % [t, room.left])
-		main.player.position = room.SPOT + Vector3(0, 0, 300)
-		var post: Vector3 = room._point(w.path, w.along)
-		await wait(260)
-		check(w.node.position.distance_to(post) < 1.0, "a watcher does not go home, still %.1f m away" % w.node.position.distance_to(post))
-		w.node.position = Vector3(0, 0, 500)
-		w.path = PackedVector3Array([Vector3(0, 0, 500), Vector3(0, 0, 501)])
+	var before: Vector3 = room.SPOT + w.node.position + to * 9.0
+	var behind: Vector3 = room.SPOT + w.node.position - to * 4.0
+	calm.call()
+	main.player.position = behind
+	var t: float = room.left
+	await wait(90)
+	check(w.doubt == 0.0 and w.hunt <= 0.0, "a watcher sees behind itself")
+	main.player.position = before
+	await wait(24)
+	check(w.doubt > 0.5 and w.hunt <= 0.0 and w.sign.text == "?", "no warning before the chase")
+	main.player.position = behind
+	await wait(60)
+	check(w.hunt <= 0.0 and w.doubt == 0.0, "stepping out of the light does not help")
+	main.player.position = before
+	await wait(48)
+	check(w.hunt > 0.0 and w.sign.text == "!", "a watcher never makes up its mind")
+	await wait(70)
+	check(room.left < t - 14.0 - 4.0, "a chase does not end with a bite, trace %.1f to %.1f" % [t, room.left])
+	# somebody who is gone when it gets there is left alone
+	w.node.position = room._point(w.path, 0.0)
+	calm.call()
+	main.player.position = before
+	await wait(48)
+	check(w.hunt > 0.0, "no second chase")
+	main.player.position = room.SPOT + Vector3(0, 0, 300)
+	await wait(100)
+	check(w.hunt <= 0.0, "a watcher does not give up")
+	var post: Vector3 = room._point(w.path, w.along)
+	await wait(200)
+	check(w.node.position.distance_to(post) < 1.0, "a watcher does not go home, still %.1f m away" % w.node.position.distance_to(post))
+	w.node.position = Vector3(0, 0, 500)
+	w.path = PackedVector3Array([Vector3(0, 0, 500), Vector3(0, 0, 501)])
+	room.twists = rest
 
 ## Walks to and fro through the hedges for a long time: they close, and never lock the player in.
 func _hedges(room, h) -> void:
@@ -747,6 +779,78 @@ func _rewards() -> void:
 		check(str(before[k]) != str(all.call()[k]), "no reward: %s" % before[k])
 	check(all.call()[0] == 0 and not "¢" in all.call()[2] and not "¢" in all.call()[3], "it still costs something")
 	main.st.s["wire"] = was
+
+## Whether somebody who only walks can get from node to node without being in anybody's sight, and how long that takes; the watchers and
+## cameras start somewhere else every time.
+func _stealth(only := "") -> void:
+	const TICK := 0.25 # 2 metres in it are 8 m/s, a little less than walking
+	var W = main.Interior.WireMap
+	for d in ["H", "C"]:
+		if only and not d in only:
+			continue
+		for cracked in [false, true]: # the second time there are more of them
+			var times := {}
+			var sum := []
+			for start in 6:
+				seed(start)
+				main.st.s["wire"] = {"day": 1, "open": [], "root": true, "in": {}, "woke": W.CHAIN.slice(1)}
+				for o in W.CHAIN.slice(1):
+					main.st.s.wire["in"][o] = {"day": 1, "open": [], "root": o != d or cracked}
+				main.st.s.sk.tech = 10.0
+				for n in ["energy", "food", "clean", "fun", "social"]:
+					main.st.s[n] = 90.0
+				main.enter_room(_terminal(d))
+				main.dive(0)
+				await settle()
+				var room = main.room
+				var hu = _twist(room, "hunters")
+				var ca = _twist(room, "cameras")
+				var grid = W.grid(room.solids, d, 0.7)
+				main.set_process(false)
+				main.player.position = room.SPOT + Vector3(0, 0, 900)
+				var plan := [] # what everybody looks at, tick by tick
+				for t in 700:
+					for k in 6:
+						room._t += TICK / 6.0
+						for w in room.watchers:
+							room._patrol(w, TICK / 6.0)
+						ca.update(TICK / 6.0, main.player, false)
+					plan.append([room.watchers.map(func(w): return {"node": {"position": w.node.position}, "face": w.face}), ca.all.map(func(c): return {"pos": c.pos, "turn": c.turn, "free": c.free})])
+				var seen := func(p: Vector3, t: int) -> bool:
+					for w in plan[t][0]:
+						if w.node.position.distance_to(p) < 3.0:
+							return true
+						if hu.spots(w, p):
+							return true
+					return plan[t][1].any(func(c): return ca.spots(c, p))
+				var ids: Array = ["exit"] + room.map.nodes.keys().filter(func(id): return id != "root") + ["root", "exit"]
+				var now := 0
+				for k in ids.size() - 1:
+					var from: Vector2i = W._open(grid, room.nodes[ids[k]].pos)
+					var to: Vector2i = W._open(grid, room.nodes[ids[k + 1]].pos)
+					var at := {from: 0} # where they can be, and for how many ticks somebody has had an eye on them
+					var t := now
+					while not at.has(to) and at and t < 690:
+						t += 1
+						var then := {}
+						for q in at:
+							for o in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+								var n: Vector2i = q + o
+								if then.get(n, 9) <= maxi(at[q] - 1, 0) or not grid.is_in_boundsv(n) or grid.is_point_solid(n):
+									continue
+								var eyes: int = at[q] + 1 if seen.call(Vector3(n.x, 0, n.y) * W.CELL, t) else maxi(at[q] - 1, 0)
+								if eyes <= 2: # half a second, well before anybody is sure
+									then[n] = mini(eyes, then.get(n, 9))
+						at = then
+					var leg := "%s-%s" % [ids[k], ids[k + 1]]
+					times.get_or_add(leg, []).append(roundi((t - now) * TICK) if at.has(to) else -1)
+					now = t + int(5.0 / TICK) if at.has(to) else now # the lock takes a while
+				sum.append(roundi(now * TICK))
+				main.set_process(true)
+			print("%s%s: %s, with locks %s s" % [d, " cracked" if cracked else "", times, sum])
+			for leg in times:
+				check(times[leg].count(-1) <= 0, "%s: no way unseen %s %s" % [d, leg, times[leg]])
+			check(sum.max() < 105, "%s: unseen takes longer than the trace: %s" % [d, sum])
 
 ## With minigames off.
 func _plain() -> void:
@@ -941,11 +1045,23 @@ func _portrait(room, t, d: String) -> void:
 			await wait(6)
 		"hunters":
 			var w: Dictionary = room.watchers[0]
-			w.hunt = 5.0
-			var way: Vector3 = (w.path[1] - w.path[0]).normalized()
-			w.node.position = w.path[0].lerp(w.path[1], 0.5)
-			_look(w.node.position + way * 9.0, atan2(-way.x, -way.z) + 0.4, 0.2)
-			await wait(3)
+			var way := Vector3(-1, 0, 0) # along the south avenue of Helix Heights, or the west of the Plaza
+			var start: Vector3 = t.at(Vector2(-14, -101.5) if d == "H" else Vector2(-24, 18))
+			w.wait = 1e6
+			w.path = PackedVector3Array([start, start + way])
+			w.along = 0.0
+			w.node.position = w.path[0]
+			w.last = w.path[0]
+			w.face = atan2(way.x, way.z)
+			var aside: Vector3 = way.cross(Vector3.UP)
+			_look(w.node.position + way * 16.0 + aside * 1.0, atan2(-way.x, -way.z), 0.3)
+			await wait(4)
+			await shot("%s-hunters-calm" % d)
+			_look(w.node.position + way * 10.0 + aside, atan2(-way.x, -way.z), 0.3)
+			for i in 40:
+				await wait(1)
+				if w.doubt > 0.7:
+					break
 		_:
 			return
 	main.ui.toast_panel.visible = false

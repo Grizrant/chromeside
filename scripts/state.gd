@@ -14,7 +14,7 @@ const CITY := 16
 const BGS := {
 	"street": {"n": "Street kid", "d": "Charm 3, Body 2. Starts with 180 credits.", "s": {"tech": 1, "body": 2, "charm": 3}, "cr": 180},
 	"corpo": {"n": "Corp dropout", "d": "Tech 2, Charm 2. Starts with 320 credits.", "s": {"tech": 2, "body": 1, "charm": 2}, "cr": 320},
-	"tinker": {"n": "Tinkerer", "d": "Tech 4. Starts with 120 credits.", "s": {"tech": 4, "body": 1, "charm": 1}, "cr": 120},
+	"tinker": {"n": "Hacker", "d": "Tech 4. Starts with 120 credits.", "s": {"tech": 4, "body": 1, "charm": 1}, "cr": 120},
 }
 const LOOKS := {"female": "Female", "male": "Male"}
 const JACKETS := {"Magenta": "d9246f", "Cyan": "12968a", "Amber": "c07f12", "Violet": "5a3fd9", "Crimson": "a01c22", "Moss": "4c6a2c", "Bone": "c8c0b0", "Graphite": "34363e"}

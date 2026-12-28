@@ -137,7 +137,7 @@ const DISTRICTS := {
 	},
 	"H": {
 		"room": "corp", "door": "Helix Corp", "area": Rect2(-60, -184, 162, 86), "c": "9cd0ff",
-		"twists": ["cameras", "hunters"], "hint": "The cameras call the watchers, and these watchers give chase.",
+		"twists": ["cameras", "hunters"], "hint": "Watchers and cameras see what lies in their light on the ground. Step out of it before they are sure: behind a wall, or behind their back.",
 		# where, and which way it looks in the middle of its swing
 		"cameras": [[Vector2(-24, -124), Vector2(-24, -140)], [Vector2(-10, -126), Vector2(6, -122)], [Vector2(20, -102), Vector2(6, -104)], [Vector2(26, -142), Vector2(40, -138)], [Vector2(60, -182), Vector2(46, -178)], [Vector2(100, -138), Vector2(86, -138)], [Vector2(82, -100), Vector2(70, -101)]],
 		"nodes": {

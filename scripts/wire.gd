@@ -428,7 +428,7 @@ func update(dt: float, player: Node3D, _busy: Node3D = null) -> void:
 	var locking: bool = main.ui.game != null
 	if main.ui.sheet_open() and not locking: # time stops while a menu is open
 		return
-	_safe -= dt
+	_safe = maxf(_safe - dt, 1.5 if locking else -1.0) # a moment to look around after a lock
 	for w in watchers:
 		_patrol(w, dt)
 		if not locking and _safe <= 0.0 and Vector2(w.node.position.x - player.position.x + SPOT.x, w.node.position.z - player.position.z + SPOT.z).length() < REACH:
