@@ -93,6 +93,7 @@ func _play(key: String, n: int) -> void:
 	if not _press("50¢"):
 		_fail(key + ": no stake can be chosen")
 		return
+	main.ui.begin_game()
 	var g = main.ui.game
 	var table: Node3D = g.table
 	if table == null or main.room.tables[key].node != table:
@@ -165,6 +166,7 @@ func _dice(g, table: Node3D) -> void:
 func _walk_away(key: String, how: String, frames: int) -> void:
 	await _sit(key)
 	_press("50¢")
+	main.ui.begin_game()
 	var g = main.ui.game
 	for f in frames:
 		await wait(1)

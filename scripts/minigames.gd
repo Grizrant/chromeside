@@ -6,7 +6,9 @@ class Game extends VBoxContainer:
 	var main
 	var st
 	var title := ""
-	var how := ""
+	var how := "" # the goal
+	var keys := "" # what to press
+	var ends := "" # the time there is, and what is won or lost
 	var back := ""
 	var over := false
 	var aside := false # the panel leaves the left half free
@@ -39,6 +41,12 @@ class Game extends VBoxContainer:
 		add_child(g)
 		return g
 
+	## Says what the game is about: the four texts above. The instruction screen (`show_game` in ui.gd) shows them before anything
+	## begins, so this must neither cost nor decide anything.
+	func brief() -> void:
+		pass
+
+	## The game begins: takes what it costs and builds the board.
 	func setup() -> void:
 		pass
 
@@ -117,9 +125,13 @@ class Sequence extends Hack:
 	var at := 0
 	var ready_for_input := false
 
-	func setup() -> void:
+	func brief() -> void:
 		title = "Sequence breach"
-		how = "Watch the nodes light up, then repeat them. Click or keys 1 to 9."
+		how = "Six nodes light up one after the other. Repeat them in the same order."
+		keys = "Click the nodes, or press 1 to 9."
+		ends = "As long as you like, but one wrong node and they trace you, which costs 20¢."
+
+	func setup() -> void:
 		begin(95)
 		for i in 6:
 			seq.append(randi() % 9)
@@ -188,9 +200,13 @@ class Circuit extends Hack:
 	var left := 75.0
 	var solved := -1.0
 
-	func setup() -> void:
+	func brief() -> void:
 		title = "Circuit reroute"
-		how = "Rotate tiles to carry the signal from the left arrow to the right arrow."
+		how = "Turn the tiles until the signal runs from the left arrow to the right arrow."
+		keys = "Click a tile to turn it."
+		ends = "75 seconds until they trace you, which costs 20¢."
+
+	func setup() -> void:
 		begin(140)
 		r0 = randi() % N
 		var path: Array[Vector2i] = []
@@ -320,9 +336,13 @@ class Cipher extends Hack:
 	var current: Label
 	var wait := -1.0
 
-	func setup() -> void:
+	func brief() -> void:
 		title = "Vault cipher"
-		how = "Find the 4 digit code. Digits 1 to 6, none repeated."
+		how = "Find the 4 digit code. Digits 1 to 6, none repeated. After each try, ● is a right digit in its place and ○ a right digit in the wrong place."
+		keys = "Click the digits, or press 1 to 6. Backspace takes one back."
+		ends = "7 tries and no clock. If none fits they trace you, which costs 20¢."
+
+	func setup() -> void:
 		begin(180)
 		code = [1, 2, 3, 4, 5, 6]
 		code.shuffle()
@@ -408,9 +428,13 @@ class Ice extends Hack:
 	var left := 25.0
 	var next := 0.0
 
-	func setup() -> void:
+	func brief() -> void:
 		title = "Black ICE swarm"
-		how = "Zap 15 ICE before time runs out. Leave the users alone. Click or keys 1 to 9."
+		how = "Zap 15 ICE as they pop up. Leave the users alone: each one you hit takes 2 off your count."
+		keys = "Click them, or press 1 to 9."
+		ends = "25 seconds until they trace you, which costs 20¢."
+
+	func setup() -> void:
 		begin(70)
 		var g := grid(3)
 		for i in 9:
@@ -484,9 +508,13 @@ class Lift extends Game:
 	var dir := 1.0
 	var wait := 0.0
 
-	func setup() -> void:
+	func brief() -> void:
 		title = "Power lift"
-		how = "Stop the marker inside the green zone. Five reps, each faster. Space or the button."
+		how = "Stop the marker inside the green zone."
+		keys = "Space, or the button."
+		ends = "Five reps, each faster than the last. Every clean one is good for Body."
+
+	func setup() -> void:
 		back = "gym"
 		st.s.cr -= main.venues.gym_fee(15)
 		st.pass_time(90)
@@ -586,9 +614,13 @@ class Dance extends Game:
 	var combo := 0
 	var best := 0
 
-	func setup() -> void:
+	func brief() -> void:
 		title = "Dance floor"
-		how = "Press the matching arrow as each note reaches the line. Arrow keys, WASD or the buttons."
+		how = "Press the matching arrow as each note reaches the line."
+		keys = "Arrow keys, WASD or the buttons."
+		ends = "28 notes, about 16 seconds. The crowd tips for your longest streak."
+
+	func setup() -> void:
 		back = "club"
 		st.pass_time(90)
 		st.add_need("clean", -10)
@@ -663,9 +695,13 @@ class Cook extends Game:
 	var served := 0
 	var left := 40.0
 
-	func setup() -> void:
+	func brief() -> void:
 		title = "Noodle shift"
-		how = "Build each order in the order shown, top to bottom. 40 seconds. Keys 1 to 6 work too."
+		how = "Build each order in the order shown, top to bottom. A wrong ingredient starts the bowl over."
+		keys = "Click the ingredients, or press 1 to 6."
+		ends = "40 seconds, 16¢ a bowl."
+
+	func setup() -> void:
 		back = "noodle"
 		st.pass_time(120)
 		st.add_need("energy", -12)
@@ -744,9 +780,13 @@ class Sort extends Game:
 	var ok := 0
 	var left := 45.0
 
-	func setup() -> void:
+	func brief() -> void:
 		title = "Data sorting"
-		how = "Unsigned: quarantine. Signed and over 90 days old: archive. Everything else: keep. Accuracy sets your pay."
+		how = "Unsigned: quarantine. Signed and over 90 days old: archive. Everything else: keep."
+		keys = "Click, or press 1 for quarantine, 2 for archive and 3 for keep."
+		ends = "12 files in 45 seconds. Accuracy sets your pay."
+
+	func setup() -> void:
 		back = "corp"
 		base = main.venues.shift_pay()
 		st.s.lastShift = st.s.day
@@ -878,9 +918,13 @@ class Sermon extends Game:
 	var held := 0.0
 	var loud: Button
 
-	func setup() -> void:
+	func brief() -> void:
 		title = "The daily sermon"
-		how = "Hold Space or the button to raise your voice, let go to lower it. Keep it inside the golden band."
+		how = "Keep your voice, the dot, inside the golden band."
+		keys = "Hold Space or the button to raise it, let go to lower it."
+		ends = "24 seconds. The longer you stay inside, the more followers and coins. Walking out halfway costs followers."
+
+	func setup() -> void:
 		back = "order"
 		st.s.cult.last = int(st.s.day)
 		st.pass_time(120)

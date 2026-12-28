@@ -79,6 +79,9 @@ func _actions() -> void:
 		main.st.s.energy = 90.0
 		main.st.s.food = 90.0
 		main.start_game(id)
+		await wait(1)
+		await shot("how_" + id)
+		main.ui.begin_game()
 		await wait(8)
 		await shot("game_" + id)
 		var g = main.ui.game

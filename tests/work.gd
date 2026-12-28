@@ -21,6 +21,7 @@ func _run() -> void:
 	await wait(2)
 	main.new_life()
 	await wait(2)
+	await _instructions()
 	await _switch()
 	await _parcels()
 	await _runs()
@@ -42,6 +43,43 @@ func press_entry(starts: String) -> void:
 	check(false, "no entry " + starts)
 
 ## Off by a press in the settings: every game gives an ordinary result at once, for the same costs.
+## Every game first says what to do. Until Start nothing is paid, no time passes and nothing runs.
+func _instructions() -> void:
+	main.venues._take_ladle()
+	for id in ["sequence", "circuit", "cipher", "ice", "lift", "dance", "cook", "sort", "sermon", "cards:50", "liar:50", "cups:50", "rats:50"]:
+		fresh()
+		main.st.s.erase("den")
+		main.ui.open_sheet(main.venues.goals)
+		var before := JSON.stringify(main.st.s)
+		var at: float = main.st.s.min
+		main.start_game(id)
+		await wait(40)
+		var words := "\n".join(main.ui.sheet_box.get_children().map(func(c): return c.text))
+		check(main.ui.game == null and main.ui.sheet_open(), id + " does not wait")
+		check(JSON.stringify(main.st.s) == before, id + " costs something before it starts")
+		var g = main.ui.waiting.game
+		check(g.how != "" and g.keys != "" and g.ends != "" and g.how in words and g.keys in words and g.ends in words, id + " does not explain itself: " + words)
+		check(g.get_child_count() == 0, id + " is set up too early")
+		press_entry("Back")
+		await wait(1)
+		check(not is_instance_valid(g) and main.ui.waiting.is_empty() and main.ui.sheet_open() and JSON.stringify(main.st.s) == before, id + ": going back leaves something")
+		main.start_game(id)
+		key(KEY_ESCAPE)
+		await wait(1)
+		check(not main.ui.sheet_open() and main.st.s.cr == 1000 and absf(main.st.s.min - at) < 1.0, id + ": Esc is not free") # the clock of the street runs again
+		main.start_game(id)
+		key(KEY_SPACE)
+		await wait(1)
+		check(main.ui.game != null and JSON.stringify(main.st.s) != before, id + " does not start with Space")
+		main.ui.close_sheet()
+		await wait(1)
+
+func key(code: Key) -> void:
+	var e := InputEventKey.new()
+	e.keycode = code
+	e.pressed = true
+	main._unhandled_input(e)
+
 func _switch() -> void:
 	check(main.st.games_on(), "minigames are off in a new life")
 	main.venues._take_ladle()
@@ -82,6 +120,7 @@ func _switch() -> void:
 	press_entry("Minigames: off")
 	fresh()
 	main.start_game("lift")
+	main.ui.begin_game()
 	check(main.ui.game != null, "minigames do not come back")
 	main.ui.close_sheet()
 	# the den: too poor for a table, and too lucky for the house
@@ -93,6 +132,8 @@ func _switch() -> void:
 	check(on.call() == 2, "a stake nobody can pay is on offer, or one that can be paid is not")
 	press_entry("Liar")
 	await wait(2)
+	check(main.ui.game == null and int(main.st.s.cr) == 60, "the stake is gone before the game starts")
+	main.ui.begin_game()
 	check(main.ui.game != null and int(main.st.s.cr) == 50, "the first table does not open for 10¢")
 	main.ui.close_sheet()
 	main.st.s.cr = 5000
@@ -282,6 +323,7 @@ func _cult() -> void:
 	check(v.room("order").acts[0].why == "", "no sermon on the first day")
 	fresh()
 	main.start_game("sermon")
+	main.ui.begin_game()
 	var g = main.ui.game
 	await wait(20)
 	check(g != null and g.voice.trail.size() > 5, "the sermon does not run")
@@ -292,6 +334,7 @@ func _cult() -> void:
 	st.s.day = int(st.s.day) + 1
 	var had: int = st.flock()
 	main.start_game("sermon")
+	main.ui.begin_game()
 	main.ui.close_sheet()
 	check(st.flock() == had - 2 and v.room("order").acts[0].why != "", "walking out is free")
 	# titles, the ceiling and pay

@@ -59,8 +59,14 @@ func settle() -> void:
 	for i in 200:
 		await get_tree().process_frame
 		if not main._moving:
+			begin()
 			return
 	check(false, "the screen stays dark")
+
+## Past the instructions, if there are any.
+func begin() -> void:
+	if not main.ui.waiting.is_empty():
+		main.ui.begin_game()
 
 func to_station(label: String) -> void:
 	for s in main.room.stations:
@@ -79,6 +85,7 @@ func press(starts: String) -> void:
 
 ## Plays the lock as a person would: waits for the gap, then Space.
 func pick() -> void:
+	begin()
 	var g = main.ui.game
 	check(g != null, "no lock")
 	for i in 3000:
@@ -107,6 +114,8 @@ func _table() -> void:
 func _locks() -> void:
 	press("Break into the Chromewire")
 	await wait(2)
+	check(main.ui.game == null, "the lock turns before anybody has read about it")
+	begin()
 	var g = main.ui.game
 	check(g != null, "no lock on the table")
 	g.dial.angle = g.dial.gaps[0] + PI

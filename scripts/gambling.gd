@@ -14,6 +14,13 @@ class Bet extends Games.Game:
 	## The table in the room that acts it all out (tables.gd). Without one the game is drawn in its panel.
 	var table: Node3D
 
+	func brief() -> void:
+		rules()
+		ends += "%sYou play for %d¢. Whoever leaves early leaves it on the table." % [" " if ends else "", stake]
+
+	func rules() -> void:
+		pass
+
 	func setup() -> void:
 		back = "bones"
 		st.s.cr -= stake
@@ -121,9 +128,13 @@ class Cards extends Bet:
 	var wait := 0.0 # until the house takes its next card
 	var turn := "you" # you, house, over, or deal while a card is on its way
 
-	func lay() -> void:
+	func rules() -> void:
 		title = "Twenty-one"
-		how = "Get closer to 21 than the house without going over. Pictures count 10, an ace 1 or 11. An ace with a ten straight away pays three to two."
+		how = "Get closer to 21 than the house without going over. The house stands on 17. Pictures count 10, an ace 1 or 11."
+		keys = "Click, or press 1 for another card, 2 to stand and 3 to double the stake for one last card."
+		ends = "A win pays the same again, an ace with a ten straight away three to two."
+
+	func lay() -> void:
 		deck = range(52)
 		deck.shuffle()
 		felt = Felt.new()
@@ -339,9 +350,13 @@ class Liar extends Bet:
 	var wait := 0.0
 	var knobs: Label
 
-	func lay() -> void:
+	func rules() -> void:
 		title = "Liar's dice"
 		how = "Five dice each, and you see only your own. Take turns saying how many of one face lie under both cups. Each bid must be higher. If you do not believe one, call it."
+		keys = "Click, or press 1 to 4 to set your bid, Space to say it and L to call them a liar."
+		ends = "A win pays %s times the stake." % PAYS
+
+	func lay() -> void:
 		tray = Tray.new()
 		tray.font = font()
 		tray.custom_minimum_size = Vector2(0, 200)
@@ -539,9 +554,13 @@ class Cups extends Bet:
 	var take: Button
 	var on: Button
 
-	func lay() -> void:
+	func rules() -> void:
 		title = "Three cups"
 		how = "Watch the cup with the ball. Every time you find it the pile grows and the hands get faster. Take the money, or go again. One wrong cup and it is all gone."
+		keys = "Click a cup, or press 1 to 3. Then T takes the money and Space goes again."
+		ends = "Five rounds, up to %d times the stake." % LADDER[-1]
+
+	func lay() -> void:
 		crate = Crate.new()
 		crate.custom_minimum_size = Vector2(0, 230)
 		crate.ball = randi() % 3
@@ -749,9 +768,13 @@ class Rats extends Bet:
 	var told := false
 	var bets: Array[Button] = []
 
-	func lay() -> void:
+	func rules() -> void:
 		title = "The rats"
 		how = "Five rats, %s. The number behind a name is what a win pays for every credit." % ("twice round the ring, and a biscuit behind the line" if table else "one tunnel, and a biscuit at the far end")
+		keys = "Click a rat, or press 1 to 5."
+		ends = ""
+
+	func lay() -> void:
 		var names := NAMES.duplicate()
 		names.shuffle()
 		var form := range(5)

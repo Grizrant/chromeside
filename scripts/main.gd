@@ -468,6 +468,7 @@ func dive(misses: int) -> void:
 	if playing and room:
 		var d := Interior.WireMap.home(room.kind)
 		_into_wire(d, "exit", {"loot": [], "clocks": {d: Wire.TRACE - misses * Wire.MISS}})
+		room.explain()
 	await get_tree().process_frame
 	await get_tree().process_frame
 	t = create_tween()
@@ -485,10 +486,13 @@ func cross(from: String, to: String, run: Dictionary) -> void:
 	await t.finished
 	if playing and room is Wire:
 		var first := not st.woken(to)
+		var known: bool = run.clocks.has(to)
 		st.wake(to)
 		_into_wire(to, "gate:" + from, run)
 		if first:
-			ui.toast("You are under %s. The terminal at %s is awake now: from there you can come straight in. %s" % [Interior.WireMap.title(to), Interior.WireMap.DISTRICTS[to].door, Interior.WireMap.DISTRICTS[to].hint])
+			ui.toast("You are under %s. The terminal at %s is awake now: from there you can come straight in." % [Interior.WireMap.title(to), Interior.WireMap.DISTRICTS[to].door])
+		if not known: # the trace starts anew here
+			room.explain()
 		save()
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -652,8 +656,8 @@ func open_goals() -> void:
 	ui.open_sheet(venues.goals)
 
 func start_game(id: String) -> void:
-	book.note("Minigame: " + id)
 	if not st.games_on(): # the same costs, and an ordinary result straight away
+		book.note("Without playing: " + id)
 		scenes.part(false)
 		var g := Games.create(id, self)
 		g.setup()
@@ -661,7 +665,6 @@ func start_game(id: String) -> void:
 		g.free()
 		return
 	ui.show_game(Games.create(id, self))
-	ui.refresh()
 
 func finish_game(head: String, text: String, good: bool, back: String) -> void:
 	audio.beep(880 if good else 150, 0.3, not good)
@@ -822,6 +825,9 @@ func _unhandled_input(e: InputEvent) -> void:
 				ui.close_sheet()
 			else:
 				ui.open_settings()
+		elif not ui.waiting.is_empty() and e.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
+			if not e.echo:
+				ui.begin_game()
 		elif ui.game:
 			if not e.echo:
 				ui.game.key(e.keycode)

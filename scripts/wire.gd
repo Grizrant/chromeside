@@ -394,12 +394,22 @@ func use(id: String) -> void:
 		return
 	var lock := Lock.new(main)
 	lock.title = _name(id).capitalize()
-	lock.how = "Press Space when the spark crosses the gap. A miss costs %d seconds. The trace does not wait." % int(MISS)
+	lock.ends = "A miss costs %d seconds. The trace does not wait." % int(MISS)
 	lock.rings = map.nodes[id].rings
 	lock.missed = func(): left -= MISS
 	lock.clock = func(): return "Trace in %d s" % maxi(0, ceili(left))
 	lock.then = func(_misses): opened(id)
-	main.ui.show_game(lock)
+	main.ui.show_game(lock, true) # the lock on the table outside has explained it, and `explain` the rest
+
+## What this is about, before the trace starts: it stands still while a menu is open.
+func explain() -> void:
+	if not hunted:
+		return
+	main.ui.instruct("Chromewire: %s" % WireMap.title(district), [
+		["Goal", "Break into the nodes along the glowing wires. The Root listens once the others are open. Carry the data to the exit before they trace you."],
+		["Controls", "Walk as in the streets. E breaks into a node, Space stops the spark in its lock, E at the exit takes you out."],
+		["Time", "%d seconds. A missed gap costs %d, and a watcher that catches you %d. If they trace you, you lose the data and 20¢." % [ceili(left), int(MISS), int(BITE)]],
+		["Mind", map.hint]])
 
 func opened(id: String) -> void:
 	var said: String = map.nodes[id].does

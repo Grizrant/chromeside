@@ -9,7 +9,7 @@ zone, Charm +1 bond a level from each chat. Mood is the average of the needs; be
 Every meter and skill explains itself in a tooltip. The texts are in `scripts/stat_tips.gd`: change them with the rules.
 
 Rent: 150c on days 4, 7, 10... More than 150c owed locks the Home Pod. Owning the loft ends rent.
-Main goal: buy the Skyline Loft for 2500c.
+Main goal: buy the Skyline Loft for 25,000c.
 
 | Venue | What you do |
 |---|---|
@@ -217,6 +217,14 @@ dinner by drone, arcade, laundry, warm aisle, wish, candle, pools, vents, skylin
 - Bone numbers in a mesh count in its `skin`, not in the skeleton; `_names` translates them.
 - Long hair presses a thick collar down under it (`_pressed` in `headgear.gd`).
 - Known: a point or two of a skirt can show through the coat over it at a full run, and hands can still touch a wide skirt.
+
+## Instructions before every minigame (build 33)
+Every minigame opens with a screen of its own: the goal, the controls, and the time and stakes. Nothing is paid, no time passes and no clock
+runs until the player presses Start or Space. Back returns to the menu and Esc leaves, both for free. This holds for the four netruns, the cooking
+shift, the Helix shift, the power lift, dancing, the sermon, the four games of the Loaded Die and the lock on a terminal table.
+The Chromewire explains itself on the way in and in every district that is new in that run; the trace stands still meanwhile. The locks inside it start at
+once, because the table outside has just explained the same lock and the trace does not wait. With minigames off there is nothing to explain.
+The texts are `how`, `keys` and `ends` in `brief()` of each game, and `explain()` in `wire.gd`.
 
 ## Minigames can be switched off (build 15)
 Settings, "Minigames: on/off", saved with the life (`mini`, on when missing). While off, everything that starts a minigame costs

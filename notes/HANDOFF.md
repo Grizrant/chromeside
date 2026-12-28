@@ -22,12 +22,16 @@ The browser version (`../web/`) was ported to Godot with all venues, contacts, r
   eight minigames directly, then saves and loads. No script errors.
 - Screenshots of title, street and plaza views and every minigame were reviewed.
 
+### On real computers
+- Linux: the owner plays every build on a computer with an NVIDIA RTX 5070 Ti (KDE Wayland, 2560x1440). Frame rates are not measured
+  systematically; since build 31 the log of each session holds them.
+- Windows: build 22 was tried on a PC with graphics built into an AMD processor and got stuck on the loading picture, out of graphics memory.
+  Build 32 has the fix. It runs in Wine; its result on that PC is not known yet, and Direct3D 12 is untested.
+
 ### Not checked
-- **Never run on a real GPU.** Frame rate at every quality preset is unknown.
-- **Nothing has been heard.** Audio ran on a dummy driver.
-- Real mouse, keyboard and gamepad input. The tour calls functions and does not send input events.
-- Winning every minigame by playing it, and courier delivery on foot.
-- macOS and Windows.
+- Sound: every test runs on a dummy driver.
+- Gamepad input, and winning every minigame by playing it.
+- macOS.
 - 2026-12-25: the owner's first build froze when they tabbed out of the window (KDE Wayland, NVIDIA RTX 5070 Ti).
   Suspected cause: v-sync blocking on a hidden window. V-sync is now off on Linux with a frame cap instead
   (`_limit_frames` in `main.gd`). It never reproduced on software Vulkan, so the fix needs more play time. Build 2 survived one 38-second tab-out there.
@@ -39,7 +43,7 @@ The browser version (`../web/`) was ported to Godot with all venues, contacts, r
 | `scripts/state.gd` | Save data and rules (time, needs, rent, skills) |
 | `scripts/logbook.gd` | The log of a session (`logs/chromeside-<date>_<time>.log` beside the save): system, places, menus, frame rate, memory, errors, freezes and how it ended. `main.book.note("…")` adds a line; never write the name of the character or a full path into it. The build number is `config/version` in `project.godot`: raise it with every build. Test: `tests/logbook.tscn` |
 | `scripts/venues.gd` | Menu contents and their effects, contacts, goals |
-| `scripts/minigames.gd` | Nine games as inner classes of one `Game` base. `auto()` is the result when minigames are switched off |
+| `scripts/minigames.gd` | Nine games as inner classes of one `Game` base. `brief()` holds the instructions and must cost nothing, `setup()` begins the game (see `show_game` and `begin_game` in `ui.gd`), `auto()` is the result when minigames are switched off |
 | `scripts/ui.gd` | HUD, minimap, sheets, title and settings |
 | `scripts/city.gd` | Procedural city, decides what goes where; `PLACES` holds venue positions. One random generator throws the whole city, so a change in the middle would move every later door: new things are built last, with a seed of their own (`DICE` here and `TAKEN` in `districts.gd` skip what used to be built); `solids` is the collision list |
 | `scripts/districts.gd` | The seven districts around the core. `MAP` places them, `LIST` holds the look of each (colours, shapes, rooms, signs, air, metro and activity spots), and one function per landmark block builds it with the functions of `city.gd` |

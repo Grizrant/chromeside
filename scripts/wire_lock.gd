@@ -38,6 +38,10 @@ class Dial extends Control:
 		draw_arc(c, 24.0, 0, TAU, 40, Color("35f2e0"), 2.0, true)
 
 
+func brief() -> void:
+	how = "A spark runs round each ring. Stop it in the gap, ring by ring, to open the lock."
+	keys = "Space, or the button, when the spark crosses the gap."
+
 func setup() -> void:
 	spare = st.friend("kaz")
 	dial = Dial.new()

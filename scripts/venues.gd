@@ -557,7 +557,7 @@ func _break_in() -> void:
 		return
 	var lock = load("res://scripts/wire_lock.gd").new(main)
 	lock.title = "Handshake"
-	lock.how = "Press Space when the spark crosses the gap. Every miss tells them you are coming."
+	lock.ends = "Two rings and no clock, but every miss takes %d seconds off the trace later. The locks inside work the same way." % int(main.Wire.MISS)
 	lock.rings = 2
 	lock.then = main.dive
 	main.ui.show_game(lock)

@@ -545,6 +545,9 @@ func sheet_open() -> bool:
 	return veil.visible
 
 func _clear() -> void:
+	if waiting.get("game"): # explained, but never begun
+		waiting.game.free()
+	waiting = {}
 	for c in sheet_box.get_children():
 		sheet_box.remove_child(c)
 		c.queue_free()
@@ -613,7 +616,55 @@ func _run(a: Dictionary) -> void:
 			note = r
 		_draw_sheet()
 
-func show_game(g) -> void:
+## What waits behind the instruction screen: {game} or nothing yet to begin, or empty while there is no such screen.
+var waiting := {}
+
+## A minigame explains itself first. It costs nothing and no clock runs until the player presses Start. `known` skips the explanation.
+func show_game(g, known := false) -> void:
+	g.brief()
+	if known:
+		waiting = {"game": g}
+		begin_game()
+		return
+	var before := builder
+	instruct(g.title, [["Goal", g.how], ["Controls", g.keys], ["Good to know", g.ends]], g)
+	if before.is_valid():
+		_button("Back", open_sheet.bind(before), sheet_box).size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+
+## The instruction screen: `rows` of heading and text, and Start.
+func instruct(title: String, rows: Array, g = null) -> void:
+	builder = Callable()
+	_clear()
+	waiting = {"game": g}
+	# where the game itself will be, so that whoever sits at a table stays in view
+	var side: bool = g != null and g.aside
+	_center.anchor_left = 0.5 if side else 0.0
+	veil.color.a = 0.1 if side else 0.55
+	veil.visible = true
+	_wrap(_label(title, 30, CYAN, sheet_box, bold))
+	for r in rows:
+		if r[1]:
+			_label(r[0], 15, AMBER, sheet_box, bold)
+			_wrap(_label(r[1], 18, Color("ece9ff"), sheet_box))
+	var go := _primary(_button("Start  (Space)", begin_game, sheet_box))
+	go.custom_minimum_size.y = 52
+	_fit.call_deferred()
+
+## The main button of a screen.
+func _primary(b: Button) -> Button:
+	b.add_theme_stylebox_override("normal", _box(PINK.darkened(0.25), PINK, 10, 14))
+	b.add_theme_font_size_override("font_size", 22)
+	return b
+
+func begin_game() -> void:
+	if waiting.is_empty():
+		return
+	var g = waiting.game
+	waiting = {}
+	if g == null: # the Chromewire, which is there already
+		close_sheet()
+		return
+	main.book.note("Minigame: " + g.title)
 	builder = Callable()
 	_clear()
 	if not g.get("table"):
@@ -625,10 +676,11 @@ func show_game(g) -> void:
 	game = g
 	g.setup()
 	_wrap(_label(g.title, 30, CYAN, sheet_box, bold))
-	_wrap(_label(g.how, 16, DIM, sheet_box))
+	_wrap(_label("%s %s" % [g.how, g.keys], 16, DIM, sheet_box))
 	sheet_box.add_child(g)
 	_button("Quit (Esc)", close_sheet, sheet_box).size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_fit.call_deferred()
+	main.after_action()
 
 func close_sheet() -> void:
 	var g = game
