@@ -131,6 +131,10 @@ a person stands who sits in one, and `_show` in `scenes.gd` shows how to sit dow
 
 `LED` in `city.gd` makes an ordinary door lead to a room of its own without moving any other door (The Last Order uses it).
 
+The rooms behind its hall are one more room (`cloister` in `interior.gd`) with the address of the hall and `/back` at the end (`BACK` in `main.gd`); a station
+with `to` is a door inside. `order.gd` has the people, the errands and the rules, `order_desk.gd` the menus; it is all kept under `cult` in the save.
+`_house`, `see_off` and `_let_in` put members into the room and let them walk in and out. Test: `tests/order.tscn` headless at `--fixed-fps 30`.
+
 An evening out: a room with a table for two calls `_booth` (seats, a place to stand, the camera) and has a line in `OUT`
 (`venues.gd`). `_out` in `scenes.gd` brings both there, `evening` is the menu, and `part` gets them up again however it ends.
 `Person.seated` keeps the legs in the sitting pose under any clip.

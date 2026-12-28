@@ -20,6 +20,9 @@ func _init() -> void:
 		var d: Dictionary = city.doors[id]
 		jobs.append([id, d.room, d.color, d.seed, true, false])
 		kinds[d.room] = kinds.get(d.room, 0) + 1
+		if d.room == "order": # and what lies behind it
+			jobs.append([id + "/back", "cloister", d.color, d.seed, true, false])
+			kinds["cloister"] = 1
 	print("doors: ", city.doors.size(), " ", kinds)
 	var bad := 0
 	for k in Interior.PLANS:

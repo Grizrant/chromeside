@@ -80,8 +80,12 @@ func _run() -> void:
 		await _room(id, kind, picks)
 		if kind == "order": # the same hall, for whoever leads it
 			main.venues._take_ladle()
-			main.st.add_flock(30)
+			main.st.add_flock(41)
 			await _room(id, kind, picks)
+			for who in ["gus", "pip", "duke", "tilda"]:
+				main.venues.Order.welcome(main.st.s, who)
+			main.st.s.cult.parts = main.venues.Order.PARTS.keys()
+			await _room(id + "/back", "cloister", picks)
 	owns = true
 	main.st.s.loft = true
 	if part in ["", "rooms", "loft"] and (picks.is_empty() or picks.any(func(p): return p.begins_with("loft"))):
@@ -655,6 +659,8 @@ func _room(id: String, kind: String, picks: Array) -> void:
 	main.st.s.min = 22 * 60.0
 	main.enter_room(id)
 	for s in main.room.stations:
+		if s.has("to"): # a door, see tests/order.gd
+			continue
 		var alone: bool = s.has("stage")
 		var rails: bool = alone and s.stage.kind == "wardrobe"
 		var room_menu: Dictionary = main.venues.station(kind, s.picks) if not rails else {"acts": [{"label": "", "why": "", "scene": ["wear"]}]}

@@ -4,6 +4,7 @@ extends RefCounted
 signal notice(text: String)
 
 const Business := preload("res://scripts/business.gd")
+const Order := preload("res://scripts/order.gd")
 
 static var save_path := "user://neon_lease.json"
 const MORNING := 420.0 # 7:00
@@ -155,6 +156,7 @@ func add_need(k: String, v: float) -> void:
 
 func pass_time(mins: float, sleeping := false) -> void:
 	var left := mins
+	var news := []
 	while left > 0.0:
 		var step := minf(left, 30.0)
 		var h := step / 60.0
@@ -169,14 +171,15 @@ func pass_time(mins: float, sleeping := false) -> void:
 		if s.min >= 1440.0:
 			s.min -= 1440.0
 			s.day = int(s.day) + 1
-			var news := [_miss_sermon(), _pay_out()]
+			news = [_miss_sermon(), _pay_out()]
 			s.weather = randf() < 0.65
 			if (int(s.day) - 1) % 3 == 0 and not s.loft:
 				s.debt = int(s.debt) + RENT
 				news.append("Rent is due: %d credits. Pay at your Home Pod." % int(s.debt))
-			news = news.filter(func(t): return t != "")
-			if news: # one message, or the last would push the others off the screen
-				notice.emit(" ".join(news))
+	news.append(Order.come_home(s))
+	news = news.filter(func(t): return t != "")
+	if news: # one message, or the last would push the others off the screen
+		notice.emit(" ".join(news))
 
 ## Minutes until the next morning.
 func till_morning() -> float:
@@ -195,7 +198,7 @@ func games_on() -> bool:
 	return s.get("mini", true)
 
 # ---------- The Last Order ----------
-## Saves from before the job existed lack the key "cult": {on, flock, last (day of the last sermon)}.
+## Saves from before the job existed lack the key "cult": {on, flock, last (day of the last sermon)}, and what order.gd keeps in it.
 func leads() -> bool:
 	return s.get("cult", {}).get("on", false)
 

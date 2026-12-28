@@ -37,6 +37,8 @@ own. Every district has a table like this one, which wakes the first time you ge
 
 Tired of minigames? Switch them off under Settings (Esc).
 The Last Order in the Lantern Quarter (O on the map) is looking for a leader.
+Its leader can win over ten people in the streets (orange dots on the map) and send them on errands
+from the rooms behind the hall.
 
 If it runs slowly, choose Medium or Low on the title screen or under Settings.
 Saves are in a folder that still has the old name of the game, so older lives keep working:

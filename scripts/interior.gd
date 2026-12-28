@@ -11,6 +11,8 @@ const Revue = preload("res://scripts/revue.gd")
 const Dance = preload("res://scripts/dance.gd")
 const Business = preload("res://scripts/business.gd")
 const WireMap = preload("res://scripts/wire_map.gd")
+const Order = preload("res://scripts/order.gd")
+const Districts = preload("res://scripts/districts.gd")
 const ROOM = preload("res://shaders/room.gdshader")
 const WINDOW = preload("res://shaders/window.gdshader")
 const TILE = preload("res://shaders/tile.gdshader")
@@ -47,6 +49,7 @@ const PLANS := {
 	"revue": [21.0, 18.0, 6.8, 4, 1, "3a1430", "4a1c3a", "2e141c", "1c0c12", 0.1, "ff6a9a", 0.34],
 	"bones": [16.0, 14.0, 4.6, 3, 2, "3a2c28", "4a3a34", "38322e", "2a2624", 0.85, "ff9a58", 0.34],
 	"order": [18.0, 17.0, 6.8, 4, 1, "4a1c16", "6a3a22", "4a3020", "382218", 0.35, "ffa050", 0.42],
+	"cloister": [24.0, 20.0, 4.8, 4, 1, "4a2418", "5e3424", "4a3020", "382218", 0.3, "ffa860", 0.5],
 	"shack": [9.5, 9.0, 4.0, 3, 1, "5a4c3a", "6a5642", "4a3c2e", "382c22", 0.95, "ffa858", 0.5],
 	"shrine": [13.0, 14.0, 5.6, 4, 1, "4a1c1a", "5e2a22", "3e281c", "2e1c14", 0.4, "ff9048", 0.4],
 	"radio": [15.0, 13.0, 5.2, 4, 4, "2a2640", "3a3454", "2e2a48", "242038", 0.1, "b0a0ff", 0.5],
@@ -110,6 +113,11 @@ var _guests: Array = []
 var view: Node3D
 ## How many people follow the player, for the hall of The Last Order. Set before build.
 var flock := 0
+## The rules, for the rooms of The Last Order that show who is home. Set before build.
+var st: State
+## The parts of the little Machine: which -> its meshes.
+var _sister := {}
+var _look_t := 0.0
 ## Whether the people on the benches clap.
 var cheer := false
 var _city # above, for the tables with a terminal
@@ -222,6 +230,18 @@ func update(dt: float, player: Node3D, busy: Node3D = null) -> void:
 	_t += dt
 	for p in _people:
 		var n: Node3D = p.node
+		if p.has("path"): # a member on the way out or home
+			if n.arrived():
+				if not p.path.is_empty():
+					n.go(SPOT + p.path.pop_front())
+				elif p.leaves:
+					_people.erase(p)
+					n.queue_free()
+					break
+				else:
+					p.erase("path")
+			n.animate(dt, n.walk_on(dt))
+			continue
 		if p.has("going"):
 			p.going -= dt
 			if p.going < 0.0 and n.arrived():
@@ -291,6 +311,11 @@ func update(dt: float, player: Node3D, busy: Node3D = null) -> void:
 		f.node.get_child(1).rotation.y = 0.5 * sin(_t * 7.0 + f.late)
 	if _regular:
 		_play_on(dt)
+	if kind == "cloister":
+		_look_t -= dt
+		if _look_t < 0.0:
+			_look_t = 0.5
+			_let_in()
 	if _platter and music:
 		_platter.rotate_y(dt * 3.5)
 	for s in _spin:
@@ -834,7 +859,7 @@ func _door() -> void:
 		kit.box(Vector3(0.7, 1.1, 0.03), kit.glass, f.translated_local(Vector3(s * 0.62, 2.5, 0.17)), Kit.STRUCTURE)
 		kit.box(Vector3(0.06, 0.7, 0.1), kit.dark, f.translated_local(Vector3(s * 0.16, 1.6, 0.2)))
 	kit.box(Vector3(1.0, 0.34, 0.08), kit.dark, f.translated_local(Vector3(0, 4.15, 0.08)))
-	kit.text("EXIT", 0.26, kit.glow(Color("40ff90"), 2.2), f.translated_local(Vector3(0, 4.15, 0.15)))
+	kit.text("EXIT" if kind != "cloister" else "HALL", 0.26, kit.glow(Color("40ff90"), 2.2), f.translated_local(Vector3(0, 4.15, 0.15)))
 	_b(way_out.x, 0.0, way_out.z, 2.4, 0.03, 1.3, kit.dark)
 
 func _reflect() -> void:
@@ -2186,7 +2211,7 @@ func _order() -> void:
 		var a := TAU * k / 16.0
 		kit.bar(Vector3(cos(a) * 2.3, 3.6 + sin(a) * 2.3, -7.7), Vector3(cos(a) * 2.75, 3.6 + sin(a) * 2.75, -7.7), 0.035, amber, Kit.GLOW)
 	for s in [-1.0, 1.0]:
-		for k in 10: # paper order slips on strings, one for every prayer
+		for k in 10 if s < 0.0 else 5: # paper order slips on strings, one for every prayer; on the right there is a door
 			for y in 3:
 				kit.box(Vector3(0.3, 0.55, 0.02), kit.loose(kit.paper), _at(s * (3.5 + k * 0.5), 4.7 - y * 0.85 - 0.04 * (k % 3), -8.2 + 0.03 * (k % 2)))
 		for k in 9:
@@ -2232,10 +2257,287 @@ func _order() -> void:
 		kit.put(M.cylinder(0.2, 0.11, 0.15, 20), _paint("b8322a", 0.25), _at(-7.6, 1.73, -2.1 + k * 0.5), Kit.STRUCTURE)
 	_person("crowd_h", -6.0, -2.9, 0.9, Color("a8541a"))
 	_sign(3, -3.0, 4.6, "PLEASE WAIT TO BE SERVED", 0.34, Color("ffb050"))
+	# the way to the rooms behind the hall
+	var back := _wall(0).translated_local(Vector3(7.1, 0, 0))
+	kit.box(Vector3(2.5, 3.8, 0.12), gold, back.translated_local(Vector3(0, 1.9, 0.04)), Kit.STRUCTURE)
+	kit.box(Vector3(2.2, 3.6, 0.1), wood, back.translated_local(Vector3(0, 1.8, 0.09)), Kit.STRUCTURE)
+	for y in [0.95, 2.6]:
+		kit.box(Vector3(1.7, 1.3, 0.05), red, back.translated_local(Vector3(0, y, 0.15)), Kit.STRUCTURE)
+	kit.put(M.sphere(0.09), gold, back.translated_local(Vector3(0.9, 1.75, 0.22)), Kit.STRUCTURE)
+	kit.text("STAFF ONLY", 0.3, amber, back.translated_local(Vector3(0, 4.15, 0.1)))
+	_station(7.1, -7.0, "Go to the back rooms")
+	stations[-1].to = "back"
 	_station(-5.0, -1.4, "Talk to the deacon", ["Take", "Look", "Serve", "Hang"])
 	_station(0, -3.95, "Step up to the pulpit", ["Give", "Take"])
 	stations[-1].stage = {"kind": "pulpit", "at": Transform3D(Basis(), SPOT + Vector3(0, 0, -3.95)), "cam": [SPOT + Vector3(1.3, 2.5, 0.1), SPOT + Vector3(-0.1, 2.45, -4.0)],
 		"hall": [SPOT + Vector3(1.9, 3.3, -6.6), SPOT + Vector3(-0.4, 1.3, 2.4)]}
+
+## Where the named members stand when they are home: place, which way they look, what they do, and the way out of the room.
+const HOMES := [
+	[-4.6, 1.6, -0.9, [[-3.4, 5.0], [0.0, 5.0]]], [3.9, 1.6, 0.9, [[3.4, 5.0], [0.0, 5.0]]], [-5.6, -1.6, 2.6, [[-3.4, -3.0], [0.0, -3.0]]],
+	[10.6, -2.6, -2.2, [[3.4, -3.0], [0.0, -3.0]]], [-11.0, 6.0, 1.6, [[-3.4, 5.0], [0.0, 5.0]]], [10.6, 8.3, -2.3, [[3.4, 5.6], [0.0, 5.0]]],
+	[-10.4, -2.4, 1.2, [[-3.4, -3.0], [0.0, -3.0]]], [-3.9, 8.7, -2.2, [[-3.4, 5.0], [0.0, 5.0]]], [4.0, -8.3, 0.6, [[3.4, -3.0], [0.0, -3.0]]],
+	[10.7, 1.4, -0.8, [[10.6, 6.6], [3.4, 5.6], [0.0, 5.0]]],
+]
+
+## Behind the hall of The Last Order: a passage with a kitchen, the dispatch room, bunks and the room of the little Machine.
+func _cloister() -> void:
+	var red := _paint("7a201a", 0.35)
+	var wood := _paint("5a3018", 0.4)
+	var plaster := _paint("5c5348", 0.85)
+	var gold := kit.worn(Color("c89a3a"), 0.28, 0.85, 0.1)
+	var amber := kit.glow(Color("ffb050"), 2.2)
+	var high := size.y
+	var wall := func(x: float, z: float, w: float, d: float) -> void:
+		_b(x, 0, z, w, high, d, plaster)
+		_b(x, 0, z, w + 0.06, 0.95, d + 0.06, wood)
+		_solid(x, z, w, d, high)
+	# one doorway into every room
+	for s in [[-1.0, "KITCHEN", "BUNKS"], [1.0, "DISPATCH", "THE LITTLE MACHINE"]]:
+		var x: float = s[0] * 2.2
+		wall.call(x, 8.25, 0.3, 3.5)
+		wall.call(x, 1.0, 0.3, 5.0)
+		wall.call(x, -7.25, 0.3, 5.5)
+		for door in [[5.0, s[1]], [-3.0, s[2]]]:
+			_b(x, 3.7, door[0], 0.3, high - 3.7, 3.0, plaster)
+			for side in [-1.0, 1.0]:
+				_b(x, 0, door[0] + side * 1.5, 0.42, 3.75, 0.14, gold)
+			_b(x, 3.65, door[0], 0.42, 0.14, 3.1, gold)
+			kit.text(door[1], 0.3 if door[1].length() < 10 else 0.2, amber, _at(x - s[0] * 0.18, 4.2, door[0], -s[0] * PI / 2))
+		wall.call(s[0] * 7.18, 0.0, 9.64, 0.3)
+	_rug(0, 0.5, 1.9, 16.5, "7a1c1c")
+	for z in [5.0, -3.0]:
+		kit.bar(Vector3(0, 4.0, z), Vector3(0, high, z), 0.015, kit.cable_mat)
+		kit.put(M.sphere(0.34), kit.glow(Color("ff5a1c"), 0.9), _at(0, 3.8, z) * Transform3D(Basis.from_scale(Vector3(1, 0.85, 1)), Vector3.ZERO), Kit.GLOW)
+		_lamp(0, 3.2, z, Color("ff9a50"), 1.3, 6.0)
+	# at the end of the passage: the founder's apron in a frame
+	var end := _wall(0)
+	kit.box(Vector3(1.9, 2.5, 0.08), gold, end.translated_local(Vector3(0, 2.4, 0.06)), Kit.STRUCTURE)
+	kit.box(Vector3(1.65, 2.25, 0.05), kit.dark, end.translated_local(Vector3(0, 2.4, 0.1)), Kit.STRUCTURE)
+	kit.box(Vector3(0.9, 1.15, 0.04), kit.loose(kit.paper), end.translated_local(Vector3(0, 2.15, 0.14)), Kit.STRUCTURE)
+	kit.box(Vector3(0.5, 0.55, 0.04), kit.loose(kit.paper), end.translated_local(Vector3(0, 2.95, 0.14)), Kit.STRUCTURE)
+	kit.text("FORTY YEARS", 0.2, amber, end.translated_local(Vector3(0, 3.95, 0.1)))
+	_cloister_kitchen(red, wood, gold)
+	_cloister_dispatch(wood, gold, amber)
+	_cloister_bunks(wood)
+	_cloister_parts(red, gold, amber)
+	# whoever is home
+	var here: Array = Order.home(st.s) if st else []
+	for id in here:
+		_house(id)
+
+func _cloister_kitchen(red: Dictionary, wood: Dictionary, gold: Dictionary) -> void:
+	# the big pot on its fire
+	kit.put(M.cylinder(1.15, 1.25, 0.75, 32), _paint("4a4440", 0.8), _at(-8.0, 0.375, 2.3), Kit.STRUCTURE)
+	for k in 10:
+		var a := TAU * k / 10.0
+		kit.box(Vector3(0.24, 0.16, 0.04), kit.glow(Color("ff6a1c"), 3.0), _at(-8.0 + sin(a) * 1.21, 0.3, 2.3 + cos(a) * 1.21, a), Kit.GLOW)
+	kit.put(M.cylinder(1.05, 0.85, 0.95, 32), gold, _at(-8.0, 1.2, 2.3), Kit.STRUCTURE)
+	kit.put(M.torus(0.98, 1.1), gold, _at(-8.0, 1.68, 2.3), Kit.STRUCTURE)
+	kit.put(M.cylinder(0.96, 0.96, 0.03, 32), kit.glow(Color("d8762a"), 0.5), _at(-8.0, 1.69, 2.3), Kit.STRUCTURE)
+	for k in 9: # what floats in it
+		var a := _rng.randf() * TAU
+		var q := sqrt(_rng.randf()) * 0.75
+		kit.put(M.cylinder(0.09, 0.09, 0.03, 12), _paint(["e8d8b0", "6a9a4a", "d85a3a"][k % 3], 0.5), _at(-8.0 + sin(a) * q, 1.715, 2.3 + cos(a) * q), Kit.STRUCTURE)
+	kit.steam(Vector3(-8.0, 1.7, 2.3), 2.6)
+	_solid(-8.0, 2.3, 2.1, 2.1, 1.7)
+	_pendant(-8.0, 3.7, 3.0, Color("ffc080"), 2.0, 8.0)
+	_station(-8.0, 4.3, "Step up to the big pot", ["pot"])
+	stations[-1].stage = {"kind": "solo", "look": SPOT + Vector3(-8.0, 0, 2.3), "stand": SPOT + Vector3(-8.0, 0, 4.0), "pot": SPOT + Vector3(-8.0, 1.75, 2.3)}
+	# shelves along the wall, and a long table with bowls
+	_shelf(-11.5, 1.9, PI / 2, 2.6, 3.0, 1)
+	_b(-7.8, 1.22, 7.9, 5.0, 0.1, 1.3, wood)
+	for s in [-1.0, 1.0]:
+		_b(-7.8 + s * 2.1, 0, 7.9, 0.16, 1.22, 1.0, kit.dark)
+	_solid(-7.8, 7.9, 5.0, 1.4, 1.4)
+	for k in 5:
+		kit.put(M.cylinder(0.2, 0.11, 0.15, 20), _paint("b8322a", 0.25), _at(-9.8 + k * 1.0, 1.345, 7.7 + 0.4 * (k % 2)), Kit.STRUCTURE)
+		if k % 2 == 0:
+			_paper_hat(Vector3(-9.35 + k * 1.0, 1.28, 8.15))
+	for k in 4:
+		_stool(-9.6 + k * 1.2, 9.1, red)
+	_solid(-7.8, 9.1, 4.4, 0.7, 1.1)
+	_lamp(-7.8, 3.6, 7.4, Color("ffb070"), 1.2, 6.0)
+	kit.text("NOBODY LEAVES HUNGRY", 0.24, kit.glow(Color("ffb050"), 1.8), _wall(2).translated_local(Vector3(7.6, 3.6, 0.1)))
+
+func _paper_hat(p: Vector3) -> void:
+	for s in [-1.0, 1.0]:
+		kit.box(Vector3(0.34, 0.24, 0.015), kit.loose(kit.paper), Transform3D(Basis(Vector3.RIGHT, s * 0.45), p + Vector3(0, 0.12, s * 0.05)))
+
+func _cloister_dispatch(wood: Dictionary, gold: Dictionary, amber: Dictionary) -> void:
+	# the city on a table, every district in its own colour
+	_b(7.2, 0.95, 4.0, 3.6, 0.28, 2.5, wood)
+	_b(7.2, 1.23, 4.0, 3.4, 0.03, 2.3, kit.dark)
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			_b(7.2 + sx * 1.5, 0, 4.0 + sz * 1.0, 0.18, 0.95, 0.18, gold)
+	for i in range(-4, 5):
+		for j in range(-4, 5):
+			var hue := Color(Districts.LIST[Districts.letter(i, j)].c)
+			for k in 2:
+				var tall := _rng.randf_range(0.06, 0.2) + (0.22 if absi(i) + absi(j) < 2 else 0.0)
+				kit.box(Vector3(0.13, tall, 0.17), kit.glow(hue, 0.35 + 0.5 * k), _at(7.2 + i * 0.36 + (k - 0.5) * 0.15, 1.26 + tall * 0.5, 4.0 + j * 0.245), Kit.GLOW)
+	kit.put(M.cylinder(0.05, 0.05, 0.4, 12), amber, _at(7.2 - 3 * 0.36, 1.6, 4.0 - 2 * 0.245), Kit.GLOW) # here we are
+	_solid(7.2, 4.0, 3.6, 2.5, 1.4)
+	_pendant(7.2, 3.6, 4.3, Color("ffd8a0"), 2.2, 8.0)
+	_station(7.2, 6.3, "Look at the errands", ["board"])
+	stations[-1].stage = {"kind": "solo", "look": SPOT + Vector3(7.2, 0, 4.0), "stand": SPOT + Vector3(7.2, 0, 6.1)}
+	# order slips on a rail along the wall
+	var f := _wall(3).translated_local(Vector3(5.0, 0, 0))
+	for y in [3.3, 2.35]:
+		kit.box(Vector3(6.4, 0.09, 0.12), kit.steel, f.translated_local(Vector3(0, y, 0.14)), Kit.STRUCTURE)
+		for k in 13:
+			if _rng.randf() < 0.8:
+				var long := _rng.randf_range(0.45, 0.75)
+				kit.box(Vector3(0.34, long, 0.02), kit.loose(kit.paper), f.translated_local(Vector3(-2.95 + k * 0.49, y - long * 0.5, 0.2)))
+				kit.box(Vector3(0.22, 0.03, 0.01), kit.dark, f.translated_local(Vector3(-2.95 + k * 0.49, y - 0.2, 0.215)))
+	kit.text("ORDERS", 0.34, amber, f.translated_local(Vector3(0, 3.8, 0.1)))
+	_shelf(6.6, 9.45, PI, 3.4, 2.2, 2)
+	for s in 3:
+		_paper_hat(Vector3(5.6 + s * 0.9, 2.2, 9.35))
+
+func _cloister_bunks(wood: Dictionary) -> void:
+	for k in 3:
+		var x := -10.4 + k * 3.2
+		if k == 1:
+			_bed_on(_at(x, 0, -7.75), 2.3)
+			_solid(x, -7.75, 2.45, MATTRESS + 0.2, 1.0)
+		else:
+			_bed(x, -7.75, 0.0, 2.3, _paint(["7a4a20", "", "2a5a58"][k], 0.95))
+		_b(x, 0, -9.85, 2.5, 1.7, 0.16, wood)
+		kit.box(Vector3(0.9, 0.05, 0.04), kit.glow(Color("ffc070"), 2.0), _at(x, 1.85, -9.8), Kit.GLOW)
+	_station(-7.2, -4.7, "Lie down on your bunk", ["bunks"])
+	stations[-1].stage = _sleeper(_at(-7.2, 0, -7.75), 0.9, 2.3, "7a2a20", [Vector3(2.5, 2.9, 3.6), Vector3(0.2, 1.1, -0.3)])
+	_lamp(-7.0, 3.6, -4.2, Color("ffb478"), 1.7, 8.0)
+	kit.put(M.sphere(0.4), kit.glow(Color("ffd8a0"), 1.1), _at(-7.0, 4.0, -4.2), Kit.GLOW)
+	kit.bar(Vector3(-7.0, 4.3, -4.2), Vector3(-7.0, size.y, -4.2), 0.015, kit.cable_mat)
+	for k in 4: # lockers
+		_b(-9.3 + k * 1.0, 0, -0.55, 0.94, 2.7, 0.7, _paint(["6a4a2a", "7a2a20"][k % 2], 0.5))
+		kit.box(Vector3(0.05, 0.3, 0.05), kit.steel, _at(-9.0 + k * 1.0, 1.5, -0.93))
+	_solid(-7.8, -0.55, 4.0, 0.7, 2.7)
+
+func _cloister_parts(red: Dictionary, gold: Dictionary, amber: Dictionary) -> void:
+	_b(7.2, 0, -8.7, 4.2, 0.4, 2.2, red)
+	kit.box(Vector3(4.2, 0.05, 0.05), amber, _at(7.2, 0.36, -7.58), Kit.GLOW)
+	kit.put(M.rounded_box(1.9, 1.25, 1.0, 0.1, 0.05), _paint("5a3018", 0.4), _at(7.2, 0.4, -8.7), Kit.STRUCTURE)
+	_solid(7.2, -8.7, 4.2, 2.2, 3.0)
+	for n in 2:
+		kit.put(M.torus(1.05 + n * 0.3, 1.11 + n * 0.3), amber, _at(7.2, 3.0, -9.8) * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3.ZERO), Kit.GLOW)
+	# what is left of her: a frame, a head and one eye
+	var o := Vector3(7.2, 1.65, -8.7)
+	kit.bar(o + Vector3(0, 0, -0.1), o + Vector3(0, 1.3, -0.1), 0.07, kit.steel, Kit.STRUCTURE, 10)
+	kit.bar(o + Vector3(-0.6, 0.85, -0.1), o + Vector3(0.6, 0.85, -0.1), 0.05, kit.steel, Kit.STRUCTURE, 10)
+	kit.put(M.rounded_box(0.72, 0.56, 0.55, 0.16, 0.1), gold, _at(o.x, o.y + 1.12, o.z), Kit.STRUCTURE)
+	kit.box(Vector3(0.52, 0.2, 0.04), kit.plastic, _at(o.x, o.y + 1.42, o.z + 0.27), Kit.STRUCTURE)
+	kit.put(M.sphere(0.06), kit.glow(Color("ffa040"), 4.5), _at(o.x + 0.13, o.y + 1.42, o.z + 0.3), Kit.GLOW)
+	kit.bar(o + Vector3(-0.5, 0.85, -0.1), o + Vector3(-0.55, 0.35, 0.2), 0.08, gold, Kit.STRUCTURE, 10)
+	_sister_mesh("eye", M.sphere(0.06), o + Vector3(-0.13, 1.42, 0.3))
+	_sister_mesh("chest", M.rounded_box(0.95, 0.8, 0.3, 0.12, 0.08), o + Vector3(0, 0.15, 0.08))
+	_sister_mesh("heart", M.sphere(0.13), o + Vector3(0, 0.6, 0.27))
+	_sister_mesh("arm", M.sphere(0.13), o + Vector3(0.55, 0.85, -0.05))
+	_sister_mesh("arm", M.cylinder(0.07, 0.08, 0.55, 14), o + Vector3(0.6, 0.62, 0.15), Basis(Vector3.RIGHT, -0.75))
+	_sister_mesh("arm", M.cylinder(0.16, 0.09, 0.12, 18), o + Vector3(0.6, 0.45, 0.42))
+	_sister_mesh("pot", M.cylinder(0.32, 0.22, 0.3, 24), o + Vector3(-0.42, 0.16, 0.42))
+	_sister_mesh("bell", M.sphere(0.15), o + Vector3(0, 1.82, 0.0), Basis.from_scale(Vector3(1, 0.7, 1)))
+	_sister_mesh("bell", M.cylinder(0.02, 0.02, 0.1, 8), o + Vector3(0, 1.93, 0.0))
+	for p in Order.PARTS:
+		_dress_part(p, st != null and p in Order.parts(st.s))
+	_station(7.2, -6.4, "Look at the little Machine", ["parts"])
+	stations[-1].stage = {"kind": "solo", "look": SPOT + Vector3(7.2, 0, -8.7), "stand": SPOT + Vector3(7.2, 0, -6.2)}
+	_lamp(7.2, 3.8, -6.6, Color("ffd090"), 2.0, 7.5)
+	_rug(7.2, -5.2, 2.4, 3.6, "7a1c1c")
+	for k in 14: # candles
+		var h := _rng.randf_range(0.14, 0.4)
+		var x := 7.2 + (1.0 if k % 2 else -1.0) * _rng.randf_range(1.2, 1.95)
+		var z := _rng.randf_range(-8.9, -7.8)
+		kit.put(M.cylinder(0.05, 0.05, h, 8), _paint("d8c8a8", 0.6), _at(x, 0.4 + h * 0.5, z), Kit.STRUCTURE)
+		kit.put(M.sphere(0.035), kit.glow(Color("ffb040"), 7), _at(x, 0.45 + h, z), Kit.GLOW)
+	for k in 6: # slips on strings
+		for y in 2:
+			kit.box(Vector3(0.28, 0.5, 0.02), kit.loose(kit.paper), _wall(3).translated_local(Vector3(-7.6 + k * 0.75, 3.8 - y * 0.8, 0.12 + 0.02 * (k % 2))))
+
+func _sister_mesh(part: String, mesh: Mesh, at: Vector3, turn := Basis()) -> void:
+	var mi := M.add(self, mesh, null, at)
+	mi.basis = turn
+	_sister.get_or_add(part, []).append(mi)
+
+## A part that was found is gold, or glows; one that is missing is a hint of where it goes.
+func _dress_part(part: String, found: bool) -> void:
+	var skin: Material
+	if not found:
+		var ghost := StandardMaterial3D.new()
+		ghost.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		ghost.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		ghost.albedo_color = Color(1.0, 0.7, 0.35, 0.13)
+		skin = ghost
+	elif part in ["eye", "heart"]:
+		skin = M.neon(Color("ffa040") if part == "eye" else Color("ff5a2a"), 4.0)
+	else:
+		skin = M.pbr(Color("d8a840"), 0.25, 0.85)
+	for mi in _sister[part]:
+		mi.material_override = skin
+
+func add_part(part: String) -> void:
+	if _sister.has(part):
+		_dress_part(part, true)
+
+## Gives a member a free place to stand. With `walks` they come in through the door.
+func _house(id: String, walks := false) -> void:
+	var taken := _people.filter(func(p): return p.has("member")).map(func(p): return p.spot)
+	var k := 0
+	while k in taken:
+		k += 1
+	if k >= HOMES.size():
+		return
+	var h: Array = HOMES[k]
+	var p: Dictionary = Order.PEOPLE[id]
+	_person(p.model, h[0], h[1], h[2], Color(p.j), false, p.does if p.does != "Look around" else "")
+	var one: Dictionary = _people[-1]
+	one.merge({"member": id, "spot": k})
+	if walks:
+		solids.erase(one.space)
+		one.erase("space")
+		var way: Array = h[3].map(func(q): return Vector3(q[0], 0, q[1]))
+		way.reverse()
+		way.append(one.home)
+		one.node.position = way_out
+		one.node.act("")
+		one.merge({"path": way, "leaves": false})
+
+## Members who go out: they walk through the passage to the door and are gone.
+func see_off(who: Array) -> void:
+	for one in _people:
+		if one.get("member", "") in who and not one.get("leaves", false):
+			if one.has("space"):
+				solids.erase(one.space)
+				one.erase("space")
+			var way: Array = HOMES[one.spot][3].map(func(q): return Vector3(q[0], 0, q[1]))
+			way.append(way_out)
+			one.node.act("")
+			one.node.watch(null)
+			one.node.face(null)
+			one.merge({"path": way, "leaves": true}, true)
+
+## Whoever has come home while the player is here walks in.
+func _let_in() -> void:
+	if st == null:
+		return
+	var here := _people.map(func(p): return p.get("member", ""))
+	for id in Order.home(st.s):
+		if not id in here:
+			_house(id, true)
+
+## The member next to somebody, or an empty dictionary.
+func member_at(at: Vector3) -> Dictionary:
+	var best := {}
+	var closest := 2.6
+	for p in _people:
+		if p.has("member") and not p.has("path"):
+			var d: float = p.node.global_position.distance_to(at)
+			if d < closest:
+				closest = d
+				best = p
+	return best
 
 ## The Loaded Die: a cellar with four ways to lose money, and one lamp over each of them.
 func _bones() -> void:

@@ -70,6 +70,9 @@ func _run() -> void:
 			await press(KEY_E)
 			if main.scenes.active: # they are saying hello; E again skips it
 				await press(KEY_E)
+			if s.has("to"): # a door for the leader of The Last Order, see tests/order.gd
+				check(main.room_id == id and "Staff only" in main.ui.toast_label.text, "%s: anybody gets through '%s'" % [id, s.label])
+				continue
 			check(main.ui.sheet_open(), "%s: nothing opens at %s" % [id, s.label])
 			main.ui.close_sheet()
 			await wait(2)

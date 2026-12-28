@@ -9,6 +9,8 @@ const Romance = preload("res://scripts/romance.gd")
 const Districts = preload("res://scripts/districts.gd")
 const Business = preload("res://scripts/business.gd")
 const Gambling = preload("res://scripts/gambling.gd")
+const Order = preload("res://scripts/order.gd")
+const Desk = preload("res://scripts/order_desk.gd")
 const ABOUT := {
 	"C": "The big square and the ripperdoc.", "R": "Afterglow, lounges, hotels and a den with no licence.", "K": "Shacks, the Data Den and the best soup in the city.",
 	"L": "Noodles 24/7, shrines, market stalls and the Last Machine.", "H": "Helix Corp, clean pavements, many cameras.", "G": "Skyline Loft, greenhouses and the last real trees.",
@@ -33,10 +35,12 @@ const NPCS := [
 
 var main
 var st: State
+var desk: Desk
 
 func _init(m, state: State) -> void:
 	main = m
 	st = state
+	desk = Desk.new(m, state)
 
 func menu(key: String) -> Dictionary:
 	return call("_" + key)
@@ -45,6 +49,8 @@ func menu(key: String) -> Dictionary:
 func station(key: String, picks: Array) -> Dictionary:
 	if picks == WIRE_PICK:
 		return chromewire()
+	if key == "cloister":
+		return _acted(desk.spot(picks[0]))
 	var m := _acted(menu(key) if City.PLACES.has(key) else room(key))
 	if picks:
 		m.acts = m.acts.filter(func(a): return picks.any(func(p): return a.label.begins_with(p)))
@@ -648,7 +654,7 @@ func _order() -> Dictionary:
 	if rank + 1 < State.ORDER.size():
 		next = "%s at %d followers." % [State.ORDER[rank + 1].n, State.ORDER[rank + 1].flock]
 	var tired := "Too tired" if st.s.energy < 15 else ""
-	return {"title": "The Last Order", "text": "You are the %s, with %d followers. %s Skip a day without a sermon and a tenth of them leave." % [State.ORDER[rank].n, st.flock(), next], "acts": [
+	return {"title": "The Last Order", "text": "You are the %s, with %d followers. %s Skip a day without a sermon and a tenth of them leave. %d named members of at most %d: they live in the rooms behind the hall." % [State.ORDER[rank].n, st.flock(), next, Order.crew(st.s).size(), Order.ROOM[rank]], "acts": [
 		_a("Give the daily sermon", _game("Voice minigame", "No minigame") + " · about %d¢, followers, Charm +" % sermon_pay(0.7), main.start_game.bind("sermon"), "You already preached today" if int(st.s.cult.last) == int(st.s.day) else tired),
 		_a("Look for followers in the market", "2 to 4 followers, more with Charm, costs energy", _seek, tired),
 		_a("Serve free noodles  ·  40¢", "5 followers. The Machine would have wanted it", _serve_all, _need(40)),
@@ -656,7 +662,7 @@ func _order() -> Dictionary:
 
 func _take_ladle() -> String:
 	var had := st.flock() # some still remember the last time
-	st.s.cult = {"on": true, "flock": maxi(had, 4), "last": int(st.s.day) - 1}
+	st.s.get_or_add("cult", {}).merge({"on": true, "flock": maxi(had, 4), "last": int(st.s.day) - 1}, true)
 	return "Four people clap. It is a start." if had <= 4 else "They kept your hook warm. %d of them are still here." % had
 
 func _sure_ladle() -> Dictionary:
@@ -664,7 +670,7 @@ func _sure_ladle() -> Dictionary:
 		_a("Yes, hang it back", "", _drop_ladle), _a("No, keep it", "", func(): main.ui.open_sheet(room.bind("order")))]}
 
 func _drop_ladle() -> String:
-	st.s.cult = {"on": false, "flock": st.flock() / 2, "last": 0}
+	st.s.cult.merge({"on": false, "flock": st.flock() / 2, "last": 0}, true) # the named members stay with the hall
 	main.ui.open_sheet(room.bind("order"))
 	return "The hook squeaks. Somebody at the back says: typical."
 
@@ -1014,7 +1020,7 @@ func goals() -> Dictionary:
 	var implants := State.WARE.filter(func(w): return st.s.ware.has(w.id)).map(func(w): return w.n)
 	var seen: Dictionary = st.s.get("seen", {})
 	var left := Districts.LIST.keys().filter(func(id): return not seen.has(id)).map(func(id): return Districts.LIST[id].n.capitalize())
-	var text := "%s · Rent %s\n\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n\nContacts: %s\nLocals: %s\nImplants: %s" % [
+	var text := "%s · Rent %s\n\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n\nContacts: %s\nLocals: %s\nImplants: %s" % [
 		State.JOBS[int(st.s.rank)].n + (" · %s, %d followers" % [State.ORDER[st.order_rank()].n, st.flock()] if st.leads() else ""), "never again" if st.s.loft else "every 3rd day, %d¢ owed" % int(st.s.debt),
 		tick.call(friends + locals > 0, "Make a friend"), tick.call(not st.s.ware.is_empty(), "Install cyberware"),
 		tick.call(int(st.s.rank) == 2, "Become a Systems architect"),
@@ -1024,6 +1030,7 @@ func goals() -> Dictionary:
 		tick.call(seen_all(), "Visit every district for a metro pass (%d/%d)" % [seen.size(), Districts.LIST.size()] + (". Left: " + ", ".join(left) if left.size() in [1, 2, 3] else "")),
 		tick.call(st.s.get("biz", {}).size() == Business.LIST.size(), "Own the business of every district (%d/%d)" % [st.s.get("biz", {}).size(), Business.LIST.size()] + (", %s¢ a day" % Business.money(st.income()) if st.income() else "")),
 		tick.call(WireMap.CHAIN.all(st.cracked), "Crack every Root in the Chromewire, from the Data Den in the Slums on (%d/%d)" % [WireMap.CHAIN.filter(st.cracked).size(), WireMap.CHAIN.size()]),
+		tick.call(Order.whole(st.s), "Put the little Machine of The Last Order together (%d/%d parts)" % [Order.parts(st.s).size(), Order.PARTS.size()]),
 		tick.call(st.s.loft, "Buy the Skyline Loft (25,000¢)"), " · ".join(bonds), " · ".join(away), ", ".join(implants) if implants.size() else "None yet"]
 	return {"title": "%s's life" % st.s.name, "stats": ["mood", "tech", "body", "charm"], "text": text, "acts": [
 		_a("Businesses", "One to own in every district: where, how much, and what it pays", func(): main.ui.open_sheet(holdings))]}

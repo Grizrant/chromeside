@@ -139,6 +139,14 @@ class Minimap extends Control:
 			if whole:
 				draw_string_outline(font, p + Vector2(7, 4), c.data.n, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 5, Color(0.03, 0.02, 0.08, 0.9))
 				draw_string(font, p + Vector2(7, 4), c.data.n, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("ffd890"))
+		for c in main.seekers:
+			if main.venues.Order.has(main.st.s, c.data.id):
+				continue
+			var p := _put(c.node.position)
+			draw_circle(p, 3.5, Color("ff7a30"))
+			if whole:
+				draw_string_outline(font, p + Vector2(7, 4), c.data.n, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 5, Color(0.03, 0.02, 0.08, 0.9))
+				draw_string(font, p + Vector2(7, 4), c.data.n, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("ffa878"))
 		if not main.st.s.job.is_empty():
 			var p := _held(City.door(main.st.s.job.to), 13)
 			draw_rect(Rect2(p - Vector2(11, 11), Vector2(22, 22)), Color("ff8a30"), false, 3.0)
@@ -530,7 +538,7 @@ func banner(text: String, color: Color) -> void:
 
 func open_map() -> void:
 	if not sheet_open():
-		open_sheet(func(): return {"title": "Lumina Nova", "text": "H Home Pod, P Couriers, X Helix, N Noodles, A Afterglow, D Data Den, G Gym, R Ripperdoc, L Loft, O The Last Order. ¢ a business: gold is for sale, green is yours. M metro, diamond something to do, yellow dot a contact, blue square vending machines, orange frame your parcel.", "map": true, "acts": []})
+		open_sheet(func(): return {"title": "Lumina Nova", "text": "H Home Pod, P Couriers, X Helix, N Noodles, A Afterglow, D Data Den, G Gym, R Ripperdoc, L Loft, O The Last Order. ¢ a business: gold is for sale, green is yours. M metro, diamond something to do, yellow dot a contact, " + ("orange dot somebody who might join The Last Order, " if main.seekers else "") + "blue square vending machines, orange frame your parcel.", "map": true, "acts": []})
 
 # ---------- sheets ----------
 func sheet_open() -> bool:

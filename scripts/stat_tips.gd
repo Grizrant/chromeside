@@ -16,7 +16,7 @@ const TIPS := {
 	"fun": {"n": "Fun", "what": "One fifth of your mood. Below 40 mood, Helix shifts pay 30% less.",
 		"up": "Dancing, shows, the arcade, flirting, evenings out, time with friends, won netruns.", "down": "Time awake, Helix shifts, night courses, nutrient paste, failed netruns.", "low": 25, "warn": "Do something you like. It is dragging your mood down."},
 	"social": {"n": "Social", "what": "One fifth of your mood. Below 40 mood, Helix shifts pay 30% less.",
-		"up": "Chats, evenings out, time with friends or a partner, bars, karaoke, Afterglow, sermons.", "down": "Time awake. A partner slows it by a third.", "low": 25, "warn": "Talk to somebody. It is dragging your mood down."},
+		"up": "Chats, evenings out, time with friends or a partner, bars, karaoke, Afterglow, sermons, a word with a member of The Last Order.", "down": "Time awake. A partner slows it by a third.", "low": 25, "warn": "Talk to somebody. It is dragging your mood down."},
 	"mood": {"n": "Mood", "what": "The average of Food, Energy, Hygiene, Fun and Social. Below 40, Helix shifts pay 30% less.",
 		"up": "Filling whichever meter is lowest.", "down": "Any meter that runs low.", "low": 40, "warn": "Your Helix pay is cut right now."},
 	"tech": {"n": "Tech", "what": "Each level adds 8% to netrun pay. Helix promotions need Tech 4 and Tech 7. Firewalls in the Chromewire need Tech 2 to 10.",
@@ -24,7 +24,7 @@ const TIPS := {
 	"body": {"n": "Body", "what": "Each level makes you move 2% faster and widens the green zone in Power lift.",
 		"up": "Power lifts, parcels delivered on time, hoops, dancing."},
 	"charm": {"n": "Charm", "what": "Each level adds 1 to the bond you gain from every chat. A bond of 60 makes a friend, with a perk. It also makes flirting work faster, and a sermon easier to hold.",
-		"up": "Working the room at Afterglow, dancing, chats, flirting, sermons."},
+		"up": "Working the room at Afterglow, dancing, chats, flirting, sermons, winning people over for The Last Order."},
 }
 const SKILLS := ["tech", "body", "charm"]
 

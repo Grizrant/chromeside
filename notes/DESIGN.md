@@ -275,6 +275,32 @@ the statue (door `-3_-2_2`, room kind `order`, "O" on the map). It is satire abo
 - Look for followers in the market: 1 hour, energy -12, 2 to 4 and one more per 3 Charm. Serve free noodles 40¢: 5 followers.
 - After a whole day without a sermon a tenth of them leave.
 
+### Back rooms, members and errands (build 30)
+Asked for by the owner: "expand the last order with backrooms and interactions to recruit cult members and send them on missions". Everything
+else here is Claude's choice, and the lists and numbers are in `order.gd`. It stays comic: nobody is pressed, robbed or hurt.
+
+- Behind the hall (door "Staff only", for the leader): kitchen, dispatch, bunks and the room of the little Machine, on one floor.
+- Ten people stand in the streets while the player leads (orange dots). Each is won over by a bowl (15¢), a joke or somebody who listens (45 min); their
+  first line tells which. The wrong one means "try again tomorrow". Room for 3, 6 or 10 by title. Each counts as a follower too.
+- Skills Voice, Legs, Hands, Nerve from 1 to 3, seven points for everybody. Four practice points make a star, at most three; a star adds 1 to every skill.
+  Errands give 2 points, or 1 if they fail; practising together (1 h, energy -8, once a day) gives 2.
+- Errands: chance 50% + 15% x (average skill of the team - difficulty), between 10 and 95%. Each once a day, three at a time. The report is heard in dispatch.
+  Failing costs nothing but the outlay, and whoever went sulks until midnight or until the player cooks (25¢, a meal for the player too).
+
+| Errand | Skill, difficulty | People, hours | Costs | Brings | If it fails |
+|---|---|---|---|---|---|
+| Hand out paper hats | Voice 1 | 1, 3 h | 0 | 4 followers | 0 |
+| Bring soup to the night shift | Legs 1 | 1, 4 h | 20¢ | 95¢ | 20¢ |
+| Sing outside Afterglow | Voice 2 | 1, 4 h | 0 | 75¢, 1 follower | 15¢ |
+| Queue for nothing | Nerve 2 | 1, 6 h | 0 | 6 followers | 10¢ |
+| Mend the roof of the shrine | Hands 2 | 2, 5 h | 30¢ | 60¢, 4 followers | 0 |
+| Look for a part of the Machine | Hands 2 | 2, 10 h | 60¢ | a part, 1 follower | 25¢ |
+| Ask Helix for the spare ladle (Voice of the Machine) | Nerve 3 | 2, 8 h | 40¢ | 240¢, 2 followers | 0 |
+| Run the great noodle relay (Voice of the Machine) | Legs 2 | 3, 8 h | 80¢ | 300¢, 6 followers | 40¢ |
+
+- Six parts make the little Machine whole (a goal): then she serves a free meal once a day.
+- There is no minigame in any of this, so it is the same with minigames off.
+
 ## Businesses to own (build 22)
 Asked for by the owner: "make an owneble unique poi in each district for passive income". One in each district, the Plaza included; bought
 once, and from then on it pays every midnight straight to the account, on top of anything else. Nothing has to be collected or kept up.

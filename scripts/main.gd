@@ -30,6 +30,7 @@ var scenes: Scenes
 var cam: Camera3D
 var player: Person
 var contacts: Array = []
+var seekers: Array = [] # like the contacts: see _call_seekers
 var clock := Dance.Beat.new() # of the music
 var beacon: MeshInstance3D
 
@@ -120,22 +121,38 @@ func _ready() -> void:
 
 func _build_contacts() -> void:
 	for c in Venues.NPCS:
-		var p = Person.new()
-		add_child(p)
-		p.setup(c.id, Color(c.j), Color("ffc04d"))
-		p.position = Vector3(c.x, 0, c.z)
-		var l := Label3D.new()
-		l.text = c.n.to_upper()
-		l.font = city.font
-		l.font_size = 64
-		l.pixel_size = 0.008
-		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		l.modulate = Color(2.0, 1.5, 0.6)
-		l.outline_size = 14
-		l.position.y = 3.55
-		p.add_child(l)
-		traffic._no_gi(p)
-		contacts.append({"data": c, "node": p, "target": p.position, "wait": randf_range(1, 4), "met": false, "hush": 0.0})
+		contacts.append(_stand(c, c.id, Color(2.0, 1.5, 0.6)))
+
+## Somebody with a name over their head who stands about at a spot in the city.
+func _stand(c: Dictionary, model: String, hue: Color) -> Dictionary:
+	var p = Person.new()
+	add_child(p)
+	p.setup(model, Color(c.j), Color("ffc04d"))
+	p.position = Vector3(c.x, 0, c.z)
+	var l := Label3D.new()
+	l.text = c.n.to_upper()
+	l.font = city.font
+	l.font_size = 64
+	l.pixel_size = 0.008
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.modulate = hue
+	l.outline_size = 14
+	l.position.y = 3.55
+	p.add_child(l)
+	traffic._no_gi(p)
+	return {"data": c, "node": p, "target": p.position, "wait": randf_range(1, 4), "met": false, "hush": 0.0}
+
+## People who might join The Last Order are out in the streets while the player leads it, until they have joined.
+func _call_seekers() -> void:
+	var want: Array = Interior.Order.PEOPLE.keys().filter(func(id): return st.leads() and not Interior.Order.has(st.s, id))
+	for c in seekers.duplicate():
+		if not c.data.id in want:
+			seekers.erase(c)
+			c.node.queue_free()
+	for id in want:
+		if not seekers.any(func(c): return c.data.id == id):
+			var p: Dictionary = Interior.Order.PEOPLE[id]
+			seekers.append(_stand(p.merged({"id": id}), p.model, Color(2.0, 0.85, 0.4)))
 
 # ---------- starting and stopping ----------
 func _spawn() -> void:
@@ -248,27 +265,35 @@ func save() -> void:
 
 # ---------- buildings ----------
 func has_room(id: String) -> bool:
-	return City.PLACES.has(id) or city.doors.has(id)
+	return City.PLACES.has(id) or city.doors.has(id) or id.ends_with(BACK) and city.doors.has(_front(id)) and st.leads()
+
+## The rooms behind the hall of The Last Order have the address of its door with this at the end.
+const BACK := "/back"
+
+func _front(id: String) -> String:
+	return id.trim_suffix(BACK)
 
 ## Where the player is on the city map, also while they are indoors.
 func street_pos() -> Vector3:
 	return _street if room else player.position
 
 func enter_room(id: String) -> void:
+	var from := room_id
 	leave_room()
 	var night: bool = st.s.min >= 1140 or st.s.min < 240
 	room = Interior.new()
-	var wire: String = Interior.WireMap.home(id if City.PLACES.has(id) else city.doors[id].room)
+	room.st = st
+	var wire: String = Interior.WireMap.home(id if City.PLACES.has(id) else city.doors[_front(id)].room)
 	room.awake = wire != "" and st.woken(wire)
 	add_child(room)
 	if City.PLACES.has(id):
 		_street = City.door(id)
 		room.build(id, Color(City.PLACES[id].c), hash(id), city.font, city, night, st.s.loft)
 	else:
-		var d: Dictionary = city.doors[id]
+		var d: Dictionary = city.doors[_front(id)]
 		_street = d.pos
 		room.flock = st.flock() if st.leads() else 0
-		room.build(d.room, d.color, d.seed, city.font, city, night, st.owns(d.room))
+		room.build("cloister" if id.ends_with(BACK) else d.room, d.color, d.seed, city.font, city, night, st.owns(d.room))
 	room_id = id
 	room.make_env(weather.env)
 	cam.environment = room.env
@@ -280,6 +305,13 @@ func enter_room(id: String) -> void:
 	pitch = 0.3
 	_vel = Vector3.ZERO
 	_focus = player.position
+	if from == id + BACK: # out of the door at the back of the hall
+		for s in room.stations:
+			if s.has("to"):
+				player.position = s.pos
+				player.rotation.y = 0.0
+				yaw = PI
+				_focus = s.pos
 	_cam_dist = 4.0
 
 ## The door nearest to the player that leads to a kind of room, or "".
@@ -313,8 +345,8 @@ func leave_room() -> void:
 		_vel = Vector3.ZERO
 		# step out with the door behind you
 		var out := Vector3(0, 0, 1)
-		if city.doors.has(room_id):
-			out = city.doors[room_id].out
+		if city.doors.has(_front(room_id)):
+			out = city.doors[_front(room_id)].out
 		player.rotation.y = atan2(out.x, out.z)
 		yaw = atan2(-out.x, -out.z)
 	room_id = ""
@@ -325,7 +357,9 @@ func _show_city(on: bool) -> void:
 			city.notices[k][i].visible = st.owns(k) == (i == 1)
 	city.visible = on
 	traffic.visible = on
-	for c in contacts:
+	if on:
+		_call_seekers()
+	for c in contacts + seekers:
 		c.node.visible = on
 
 ## Fades out, goes through the door, fades back in. An empty id means out to the street.
@@ -626,6 +660,17 @@ func interact() -> void:
 				_talk_to(c.node, c.data, venues.contact.bind(c.data))
 	elif near.has("station") and near.station.has("wire"):
 		room.use(near.station.wire)
+	elif near.has("station") and near.station.has("to"):
+		if st.leads():
+			go_through(room_id + BACK)
+		else:
+			ui.toast("Staff only. Whoever holds the golden ladle may go in.")
+	elif near.has("member"):
+		var one: Dictionary = near.member
+		_talk_to(one.node, Interior.Order.PEOPLE[one.member].merged({"id": one.member}), venues.desk.member.bind(one.member))
+	elif near.has("seeker"):
+		var c: Dictionary = near.seeker
+		_talk_to(c.node, c.data, venues.desk.recruit.bind(c.data.id))
 	elif near.has("station"):
 		var menu := venues.station.bind(room_id if City.PLACES.has(room_id) else room.kind, near.station.picks)
 		var server := room.server(near.station.pos)
@@ -650,7 +695,7 @@ func interact() -> void:
 		scenes.stage = {"kind": "solo", "look": Vector3(v.at.origin.x, 0, v.at.origin.z), "stand": v.pos, "machine": v.at}
 		ui.open_sheet(venues.vending.bind(v.kind))
 	elif near.has("exit"):
-		go_through("")
+		go_through(_front(room_id) if room_id.ends_with(BACK) else "")
 	elif near.has("place"):
 		go_through(near.place)
 	else:
@@ -830,7 +875,7 @@ func _process(dt: float) -> void:
 	audio.update(dt, raining and playing, hour, club, _enclosed, _muffled, room != null)
 
 func _update_contacts(dt: float) -> void:
-	for c in contacts:
+	for c in contacts + seekers:
 		var n: Node3D = c.node
 		var d: Dictionary = c.data
 		var speed := 0.0
@@ -978,6 +1023,12 @@ func _update_player(dt: float) -> void:
 			best = d
 			near = {"contact": c.data}
 			label = "Talk to " + c.data.n
+	for c in seekers if room == null else []:
+		var d: float = c.node.position.distance_to(player.position)
+		if d < best and not Interior.Order.has(st.s, c.data.id):
+			best = d
+			near = {"seeker": c}
+			label = "Talk to " + c.data.n
 	if near.is_empty() and room == null:
 		best = 2.0
 		for id in city.doors:
@@ -1050,7 +1101,10 @@ func _near_inside() -> void:
 			best = d
 			near = {"station": s, "label": s.label}
 	if player.position.distance_to(Interior.SPOT + room.way_out) < minf(best, 1.5):
-		near = {"exit": true, "label": "Leave"}
+		near = {"exit": true, "label": "Back to the hall" if room_id.ends_with(BACK) else "Leave"}
+	var one := room.member_at(player.position)
+	if one and (near.is_empty() or one.node.global_position.distance_to(player.position) < best):
+		near = {"member": one, "label": "Talk to " + Interior.Order.PEOPLE[one.member].n}
 
 ## Smoothed follow camera that shortens its arm when a building is in the way.
 func _update_camera(dt: float) -> void:

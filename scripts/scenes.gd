@@ -53,6 +53,7 @@ const LINES := {
 	"shack": ["Sit. There is always one more bowl.", "Roof leaks on the left. Sit on the right."],
 	"lounge": ["She sings that one for the dockers.", "First one is weak. Second one is not."],
 	"order": ["The queue outside is long. Bring them in.", "Every bowl is a promise, they say.", "It blinked last night. I swear it blinked."],
+	"cloister": ["Mind the pot.", "Somebody has folded your napkin into a hat."],
 	"bones": ["Money on the table, hands off the table.", "You were never here. Neither was I.", "Lucky night? They all say that."],
 	"revue": ["Second show is the good one. So is the first.", "On the house? No. But I respect the attempt."],
 	"radio": ["You are on in three. Two.", "Say hello. Do not mention the mayor.", "That was good. Say it again, slower."],
@@ -413,6 +414,11 @@ func _thing(kind: String) -> Node3D:
 			M.add(n, M.sphere(0.035), brass, Vector3(0, -0.23, 0))
 			M.add(n, M.cylinder(0.15, 0.08, 0.13, 20), brass, Vector3(0, 0.66, 0.1))
 			M.add(n, M.cylinder(0.125, 0.125, 0.01, 20), M.neon(Color("ff9a3a"), 1.6), Vector3(0, 0.725, 0.1))
+		"dipper": # the same one, put to work: the bowl hangs down
+			var brass := M.pbr(Color("e0b050"), 0.2, 0.9)
+			M.add(n, M.cylinder(0.024, 0.02, 1.0, 10), brass, Vector3(0, -0.32, 0))
+			M.add(n, M.sphere(0.035), brass, Vector3(0, 0.19, 0))
+			M.add(n, M.cylinder(0.15, 0.08, 0.13, 20), brass, Vector3(0, -0.84, 0.1))
 		"crate":
 			M.add(n, M.rounded_box(0.8, 0.55, 0.6, 0.04), M.pbr(Color("5a6a50"), 0.6, 0.3), Vector3(0.28, 0.0, 0.05))
 		"incense":
@@ -2357,6 +2363,151 @@ func _feast(thing: String, line: String) -> void:
 	other.act("Bow")
 	await _for(1.6)
 	await _hall_quiet()
+
+## Winning somebody over: a bowl, a joke or an ear. `thing` ends in + when it is what they were waiting for.
+func _pitch(thing: String, line: String) -> void:
+	var me: Node3D = main.player
+	var won := thing.ends_with("+")
+	match thing.trim_suffix("+"):
+		"bowl":
+			_say("You", "On the house. Careful, it is hot.")
+			await _pass(me, other, _thing("bowl"))
+			if not is_instance_valid(other):
+				return
+			_say("", "")
+			var bowl: Node3D = other.hold(null)
+			if bowl and is_instance_valid(bowl):
+				await _slurp(other, bowl, 2)
+				if is_instance_valid(other):
+					_put_away(other, "Left")
+		"joke":
+			_say("You", "So this dishwasher rolls into a noodle bar ...")
+			me.act("Talk with gestures")
+			await _for(2.6)
+			_say("You", "... and the cook says: we do not serve your kind. We rinse them!")
+			await _for(2.2)
+			me.act("")
+			if won and is_instance_valid(other):
+				other.act("Laugh")
+				await _for(1.6)
+		_:
+			_say("", "You say nothing, and mean it.")
+			other.act("Talk with gestures")
+			for k in 3:
+				me.nod(0.16)
+				await _for(0.7)
+				me.nod(0.0)
+				await _for(0.6)
+	if not is_instance_valid(other):
+		return
+	other.watch(me)
+	_say(_name(), line)
+	other.act("Thumbs up" if won else "Talk with gestures")
+	await _for(maxf(2.2, line.length() * 0.05))
+	if is_instance_valid(other):
+		other.act("")
+	_say("", "")
+	if won:
+		await _shake()
+
+## An hour of practice with a member, at what they are good at.
+func _drill(thing: String, _line: String) -> void:
+	var me: Node3D = main.player
+	match thing:
+		"voice":
+			_say("", "Louder. As if the soup were on fire.")
+			for p in [me, other, me]:
+				if is_instance_valid(p):
+					p.act("Talk with gestures")
+					await _for(1.4)
+				if is_instance_valid(p):
+					p.act("")
+		"legs":
+			_say("", "Quick feet! Mind the bowls!")
+			me.act("Clap")
+			var t := 0.0
+			while t < 3.6 and not _skip and is_instance_valid(other):
+				other.dance(t * 2.4, ["Spin steps"])
+				t += await _tick
+		"hands":
+			_say("", "Fold the slip. Turn it. That is a hat.")
+			for k in 2:
+				for p in [me, other]:
+					if is_instance_valid(p):
+						p.act("Use _ press", 1.3)
+				await _for(1.5)
+		_:
+			_say("", "First one to blink does the dishes.")
+			_zoom = 0.6
+			await _for(3.4)
+			_zoom = 1.0
+			me.act("Laugh")
+	if is_instance_valid(other):
+		me.act("Laugh" if thing == "nerve" else "Thumbs up")
+		other.act("Laugh")
+	await _for(1.4)
+
+## Stirring the big pot, and the first bowl out of it.
+func _stir(thing: String, _line: String) -> void:
+	var me: Node3D = main.player
+	me.go(stage.stand)
+	_face_stage()
+	await _until_there()
+	_film_me(0.9, 4.2, 3.0, 1.9)
+	me.hold(_thing(thing))
+	var t := 0.0
+	while t < 4.0 and not _skip and stage:
+		var over: Vector3 = stage.pot + Vector3(sin(t * 3.0), 0, cos(t * 3.0)) * 0.3 + Vector3(0, 0.75, 0.75)
+		me.reach(_reached(over))
+		t += await _tick
+	_say("", "Bowls up!")
+	_drop(me)
+	await _slurp(me, _thing("bowl"), 2)
+	_put_away(me, "Left")
+	_say("", "")
+	_shot = []
+
+## A place in the world as somebody who faces the stage would reach for it.
+func _reached(spot: Vector3) -> Vector3:
+	return main.player.global_transform.orthonormalized().affine_inverse() * spot
+
+## An order slip is stamped and goes up on the rail.
+func _dispatch(thing: String, line: String) -> void:
+	var me: Node3D = main.player
+	me.go(stage.stand)
+	_face_stage()
+	await _until_there()
+	_film_me(0.8, 4.0, 2.8, 1.8)
+	me.hold(_thing(thing))
+	me.reach(_front(me, 0.75, 0.6))
+	await _for(0.9)
+	main.audio.beep(196, 0.08)
+	me.reach(null)
+	_drop(me)
+	me.act("Point")
+	_say("You", line)
+	main.audio.beep(1175, 0.3)
+	await _for(2.0)
+	_say("", "")
+	_shot = []
+
+## A bowl from the little Machine.
+func _blessed(thing: String, _line: String) -> void:
+	var me: Node3D = main.player
+	me.go(stage.stand)
+	_face_stage()
+	await _until_there()
+	me.act("Bow")
+	await _for(1.4)
+	me.act("")
+	main.audio.beep(1320, 0.4)
+	_say("", "Ding.")
+	await _for(0.9)
+	_say("", "")
+	_film_me(0.8, 3.4, 2.3, 1.8)
+	await _slurp(me, _thing(thing), 3)
+	_put_away(me, "Left")
+	_shot = []
 
 func _hour(mins: float) -> String:
 	return "%02d:%02d" % [int(mins / 60.0) % 24, int(mins) % 60]
