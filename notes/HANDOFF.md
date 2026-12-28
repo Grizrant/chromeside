@@ -108,15 +108,15 @@ is in `SIGHTS`.
     godot --headless --fixed-fps 20 --path . res://tests/tables.tscn         # every gambling table and slot machine: shown is what is paid; walking away
     godot --headless --fixed-fps 20 --path . res://tests/beds.tscn           # both bodies in every bed; pictures: see its first lines
 
-The Chromewire (the network map under the city, so far the Slums and the Docks): `DISTRICTS` in `scripts/wire_map.gd` says for each district which part of the city it
+The Chromewire (the network map under the city, all eight districts since build 28): `DISTRICTS` in `scripts/wire_map.gd` says for each district which part of the city it
 covers, where its nodes, gates, wires and firewalls are and what it pays, and `CHAIN` in which order they come; the finished city is turned into bare boxes. `scripts/wire.gd` is the
 place itself. It extends `interior.gd` and stands in for a room, so walking, the camera and E work as indoors, while `room_id` stays the room with the terminal and saves lead back there.
 `scripts/wire_lock.gd` is its lock, `dive`, `cross` (gates) and `surface` in `main.gd` are the ways in, on and out, `chromewire` in `venues.gd` is the menu of the tables.
 Save key `wire` (optional): {day, open, root} for the Slums as in build 25, `in` with the same for the others by letter, `woke` with the letters of the terminals that are awake.
-To wire another district: an entry in `DISTRICTS`, its letter in `CHAIN`, a table in its room (`_wire_table` in `interior.gd`), and what its nodes do in `venues.gd`. Its twist is a class
-in `scripts/wire_twists.gd`. Keep gates on an open street, and not behind a firewall on the side one arrives at.
+To change a district, edit its entry in `DISTRICTS`; its table stands in its room (`_wire_table` in `interior.gd`), and what its nodes do is in `venues.gd` (`st.wired(node, letter)`). Twists are
+classes in `scripts/wire_twists.gd`; a district lists the ones it has under `twists`, with their settings beside it. The wire test says when something stands in a wall or on a doorstep. Keep gates on an open street, and not behind a firewall on the side one arrives at.
 
-    godot --headless --fixed-fps 30 --path . res://tests/wire.tscn    # the whole run and the chain, in parts with -- part=levels, chain or run; pictures: see its first lines
+    godot --headless --fixed-fps 30 --path . res://tests/wire.tscn    # the whole run and the chain, in parts with -- part=levels, chain, six or run; pictures: see its first lines
 
 `scripts/vending.gd` places the vending machines after everything else, without the city's random numbers. `_fits` keeps them off the road
 and away from doors, contacts and other things to do; `city.vendors` lists them.

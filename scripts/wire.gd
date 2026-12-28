@@ -19,6 +19,7 @@ const BITE := 14.0 # and what a watcher does
 const OPEN := Color("5dff8a")
 const UI_DIM := Color("a49fd0")
 const TEAL := Color("22d8c8")
+const SHUT := Color("5a6a9a") # nodes that cannot be opened yet
 const DOOR := Color("40e8ff") # the exit and open gates
 
 var main
@@ -29,7 +30,7 @@ var map: Dictionary # of this district, from WireMap.DISTRICTS
 ## The whole run, handed on from district to district: `loot`, the districts whose data the player carries, and `clocks`, what is left of
 ## the trace in each district they have been in.
 var run: Dictionary
-var twist: Twists.Twist
+var twists: Array = [] # of this district, none while nobody is after the player
 var over := false
 var facing := 0.0 # how the player comes in
 var nodes := {} # id -> {pos, gem, beam, ring, label}
@@ -84,9 +85,8 @@ func lay(m, d: String, from: String, run_: Dictionary) -> void:
 	if hunted:
 		for k in map.watch + (map.more if main.st.cracked(d) else []): # more of them once they know you
 			_watcher(wires[k].path)
-		twist = Twists.make(map.twist, self)
-	else:
-		twist = Twists.Twist.new(self) # none
+		for what in map.twists:
+			twists.append(Twists.make(what, self))
 	_code()
 	_hud()
 	_paint_all()
@@ -138,9 +138,7 @@ func _ribbon(way: PackedVector3Array, half := 0.45) -> ArrayMesh:
 		gone += d.length()
 	return tool.commit()
 
-func _node(id: String) -> void:
-	var at := _local(id)
-	var big := 1.5 if id == "root" else 1.0
+func _node(id: String, at := _local(id), big := 1.5 if id == "root" else 1.0) -> void:
 	var gate := id.begins_with("gate:")
 	var n := {"pos": at}
 	n.ring = M.add(self, M.torus(1.5 * big, 1.62 * big), _shade(SKIN, {"width": 9.0, "power": 1.0}), at + Vector3(0, 0.1, 0), false)
@@ -217,7 +215,7 @@ func blocked(at: Vector3, r: float, but = null) -> bool:
 	for id in zones:
 		if closed(id) and zones[id].rect.grow(r).has_point(Vector2(at.x - SPOT.x, at.z - SPOT.z)):
 			return true
-	return super(at, r, but) or twist != null and twist.blocks(at - SPOT, r)
+	return super(at, r, but) or twists.any(func(t): return t.blocks(at - SPOT, r))
 
 ## Whether a building is in the way, whatever else is.
 func walled(at: Vector3, r: float) -> bool:
@@ -316,12 +314,12 @@ func _name(id: String) -> String:
 
 func _paint_all() -> void:
 	stations.clear()
-	for id in nodes:
+	for id in nodes.keys().filter(func(o): return not o.begins_with("~")): # decoys paint themselves
 		var n: Dictionary = nodes[id]
 		var info: Dictionary = map.nodes.get(id, {"c": "5a6a9a"})
 		var gate: bool = id.begins_with("gate:")
 		var there: String = id.get_slice(":", 1)
-		var c := OPEN if is_open(id) else (Color("5a6a9a") if shut_out(id) else Color(info.c))
+		var c := OPEN if is_open(id) else (SHUT if shut_out(id) else Color(info.c))
 		if id == "exit" or gate and is_open(id):
 			c = DOOR
 		for part in [n.gem, n.ring, n.beam] + ([n.hoop] if gate else []):
@@ -347,6 +345,8 @@ func _paint_all() -> void:
 			stations.append({"pos": SPOT + g, "label": "Firewall: needs Tech %d, you have %d" % [map.zones[id].tech, int(main.st.s.sk.tech)], "picks": [], "wire": "#" + id})
 	for w in wires:
 		w.mat.set_shader_parameter("color", OPEN if w.ends.all(is_open) else Color("ff9a2a"))
+	for t in twists:
+		t.painted()
 	_todo.text = goal()
 
 func goal() -> String:
@@ -375,6 +375,10 @@ func use(id: String) -> void:
 	if id.begins_with("#"):
 		main.audio.beep(150, 0.12, true)
 		main.ui.toast("The firewall needs Tech %d. %s" % [map.zones[id.substr(1)].tech, main.Venues.TRAIN])
+		return
+	if id.begins_with("~"):
+		for t in twists:
+			t.used(id)
 		return
 	if id == "exit":
 		over = true
@@ -429,7 +433,8 @@ func update(dt: float, player: Node3D, _busy: Node3D = null) -> void:
 		_patrol(w, dt)
 		if not locking and _safe <= 0.0 and Vector2(w.node.position.x - player.position.x + SPOT.x, w.node.position.z - player.position.z + SPOT.z).length() < REACH:
 			hurt(BITE, "A watcher saw you. The trace jumps %d seconds." % int(BITE))
-	twist.update(dt, player, locking)
+	for t in twists:
+		t.update(dt, player, locking)
 	if not hunted:
 		return
 	left -= dt
@@ -461,6 +466,8 @@ func hurt(seconds: float, words: String) -> void:
 func _patrol(w: Dictionary, dt: float) -> void:
 	w.node.get_child(1).rotation = Vector3(_t * 2.0, _t * 1.3, 0)
 	w.node.get_child(2).rotation = Vector3(-_t * 1.4, 0, _t * 1.9)
+	if twists.any(func(t): return t.leads(w, dt)):
+		return
 	if w.wait > 0.0:
 		w.wait -= dt
 	else:
@@ -502,9 +509,10 @@ func _hud() -> void:
 
 ## The small map while the player is in here.
 func draw_map(on: Control) -> void:
-	var per := on.size.x / size.x
+	var per := minf(on.size.x / size.x, on.size.y / size.z)
+	var sees := func(p: Vector3) -> bool: return twists.all(func(t): return t.sees(p))
 	var put := func(p: Vector3) -> Vector2: return Vector2(p.x, p.z) * per + on.size * 0.5
-	for b in solids:
+	for b in solids.filter(func(b): return sees.call(b.get_center() * Vector3(1, 0, 1))):
 		on.draw_rect(Rect2(put.call(b.position), Vector2(b.size.x, b.size.z) * per), accent.darkened(0.45), false, 1.0)
 	for id in zones:
 		if closed(id):
@@ -512,24 +520,30 @@ func draw_map(on: Control) -> void:
 			on.draw_rect(Rect2(put.call(Vector3(r.position.x, 0, r.position.y)), r.size * per), Color(0.62, 0.2, 0.9, 0.22))
 	for w in wires:
 		var pts := PackedVector2Array()
-		for p in w.path:
+		for p in w.path if w.ends.all(func(id): return sees.call(nodes[id].pos)) else PackedVector3Array():
 			pts.append(put.call(p))
-		on.draw_polyline(pts, OPEN if w.ends.all(is_open) else Color("ff9a2a"), 1.5, true)
+		if pts.size() > 1:
+			on.draw_polyline(pts, OPEN if w.ends.all(is_open) else Color("ff9a2a"), 1.5, true)
 	var font := on.get_theme_default_font()
 	for id in nodes:
+		if not nodes[id].gem.visible and not id.begins_with("gate:") or id != "exit" and not sees.call(nodes[id].pos):
+			continue
 		var p: Vector2 = put.call(nodes[id].pos)
 		var c: Color = nodes[id].gem.material_override.get_shader_parameter("color")
 		on.draw_circle(p, 7.0, Color("0b0a1a"))
 		on.draw_circle(p, 5.0, c)
-		var words := _name(id)
+		if c == SHUT: # no names yet, or the map is all words
+			continue
+		var words: String = nodes[id].label.text
 		var wide := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
 		on.draw_string(font, Vector2(clampf(p.x - wide * 0.5, 3, on.size.x - wide - 3), p.y - 10), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, c.lerp(Color.WHITE, 0.5))
 	for id in zones:
 		if closed(id):
 			var at: Vector2 = zones[id].rect.get_center()
 			on.draw_string(font, put.call(Vector3(at.x, 0, at.y)) + Vector2(-30, 14), "TECH %d" % map.zones[id].tech, HORIZONTAL_ALIGNMENT_CENTER, 60, 12, Color("e0a8ff"))
-	twist.draw_map(on, put)
-	for w in watchers:
+	for t in twists:
+		t.draw_map(on, put)
+	for w in watchers.filter(func(w): return sees.call(w.node.position)):
 		on.draw_circle(put.call(w.node.position), 3.5, Color("ff2440"))
 	var me: Vector2 = put.call(main.player.position - SPOT)
 	var a: float = -main.player.rotation.y

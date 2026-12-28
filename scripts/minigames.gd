@@ -488,7 +488,7 @@ class Lift extends Game:
 		title = "Power lift"
 		how = "Stop the marker inside the green zone. Five reps, each faster. Space or the button."
 		back = "gym"
-		st.s.cr -= 15
+		st.s.cr -= main.venues.gym_fee(15)
 		st.pass_time(90)
 		st.add_need("energy", -14)
 		st.add_need("clean", -22)

@@ -566,6 +566,8 @@ func _taking_over() -> void:
 			_ready_up()
 			main.enter_room(main.Business.LIST[kind].door)
 			for s in main.room.stations:
+				if s.picks == main.venues.WIRE_PICK: # tests/wire.gd does that one
+					continue
 				var label: String = main.venues.station(kind, s.picks).acts[0].label
 				if label.begins_with("Buy the place") == mine or label.begins_with("Go through"):
 					continue

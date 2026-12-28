@@ -130,6 +130,7 @@ func build(what: String, accent_: Color, seed_: int, font: Font, city, night: bo
 	_door()
 	match kind:
 		"club":
+			_city = city
 			_club(night)
 		"loft":
 			_loft(owned)
@@ -932,6 +933,7 @@ func _noodle() -> void:
 	_sign(3, 3.2, 3.6, "24/7", 0.8, accent)
 
 func _corp() -> void:
+	_wire_table(8.5, 5.2, _city, "H")
 	# reception under the eye
 	_counter(0, -3.2, 6.0, _paint("d0d6dc", 0.15), _paint("30363e", 0.3, 0.4))
 	_person("crowd_c", 0, -4.6, 0.0, Color("30343c"))
@@ -965,6 +967,7 @@ func _corp() -> void:
 	kit.camera_(_wall(0).translated_local(Vector3(-9.0, 0, 0)), 5.4)
 
 func _club(night: bool) -> void:
+	_wire_table(-7.5, 6.9, _city, "R", 0.0)
 	# lit dance floor
 	for i in 6:
 		for j in 5:
@@ -1029,6 +1032,7 @@ func _haze() -> StandardMaterial3D:
 	return m
 
 func _ripper() -> void:
+	_wire_table(-3.9, 3.6, _city, "C", 0.0)
 	# operating chair under a ring lamp
 	_rug(0, -1.6, 3.6, 4.2, "28403c")
 	_b(0, 0, -1.8, 0.8, 0.8, 1.6, kit.steel)
@@ -1090,7 +1094,6 @@ func _den() -> void:
 		kit.box(Vector3(1.2, 0.7, 0.02), kit.glow(accent, 0.7), _at(x - 0.93, 2.1, z + 0.43, 0.7), Kit.GLOW)
 	_station(1.0, 0.6, "Jack in")
 	_wire_table(5.35, 2.5, _city, "K")
-	_station(3.4, 2.5, "Look into the Chromewire", ["Break into the Chromewire"])
 	_person("crowd_c", -3.4, 1.8, 1.2, Color("1c4a30"))
 	_screen_desk(-5.4, 3.4, PI / 2, accent)
 	_lamp(0.6, 3.6, -1.0, accent, 1.6, 9.0)
@@ -1103,11 +1106,13 @@ func _den() -> void:
 		kit.cable(Vector3(-6.0 + k * 1.6, 0.04, -5.0), Vector3(-3.4 + k * 1.2, 0.04, -2.6), 0.0, 0.035)
 
 ## A table with the Chromewire over it in light, as the streets above it lie. Fat cables go down through the floor.
-## d is the district. It stays dark until `awake`.
-func _wire_table(x: float, z: float, city, d: String) -> void:
+## d is the district. It stays dark until `awake`. One stands before it on the side that `yaw` points away from.
+func _wire_table(x: float, z: float, city, d: String, yaw := PI / 2) -> void:
 	var on := awake or d == "K"
 	var hue := Color("35f2e0") if d == "K" else Color(WireMap.DISTRICTS[d].c).lightened(0.2)
-	var f := _at(x, 0, z, PI / 2)
+	var f := _at(x, 0, z, yaw)
+	_station(x - sin(yaw) * 1.95, z - cos(yaw) * 1.95, "Look into the Chromewire", ["Break into the Chromewire"])
+	stations[-1].face = yaw
 	kit.box(Vector3(3.2, 0.16, 1.9), kit.dark, f.translated_local(Vector3(0, 1.02, 0)), Kit.STRUCTURE)
 	kit.box(Vector3(2.3, 0.94, 1.1), kit.steel, f.translated_local(Vector3(0, 0.47, 0)), Kit.STRUCTURE)
 	var edge := kit.glow(hue, 2.2 if on else 0.12)
@@ -1124,9 +1129,13 @@ func _wire_table(x: float, z: float, city, d: String) -> void:
 	for e in [["color", hue], ["width", 0.22], ["power", 1.3 if on else 0.07]]:
 		skin.set_shader_parameter(e[0], e[1])
 	var small := M.add(self, WireMap.mesh(WireMap.boxes(city, d)), skin, Vector3.ZERO, false)
-	small.transform = f.translated_local(Vector3(0, 1.12, 0)) * Transform3D(Basis().scaled(Vector3.ONE / 55.0), Vector3.ZERO)
+	# as large as fits, with the long side along the table
+	var area: Vector2 = WireMap.DISTRICTS[d].area.size
+	var turned := Basis(Vector3.UP, PI / 2) if area.y > area.x else Basis()
+	var fit := minf(3.02 / maxf(area.x, area.y), 1.7 / minf(area.x, area.y))
+	small.transform = f.translated_local(Vector3(0, 1.12, 0)) * Transform3D(turned.scaled(Vector3.ONE * fit), Vector3.ZERO)
 	for id in WireMap.places(d) if on else []: # a pin for every node
-		var at: Vector3 = (WireMap.spot(city, d, id) - WireMap.middle(d)) / 55.0
+		var at: Vector3 = turned * (WireMap.spot(city, d, id) - WireMap.middle(d)) * fit
 		var c := Color(WireMap.DISTRICTS[d].nodes[id].c) if WireMap.DISTRICTS[d].nodes.has(id) else Color("40e8ff")
 		kit.bar(f * (at + Vector3(0, 1.1, 0)), f * (at + Vector3(0, 1.85, 0)), 0.008, kit.glow(c, 2.0), Kit.GLOW, 6)
 		kit.put(M.sphere(0.045), kit.glow(c, 3.0), f.translated_local(at + Vector3(0, 1.88, 0)), Kit.GLOW)
@@ -1158,7 +1167,6 @@ func _courier() -> void:
 		kit.box(Vector3(0.05, 0.06, 0.3), kit.glow(Color("ff3030"), 3), _at(-7.48, 0.85, z), Kit.GLOW)
 	_solid(-6.9, 3.3, 2.4, 3.8, 1.2)
 	_wire_table(6.9, 3.5, _city, "Q")
-	_station(4.95, 3.5, "Look into the Chromewire", ["Break into the Chromewire"])
 	kit.boxes(6.6, -3.6, 4)
 	_tube(-3.0, 0.6, 3.0, Color("ffe2b8"))
 	_tube(4.0, 0.6, 3.0, Color("ffe2b8"))
@@ -1166,6 +1174,7 @@ func _courier() -> void:
 	kit.screen(_wall(3).translated_local(Vector3(-4.0, 3.4, -0.1)), 3.0, 1.8, 1)
 
 func _gym() -> void:
+	_wire_table(7.2, 2.2, _city, "S")
 	_rug(3.6, -3.4, 7.6, 5.6, "26262a")
 	for k in 2: # racks with loaded bars
 		var x := 1.8 + k * 3.8
@@ -2560,6 +2569,7 @@ func _water() -> void:
 	_lamp(2.0, 2.4, -3.0, clean, 1.4, 6.0)
 
 func _tea() -> void:
+	_wire_table(3.3, 3.7, _city, "L", 0.0)
 	var dark_wood := _paint("3a2416", 0.45)
 	var paper := kit.glow(Color("ffdca8"), 0.8)
 	# the moon in the back wall, with a branch before it
@@ -2661,6 +2671,7 @@ func _dream() -> void:
 	_lamp(3.6, 3.6, 1.6, Color("90c0ff"), 1.6, 8.0)
 
 func _hive() -> void:
+	_wire_table(-2.6, 4.4, _city, "G", 0.0)
 	var wood := _paint("7a5428", 0.5)
 	var wax := _paint("b8802c", 0.4)
 	var honey := Color("ffae20")

@@ -258,7 +258,8 @@ func enter_room(id: String) -> void:
 	leave_room()
 	var night: bool = st.s.min >= 1140 or st.s.min < 240
 	room = Interior.new()
-	room.awake = id in City.PLACES and Interior.WireMap.home(id) != "" and st.woken(Interior.WireMap.home(id))
+	var wire: String = Interior.WireMap.home(id if City.PLACES.has(id) else city.doors[id].room)
+	room.awake = wire != "" and st.woken(wire)
 	add_child(room)
 	if City.PLACES.has(id):
 		_street = City.door(id)
@@ -410,7 +411,7 @@ func cross(from: String, to: String, run: Dictionary) -> void:
 		st.wake(to)
 		_into_wire(to, "gate:" + from, run)
 		if first:
-			ui.toast("You are under %s. The terminal at %s is awake now: from there you can come straight in." % [Interior.WireMap.title(to), Interior.WireMap.DISTRICTS[to].door])
+			ui.toast("You are under %s. The terminal at %s is awake now: from there you can come straight in. %s" % [Interior.WireMap.title(to), Interior.WireMap.DISTRICTS[to].door, Interior.WireMap.DISTRICTS[to].hint])
 		save()
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -453,7 +454,7 @@ func surface(loot: Array, traced: bool) -> void:
 		for s in room.stations:
 			if s.picks == Venues.WIRE_PICK:
 				player.position = s.pos
-				player.rotation.y = PI / 2
+				player.rotation.y = s.face
 				yaw = player.rotation.y + PI
 				_focus = player.position
 		ui.toast(venues.surfaced(loot, traced))

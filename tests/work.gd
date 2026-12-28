@@ -372,7 +372,7 @@ func _businesses() -> void:
 		check(main.room != null and main.room.kind == k, k + ": out in the street after buying")
 		acts = main.venues.station(k, desk.picks).acts
 		check(acts.size() == 1 and acts[0].label.begins_with("Go through"), k + ": still for sale to its owner")
-		var other: Array = main.room.stations.filter(func(s): return not "Buy the place" in s.picks)
+		var other: Array = main.room.stations.filter(func(s): return not "Buy the place" in s.picks and s.picks != main.venues.WIRE_PICK)
 		acts = main.venues.station(k, other[0].picks).acts
 		check(acts.size() == 1 and acts[0].why == "" and not "¢" in acts[0].label, k + ": the owner pays")
 		var had := int(st.s.cr)

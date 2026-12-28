@@ -417,7 +417,7 @@ func _pay_rent() -> String:
 	return "Rent paid. The lock turns green."
 
 func _noodle() -> Dictionary:
-	var c := 0.5 if st.friend("jinx") else 1.0
+	var c := 0.0 if st.wired("kitchen", "L") else (0.5 if st.friend("jinx") else 1.0)
 	return {"title": "Noodles 24/7", "text": "Steam, neon and one wobbly stool.", "acts": [
 		_act("Synth ramen", "Food and a little mood", int(18 * c), 30, {"food": 45, "fun": 6}, "Hot and salty. Perfect."),
 		_act("Deluxe bowl with real egg", "Big meal, big mood", int(45 * c), 45, {"food": 80, "fun": 16, "social": 5}, "A real egg. You tell nobody."),
@@ -426,12 +426,12 @@ func _noodle() -> Dictionary:
 	]}
 
 func _club() -> Dictionary:
-	var cost := 0 if st.friend("vee") else 30
+	var cost := 0 if st.friend("vee") or st.wired("guest", "R") else 30
 	var night: bool = st.s.min >= 1140 or st.s.min < 240
 	var shut := "" if night else "Closed until 19:00"
 	return {"title": "Afterglow", "text": "The bass is in your teeth." if night else "Chairs are still up. Doors open 19:00 to 04:00.", "acts": [
 		_a("Dance", _game("Rhythm minigame · fun, tips, charm", "Fun, some tips, charm"), main.start_game.bind("dance"), shut if shut else ("Too tired" if st.s.energy < 10 else "")),
-		_a("Work the room  ·  %d¢" % cost, "Social, builds charm", _mingle.bind(cost), shut if shut else _need(cost)),
+		_a("Work the room" + ("  ·  %d¢" % cost if cost else ""), "Social, builds charm", _mingle.bind(cost), shut if shut else _need(cost)),
 	]}
 
 func _mingle(cost: int) -> String:
@@ -441,17 +441,21 @@ func _mingle(cost: int) -> String:
 	st.add_need("fun", 15)
 	return "Three new contacts and one bad idea." + st.train("charm", 0.5)
 
+## What the gym asks for something that costs `full`.
+func gym_fee(full: int) -> int:
+	return 0 if st.wired("gym", "S") else full
+
 func _gym() -> Dictionary:
-	var why := _need(15)
+	var why := _need(gym_fee(15))
 	if why == "" and st.s.energy < 20:
 		why = "Too tired"
 	return {"title": "Iron Grid Gym", "text": "Hydraulic racks and a smell you can taste.", "acts": [
-		_a("Power lift  ·  15¢", _game("Timing minigame · Body +", "Body +"), main.start_game.bind("lift"), why),
-		_act("Shower", "Restores hygiene", 5, 25, {"clean": 70}, "Water. Actual water."),
+		_a("Power lift" + ("  ·  %d¢" % gym_fee(15) if gym_fee(15) else ""), _game("Timing minigame · Body +", "Body +"), main.start_game.bind("lift"), why),
+		_act("Shower", "Restores hygiene", gym_fee(5), 25, {"clean": 70}, "Water. Actual water."),
 	]}
 
 func shift_pay() -> int:
-	return int(round(State.JOBS[int(st.s.rank)].pay * (1.25 if st.s.ware.has("chip") else 1.0) * (0.7 if st.mood() < 40 else 1.0) * (1.15 if st.friend("iris") else 1.0)))
+	return int(round(State.JOBS[int(st.s.rank)].pay * (1.25 if st.s.ware.has("chip") else 1.0) * (0.7 if st.mood() < 40 else 1.0) * (1.15 if st.friend("iris") else 1.0) * (1.25 if st.wired("shift", "H") else 1.0)))
 
 func _corp() -> Dictionary:
 	var rank := int(st.s.rank)
@@ -519,6 +523,8 @@ func chromewire(d := "") -> Dictionary:
 		return {"title": "Chromewire", "text": "A table like the one in the Data Den, but dark. It wakes up once you have come to %s through the Chromewire: %s." % [here,
 			"the gate in %s is open for you" % WireMap.title(before) if st.cracked(before) else "crack the Root of %s, and the gate opens" % WireMap.title(before)], "acts": [_a(WIRE_PICK[0], "", _break_in, "The table is asleep")]}
 	var lines := ["Under %s runs a second one, made of light: every door, gate and machine is wired to it. This table is the way in." % here]
+	if map.hint:
+		lines.append(map.hint)
 	if st.cracked(d):
 		lines.append(map.owned)
 	for id in map.nodes:
@@ -690,7 +696,7 @@ func _serve_all() -> String:
 	return "The queue goes twice around the block. Five of them stay for the talk.%s" % st.add_flock(5)
 
 func _ripper() -> Dictionary:
-	var m := 0.75 if st.friend("mara") else 1.0
+	var m := (0.75 if st.friend("mara") else 1.0) * (0.75 if st.wired("files", "C") else 1.0)
 	var acts := []
 	for w in State.WARE:
 		var c := int(round(w.c * m))

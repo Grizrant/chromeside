@@ -359,15 +359,18 @@ Owner, 2026-12-28, asked whether each district should have a terminal or the dis
 - The Docks (terminal at Dash Couriers): Metro gate and Dispatch (parcels pay 25% more until midnight) are open to everyone who gets there, Cargo manifest (160¢ before Tech and implants,
   once a day) and the Root (600¢ once, metro and parcels for good) lie behind a Tech 5 firewall.
 - Twist of the Docks: four cranes drag containers along the streets. They block the way, and being run into costs 8 s and pushes the player along. With minigames off there are none.
-- Plan for all eight; only the first two are built, the rest is a proposal the owner has yet to see working. Tech ends at 10.
+- All eight (build 28; owner on the plan: "comtinue", on the Docks: "yes the cranes felt good", so 8 s per mistake and a warning beforehand are the yardstick). Each has the Metro gate (free
+  rides from there), a node of its own, data to carry out once a day, and the Root behind a firewall. Whoever has cracked the Root of the one before gets everywhere but behind the firewall.
 
-| | District | Tech for the Root | Twist |
-|---|---|---|---|
-| 1 | The Slums | 4 | firewalls and watchers, nothing else |
-| 2 | The Docks | 5 | cranes with moving containers |
-| 3 | The Smelter | 6 | lanes of the floor that flare up in a rhythm |
-| 4 | Greenbelt | 7 | overgrowth that closes the path behind you |
-| 5 | Red Light | 8 | decoy nodes among the real ones |
-| 6 | Lantern Quarter | 9 | darkness, with lanterns to light on the way |
-| 7 | Helix Heights | 10 | cameras, and watchers that give chase |
-| 8 | Chromeside Plaza | 10 and the other seven Roots | a bit of every twist |
+| | District, terminal | Tech | Its own node | Data, Root | Twist |
+|---|---|---|---|---|---|
+| 1 | The Slums, Data Den | 2, 3, 4 | free vending machines | 110¢, 300¢ | firewalls and watchers, nothing else |
+| 2 | The Docks, Dash Couriers | 5 | parcels pay 25% more | 160¢, 600¢ | cranes with moving containers, 8 s |
+| 3 | The Smelter, Iron Grid Gym | 6 | the gym is free | 190¢, 900¢ | lanes of the floor that glow 0.8 s, then burn 1 s, field after field; 8 s |
+| 4 | Greenbelt, Golden Hive | 7 | free vending machines | 220¢, 1200¢ | hedges grow shut behind the player; a way round always stays, if need be the oldest withers |
+| 5 | Red Light, Afterglow | 8 | working the room is free | 250¢, 1500¢ | eight decoys with the names of real nodes; no wire leads to them; 8 s |
+| 6 | Lantern Quarter, Paper Moon | 9 | Noodles 24/7 is free | 280¢, 1800¢ | darkness; lanterns light up when one walks up to them, and the map shows only what is lit |
+| 7 | Helix Heights, Helix Corp | 10 | shifts pay 25% more | 310¢, 2100¢ | cameras call the watchers for 7 s; watchers chase whoever they see within 15 m, faster than walking, slower than sprinting |
+| 8 | Chromeside Plaza, Ripperdoc | 10 and the other seven Roots | implants cost 25% less | 400¢, 3000¢ | a little of every twist, dark only in the west |
+
+  Data pays more with Tech and implants. What the own node gives lasts until midnight, and for good with the Root.

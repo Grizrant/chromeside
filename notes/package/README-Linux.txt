@@ -32,7 +32,8 @@ You play at the table and see every card and die. Leaving early costs the stake.
 The Data Den in the Slums has a glowing table: the way into the Chromewire, the network under the
 district. Open its nodes and get out before the trace finds you.
 Parts of it are behind firewalls that need Tech 2, 3 and 4. Whoever cracks the Root opens the gate
-to the Docks, where the firewall needs Tech 5 and cranes are in the way.
+to the Docks, and so on through all eight districts, each with a higher Tech level and a twist of its
+own. Every district has a table like this one, which wakes the first time you get there.
 
 Tired of minigames? Switch them off under Settings (Esc).
 The Last Order in the Lantern Quarter (O on the map) is looking for a leader.
