@@ -312,10 +312,19 @@ Every table takes 10¢, 50¢ or 200¢, a game lasts 15 minutes, and the measured
 Payouts include the stake. The house shows the player out for the day once they are 500¢ ahead. With minigames off a game is settled at once with
 average luck. Leaving early costs the stake, except what was already decided. Save key `den`: `{day, ahead, all}`; older lives do not have it.
 
+### Played at the table (build 24)
+Asked for by the owner: "make animation for the slot mashines in Lucky Sevens and the games in the gambling den". The game is seen on the table in the
+room, and the menu beside it only holds the buttons. Cards are dealt and turn over on the way; both cups of dice are shaken, slammed down and lifted; the
+man behind the crate has his hands on the cups he moves; the rats run twice round the ring with their names over them. Chips go to and fro with the result.
+At Lucky Sevens four machines are free: the lever comes down, the reels stop from left to right, the last one slower when it matters, and three sevens
+bring lights and coins. The result is decided first and only acted out, so odds and pay are those of build 23. With minigames off the den is settled in the
+menu as before.
+
 ## Beds (build 23)
 Asked for by the owner: "adjust beds to fit chars". Heads used to hover 8 to 20 cm above the pillow, feet passed the end of the mattress and the lower
 arm sank into it. All beds share one length (`MATTRESS`) and pillow place (`PILLOW`) in `interior.gd`; only the width differs. `tests/beds.gd`
-measures head, feet, hands and hair of both bodies in all five.
+measures head, feet, hands and hair of both bodies in all five. Since build 24 the legs lie together, side by side on the back and one on the other on the
+side ("bring the chars legs together when sleeping"); the test measures the space between knees and ankles.
 
 ## The view from the loft (build 23)
 Asked for by the owner: "improve the view from Skyline loft". `skyline.gd` builds a city of its own around the loft: towers with lit rooms, streets with

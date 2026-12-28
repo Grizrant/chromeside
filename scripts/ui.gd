@@ -551,7 +551,7 @@ func _wrap(l: Label) -> Label:
 func _draw_sheet() -> void:
 	var d: Dictionary = builder.call()
 	# beside the two people talking, instead of on top of them
-	var talking: bool = main.scenes.other != null or main.scenes.stage.get("kind", "") == "wardrobe"
+	var talking: bool = main.scenes.other != null or main.scenes.stage.get("kind", "") in ["wardrobe", "table"]
 	_center.anchor_left = 0.5 if talking else 0.0
 	veil.color.a = 0.12 if talking else 0.55
 	_clear()
@@ -600,7 +600,8 @@ func _run(a: Dictionary) -> void:
 func show_game(g) -> void:
 	builder = Callable()
 	_clear()
-	main.scenes.part(false)
+	if not g.get("table"):
+		main.scenes.part(false)
 	_center.anchor_left = 0.5 if g.aside else 0.0
 	veil.color.a = 0.1 if g.aside else 0.55
 	veil.visible = true

@@ -76,8 +76,15 @@ var _t := 0.0
 const SHEET := "9a9488"
 const Quilt := preload("res://scripts/quilt.gd")
 const Pool := preload("res://scripts/pool.gd")
+const Tables := preload("res://scripts/tables.gd")
 ## A bed that is not in the room itself, for places that rent them out. Described like the stage of a bed (see _sleeper).
 var cabin := {}
+## The gambling tables: name -> {type, at, crew, node}. What lies on them is made anew for every game.
+var tables := {}
+## The one-armed bandits, and the one that somebody else plays: {slot, node, wait}.
+var slots: Array = []
+var _regular := {}
+var _strip: Texture2D
 ## Where the player and a friend sit on an evening out (see _booth), or empty.
 var booth := {}
 var _shadows := 0
@@ -220,6 +227,9 @@ func update(dt: float, player: Node3D, busy: Node3D = null) -> void:
 				n.go(SPOT + way_out)
 			n.animate(dt, n.walk_on(dt))
 			continue
+		if p.has("dealing"):
+			n.animate(dt, n.walk_on(dt))
+			continue
 		if n == busy or p.has("guest"): # acting something out with the player
 			n.animate(dt, n.walk_on(dt))
 			continue
@@ -273,6 +283,8 @@ func update(dt: float, player: Node3D, busy: Node3D = null) -> void:
 			f.node.rotation.y = lerp_angle(f.node.rotation.y, atan2(way.x, way.z), 1.0 - exp(-dt * 6.0))
 		f.node.position = at
 		f.node.get_child(1).rotation.y = 0.5 * sin(_t * 7.0 + f.late)
+	if _regular:
+		_play_on(dt)
 	if _platter and music:
 		_platter.rotate_y(dt * 3.5)
 	for s in _spin:
@@ -2188,18 +2200,11 @@ func _bones() -> void:
 	kit.put(M.cylinder(1.58, 1.58, 0.02, 40), felt, t.translated_local(Vector3(0, 1.39, 0)), Kit.STRUCTURE)
 	kit.put(M.cylinder(0.3, 0.6, 1.25, 20), kit.dark, t.translated_local(Vector3(0, 0.62, 0)), Kit.STRUCTURE)
 	_solid(-4.6, -3.4, 3.2, 3.2, 1.4)
-	for k in 7:
-		var a := -0.9 + k * 0.3
-		var up := k % 3 != 1
-		kit.box(Vector3(0.3, 0.012, 0.42), _paint("b8b0a0", 0.8) if up else _paint("3a2a7a", 0.6), t * Transform3D(Basis(Vector3.UP, -a), Vector3(sin(a) * 1.05, 1.408 + 0.001 * k, cos(a) * 0.95)))
-		if up:
-			kit.box(Vector3(0.09, 0.004, 0.09), _paint("c4163a" if k % 2 else "1c1830", 0.7), t * Transform3D(Basis(Vector3.UP, -a + PI / 4), Vector3(sin(a) * 1.05, 1.418 + 0.001 * k, cos(a) * 0.95)))
-	for c in [[-0.9, -0.3, 6], [-0.6, -0.55, 4], [0.7, -0.4, 7], [0.95, 0.0, 3]]:
-		for n in c[2]:
-			kit.put(M.cylinder(0.09, 0.09, 0.03, 14), _paint(["d02034", "efe8d8", "2a6ac0"][(n + c[2]) % 3], 0.4), t.translated_local(Vector3(c[0], 1.42 + n * 0.032, c[1])), Kit.LITTER)
 	_person("crowd_c", -4.6, -5.8, 0.0, Color("241c28"))
+	_gamble("cards", Tables.Felt, t, 1)
 	_pendant(-4.6, 3.3, -3.4, Color("ffd8a0"), 1.15, 6.0)
 	_station(-4.6, -1.0, "Play twenty-one", ["Twenty-one"])
+	stations[-1].stage = {"kind": "table", "table": "cards"}
 	# liar's dice, with the twins
 	t = _at(4.8, 0, -3.6)
 	kit.put(M.cylinder(1.2, 1.2, 0.12, 8), wood, t.translated_local(Vector3(0, 1.3, 0)), Kit.STRUCTURE)
@@ -2207,38 +2212,34 @@ func _bones() -> void:
 	kit.bar(Vector3(4.8, 0, -3.6), Vector3(4.8, 1.25, -3.6), 0.16, kit.dark, Kit.STRUCTURE, 10)
 	_solid(4.8, -3.6, 2.2, 2.2, 1.4)
 	for s in [-1.0, 1.0]:
-		kit.put(M.cylinder(0.2, 0.26, 0.42, 20), _paint("2a1a14", 0.6), t.translated_local(Vector3(s * 0.55, 1.6, -0.35)), Kit.STRUCTURE)
 		_person("crowd_g", 4.8 + s * 0.8, -5.6, -s * 0.12, Color("5a1a2a"))
-	for k in 5:
-		var die := t * Transform3D(Basis(Vector3.UP, k * 1.3), Vector3(-0.4 + k * 0.2, 1.385, 0.45 + 0.1 * (k % 2)))
-		kit.put(M.rounded_box(0.13, 0.13, 0.13, 0.03, 0.015), _paint("f0ebdf", 0.3), die, Kit.LITTER)
-		kit.put(M.sphere(0.018), _paint("c4163a"), die.translated_local(Vector3(0, 0.13, 0)), Kit.LITTER)
+	_gamble("liar", Tables.Dice, t, 2)
 	_pendant(4.8, 3.3, -3.6, Color("ffb070"), 1.1, 5.5)
 	_station(4.8, -1.4, "Play liar's dice", ["Liar"])
+	stations[-1].stage = {"kind": "table", "table": "liar"}
 	# three cups on a crate
 	_crate(-5.6, 2.2, 1.35)
-	for k in 3:
-		kit.put(M.cylinder(0.11, 0.15, 0.3, 18), kit.steel, _at(-5.6 + (k - 1) * 0.4, 1.5, 2.3), Kit.STRUCTURE)
-	kit.put(M.sphere(0.06), _paint("e02030", 0.3), _at(-5.25, 1.41, 2.65))
 	_person(_anyone(), -7.0, 2.2, PI / 2, Color("6e6a28"))
+	_gamble("cups", Tables.Shells, _at(-5.6, 0, 2.2, PI / 2), 1)
 	_pendant(-5.6, 3.2, 2.2, Color("ffe0b0"), 0.85, 5.0)
 	_station(-3.7, 2.2, "Watch the cups", ["Three cups"])
+	stations[-1].stage = {"kind": "table", "table": "cups"}
 	# the rats, in a ring of old boards
 	var mid := Vector3(4.6, 0, 3.0)
 	kit.put(M.cylinder(1.9, 1.9, 0.5, 36), _paint("5a4a34", 0.95), Transform3D(Basis.from_scale(Vector3(1.25, 1, 0.8)), mid + Vector3(0, 0.45, 0)), Kit.STRUCTURE)
-	kit.put(M.cylinder(0.95, 1.0, 0.36, 28), _paint("4a2c1a", 0.7), Transform3D(Basis.from_scale(Vector3(1.4, 1, 0.75)), mid + Vector3(0, 0.86, 0)), Kit.STRUCTURE)
+	kit.put(M.cylinder(0.95, 1.0, 0.36, 28), _paint("4a2c1a", 0.7), Transform3D(Basis.from_scale(Vector3(1.3, 1, 0.62)), mid + Vector3(0, 0.82, 0)), Kit.STRUCTURE)
 	for k in 28:
 		var a := TAU * k / 28.0
 		var at := mid + Vector3(cos(a) * 2.42, 0.5, sin(a) * 1.56)
 		kit.box(Vector3(0.08, 1.0, 0.46), wood if k % 3 else kit.rusty, Transform3D(Basis(Vector3.UP, -atan2(sin(a) * 2.42, cos(a) * 1.56)), at), Kit.STRUCTURE)
-	for k in 5:
-		_rat(["b0a89c", "c87a5a", "7a8ac0", "8ab07a", "c090b8"][k], mid + Vector3(0, 0.78, 0), Vector2(1.62 + 0.09 * k, 0.94 + 0.09 * k), 1.5 + 0.13 * ((k * 3) % 5), k * 1.1)
-	kit.box(Vector3(0.05, 0.02, 0.6), kit.glow(Color("f0ebdf"), 1.0), _at(mid.x, 0.71, mid.z + 1.15), Kit.LITTER)
+	_gamble("rats", Tables.Ring, _at(mid.x, 0, mid.z), 0)
+	kit.box(Vector3(0.05, 0.02, 0.86), kit.glow(Color("f0ebdf"), 1.0), _at(mid.x, 0.712, mid.z + 1.14), Kit.LITTER)
 	_solid(mid.x, mid.z, 4.9, 3.2, 1.0)
-	_person("crowd_h", mid.x + 0.4, mid.z - 2.2, 0.0, Color("383c50"))
-	_person(_anyone(), mid.x + 1.6, mid.z + 2.3, PI, _coat())
+	_person("crowd_h", mid.x + 0.5, mid.z - 2.2, 0.0, Color("383c50"))
+	_person(_anyone(), mid.x - 1.0, mid.z - 2.2, 0.1, _coat())
 	_pendant(4.6, 3.2, 3.0, Color("ffc890"), 1.05, 5.5)
 	_station(1.4, 3.2, "Bet on the rats", ["Bet on"])
+	stations[-1].stage = {"kind": "table", "table": "rats"}
 	var board := _wall(3).translated_local(Vector3(3.0, 2.7, 0.06)) # today's odds in chalk
 	kit.box(Vector3(2.8, 1.7, 0.08), _paint("1a221e", 0.95), board, Kit.STRUCTURE)
 	for k in 5:
@@ -2263,20 +2264,38 @@ func _bones() -> void:
 	for x in [-4.6, 4.8]: # nobody has opened a window in here, because there is none
 		kit.steam(Vector3(x, 2.6, -3.5), 1.6)
 
-## One that runs round and round, for practice.
-func _rat(c: String, middle: Vector3, wide: Vector2, pace: float, late: float) -> void:
-	var rat := Node3D.new()
-	add_child(rat)
-	var coat := M.pbr(Color(c), 0.95)
-	M.add(rat, M.sphere(1.0), coat, Vector3.ZERO, false).scale = Vector3(0.085, 0.085, 0.17)
-	M.add(rat, M.sphere(1.0), coat, Vector3(0, 0.02, 0.18), false).scale = Vector3(0.055, 0.055, 0.09)
-	for s in [-1.0, 1.0]:
-		M.add(rat, M.sphere(0.028), M.pbr(Color(c).lightened(0.3), 0.9), Vector3(s * 0.045, 0.075, 0.14), false)
-	var tail := Node3D.new()
-	tail.position.z = -0.15
-	rat.add_child(tail)
-	M.add(tail, M.capsule(0.011, 0.3), M.pbr(Color("c88a88"), 0.8), Vector3(0, -0.03, -0.14), false).rotation.x = PI / 2
-	_koi.append({"node": rat, "middle": middle, "wide": wide, "pace": pace, "late": late, "food": Vector3.ZERO})
+func _gamble(key: String, type: GDScript, at: Transform3D, crew: int) -> void:
+	tables[key] = {"type": type, "at": at, "crew": _people.slice(_people.size() - crew), "node": null}
+	fresh_table(key)
+
+## Clears a table and sets it up again as it was. Whatever still moved there stops with it.
+func fresh_table(key: String) -> Node3D:
+	var t: Dictionary = tables[key]
+	if t.node:
+		remove_child(t.node)
+		t.node.queue_free()
+	t.node = t.type.new()
+	t.node.set_meta("font", kit.font)
+	t.node.crew = t.crew.map(func(p): return p.node)
+	t.node.transform = t.at
+	add_child(t.node)
+	return t.node
+
+## The player steps up, and the people behind the table turn to the game.
+func join_table(key: String, main) -> Node3D:
+	for p in tables[key].crew:
+		p.dealing = true
+	var node := fresh_table(key)
+	node.open(main)
+	return node
+
+## The game is over and the people behind the table go back to waiting.
+func close_table(key: String) -> void:
+	tables[key].node.shut()
+	fresh_table(key)
+	for p in tables[key].crew:
+		p.erase("dealing")
+		p.met = false
 
 # ---------- businesses to own (business.gd) ----------
 const BUY := ["Buy the place", "Go through"]
@@ -2355,6 +2374,16 @@ func _casino() -> void:
 	var gold := kit.worn(Color("c89a3a"), 0.26, 0.85, 0.0)
 	var lamp := kit.glow(Color("ffd890"), 3.4)
 	var spots := []
+	var paper := SubViewport.new()
+	paper.size = Vector2i(256, 2048)
+	paper.disable_3d = true
+	paper.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(paper)
+	var ink := Tables.Strip.new()
+	ink.font = kit.font
+	ink.size = Vector2(256, 2048)
+	paper.add_child(ink)
+	_strip = paper.get_texture()
 	for k in 5:
 		spots.append([-8.1, -4.6 + k * 1.85, PI / 2])
 	for k in 4:
@@ -2363,22 +2392,18 @@ func _casino() -> void:
 		var f := _at(spots[s][0], 0, spots[s][1], spots[s][2])
 		kit.put(M.rounded_box(1.35, 1.35, 1.1, 0.12, 0.06), _paint("7a1422", 0.3), f, Kit.STRUCTURE)
 		kit.put(M.rounded_box(1.35, 1.55, 0.85, 0.3, 0.08), gold, f.translated_local(Vector3(0, 1.35, -0.1)), Kit.STRUCTURE)
-		kit.box(Vector3(1.05, 0.62, 0.05), _paint("a89e8c", 0.6), f.translated_local(Vector3(0, 2.15, 0.33)), Kit.STRUCTURE)
-		for r in 3:
-			var seven: bool = (s * 7 + r * 5) % 3 != 0
-			if seven:
-				kit.text("7", 0.46, _paint("b4061a", 0.5), f.translated_local(Vector3((r - 1) * 0.34, 2.15, 0.37)))
-			else:
-				kit.put(M.sphere(0.12), kit.glow(Color("ffb020"), 1.2), f.translated_local(Vector3((r - 1) * 0.34, 2.15, 0.36)), Kit.GLOW)
-		kit.box(Vector3(1.0, 0.24, 0.05), kit.glow(accent, 1.8), f.translated_local(Vector3(0, 2.66, 0.33)), Kit.GLOW)
 		kit.box(Vector3(1.2, 0.07, 0.4), kit.steel, f.translated_local(Vector3(0, 1.42, 0.55)), Kit.STRUCTURE)
-		for b in 7:
-			kit.put(M.sphere(0.05), lamp, f.translated_local(Vector3(-0.6 + b * 0.2, 2.98, 0.2)), Kit.GLOW)
-		kit.bar(f * Vector3(0.74, 1.7, 0.1), f * Vector3(0.82, 2.45, 0.28), 0.03, kit.steel)
-		kit.put(M.sphere(0.09), kit.glow(Color("ff3040"), 1.0), f.translated_local(Vector3(0.82, 2.5, 0.3)), Kit.GLOW)
+		kit.box(Vector3(1.2, 0.09, 0.03), kit.steel, f.translated_local(Vector3(0, 1.49, 0.75)), Kit.STRUCTURE)
+		var one := Tables.Slot.new()
+		add_child(one)
+		one.transform = f
+		one.build(_strip, accent)
+		slots.append(one)
 		_solid_at(f, 1.4, 1.2, 3.0)
-	_station(-1.9, -4.0, "Try your luck", ["Pull the lever"])
-	stations[-1].stage = {"kind": "solo", "look": SPOT + Vector3(-1.9, 0, -6.1), "stand": SPOT + Vector3(-1.9, 0, -4.85)}
+	for k in 4: # those along the back wall are free
+		var x: float = spots[5 + k][0]
+		_station(x, -4.3, "Try your luck", ["Pull the lever"])
+		stations[-1].stage = {"kind": "solo", "look": SPOT + Vector3(x, 0, -6.1), "stand": SPOT + Vector3(x + 0.45, 0, -4.88), "slot": 5 + k}
 	# roulette
 	var mid := Vector3(-1.6, 0, 0.4)
 	kit.put(M.rounded_box(5.4, 0.24, 2.7, 0.9, 0.06), _paint("5a2c1c", 0.3), _at(mid.x, 1.18, mid.z), Kit.STRUCTURE)
@@ -2405,7 +2430,8 @@ func _casino() -> void:
 	_spin.append({"node": wheel, "speed": 1.7})
 	_person("crowd_b", mid.x, mid.z - 2.1, 0.0, Color("7a1a24"))
 	_person(_anyone(), mid.x + 1.2, mid.z + 2.0, PI, _coat())
-	_person(_anyone(), -6.4, -2.7, -PI / 2, _coat())
+	_person(_anyone(), -6.75, -2.98, -PI / 2, _coat())
+	_regular = {"slot": slots[1], "who": _people[-1], "wait": 2.5}
 	# the cage
 	_counter(6.4, -3.4, 4.4, gold, _paint("5a1420"))
 	for k in 7:
@@ -2429,6 +2455,22 @@ func _casino() -> void:
 		kit.bar(Vector3(x, 4.6, 0.6), Vector3(x, size.y, 0.6), 0.03, gold)
 		_lamp(x, 3.8, 0.6, Color("ffcf90"), 2.0, 9.0)
 	_lamp(-2.0, 3.6, -4.4, Color("ff9070"), 1.2, 6.0)
+
+## Somebody has been at the same machine since Tuesday.
+func _play_on(dt: float) -> void:
+	_regular.wait -= dt
+	if _regular.wait > 0.0:
+		return
+	_regular.wait = randf_range(8.0, 13.0)
+	var who: Node3D = _regular.who.node
+	var slot: Node3D = _regular.slot
+	if _regular.who.met or slot.party > 0.0: # not while the player is looking
+		return
+	slot.clear()
+	await slot.pull(who)
+	await slot.pause(slot.spin(Tables.Slot.faces(randf() < 1.0 / 7.0)) + 0.3)
+	if slot.is_winner():
+		slot.jackpot(12)
 
 func _water() -> void:
 	var clean := Color("5ac8ff")

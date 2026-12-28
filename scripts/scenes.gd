@@ -23,7 +23,7 @@ const FOR := {
 	"Light incense": ["incense"], "Work the room": ["mingle"], "Take a night course": ["ask"],
 	"Order a cocktail": ["drink", "glass"], "Rent a quiet room": ["rent", "180"], "Sing with strangers": ["mingle"], "Share a pot of soup": ["tea", "cup"],
 	"Short run": ["buy", "parcel"], "Cross-town run": ["buy", "parcel"], "Long haul": ["buy", "parcel"], "Buy the loft": ["deal", "card"], "Buy the place": ["deal", "card"],
-	"Say a few words on air": ["chat"], "Pull the lever": ["arcade"], "Drink a glass of clean water": ["drink", "water"], "Take tea under the moon": ["tea", "cup"],
+	"Say a few words on air": ["chat"], "Pull the lever": ["slot"], "Drink a glass of clean water": ["drink", "water"], "Take tea under the moon": ["tea", "cup"],
 	"Dream for an hour": ["sleep", "60"], "Drink warm honey milk": ["drink", "cup"], "Watch a pour": ["behold"], "Eat a grilled skewer": ["meal", "snack"],
 	 "Reflex legs": ["implant"],
 	"Take up the golden ladle": ["ordain", "ladle"], "Give the daily sermon": ["sermon", "ladle"], "Look for followers": ["seek"], "Serve free noodles": ["feast", "bowl"],
@@ -133,6 +133,8 @@ func part(wave := true) -> void:
 	var sat: bool = stage.get("kind", "") == "booth"
 	if sat:
 		_get_up()
+	elif stage.get("kind", "") == "table" and main.room:
+		main.room.close_table(stage.table)
 	stage = {}
 	_shot = []
 	_zoom = 1.0
@@ -1422,6 +1424,46 @@ func _arcade(_thing_: String, _line: String) -> void:
 	await _for(0.3)
 	_shot = []
 
+## The lever, the reels, and what they stop on. venues.gd has drawn it already.
+func _slot(_thing_: String, _line: String) -> void:
+	var me: Node3D = main.player
+	var slot: Node3D = main.room.slots[stage.slot]
+	var f: Transform3D = slot.global_transform
+	var faces: Array = main.venues.draw_lever()
+	slot.audio = main.audio
+	slot.clear()
+	me.go(stage.stand)
+	_face_stage()
+	_shot = [f * Vector3(-1.75, 2.75, 2.9), f * Vector3(0.15, 2.0, 0.3)]
+	await _until_there()
+	await _for(0.2)
+	if _skip:
+		slot.hurry(faces)
+		return
+	slot.pull(me)
+	await _for(1.0)
+	if _skip:
+		slot.hurry(faces)
+		return
+	_shot = [f * Vector3(-0.5, 2.5, 1.45), f * Vector3(0.05, 2.13, 0.4)]
+	var left: float = slot.spin(faces) + 0.25
+	await _for(left)
+	if _skip:
+		slot.hurry(faces)
+		return
+	if faces == [0, 0, 0]:
+		main.audio.tap("win")
+		slot.jackpot()
+		await _for(1.1)
+		_shot = [f * Vector3(-2.0, 2.3, 2.3), f * Vector3(0.1, 1.9, 0.6)]
+		me.act("Cheer")
+		await _for(2.0)
+	else:
+		me.act("Look around", 1.3)
+		await _for(0.9)
+	me.act("")
+	await _for(0.2)
+
 func _wash(_thing_: String, _line: String) -> void:
 	var me: Node3D = main.player
 	me.go(stage.stand)
@@ -2417,7 +2459,7 @@ func shoot(cam: Camera3D, dt: float) -> void:
 
 ## Whether the camera is on the player alone.
 func _alone() -> bool:
-	return not _shot.is_empty() or stage.get("kind", "") == "wardrobe"
+	return not _shot.is_empty() or stage.get("kind", "") in ["wardrobe", "table"]
 
 func _shoot_alone(cam: Camera3D, dt: float) -> void:
 	_mix = move_toward(_mix, 1.0, dt * 1.8)
@@ -2432,6 +2474,13 @@ func _shoot_alone(cam: Camera3D, dt: float) -> void:
 			var aside: Vector3 = (at - spot).cross(Vector3.UP).normalized() * 1.2
 			spot += aside
 			at += aside
+	elif stage.kind == "table": # down on the table, over the player's hands
+		var table: Node3D = main.room.tables[stage.table].node
+		spot = table.to_global(table.cam[0])
+		at = table.to_global(table.cam[1])
+		var beside: Vector3 = table.global_basis.x * spot.distance_to(at) * 0.42
+		spot += beside
+		at += beside
 	else: # the wardrobe behind the player, from out in the room
 		var out: Vector3 = stage.at.basis.z
 		at = stage.stand + Vector3(0, 1.6, 0)

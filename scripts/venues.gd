@@ -135,6 +135,7 @@ func room(key: String) -> Dictionary:
 		_act("Light incense", "Calm", 0 if st.friend("sora") else 5, 20, {"fun": 20 if st.friend("sora") else 10, "social": 4}, "The smoke curls. The robot's eyes flicker, or it was the candles.")]}
 
 # ---------- the Loaded Die ----------
+const Tables := preload("res://scripts/tables.gd")
 const TABLES := {
 	"cards": ["Twenty-one", "Even money, or 3 to 2 for an ace and a ten"], "liar": ["Liar's dice", "A win pays 1.9 times the stake"],
 	"cups": ["Three cups", "1.2 to 5 times the stake, if your eyes are quick"], "rats": ["Bet on the rats", "2.5 to 11 times the stake"]}
@@ -196,10 +197,20 @@ func _buy_business(key: String) -> String:
 ## One in seven pulls pays, so the house keeps a little of every stake.
 func _lever(cost: int, mins: float, fx: Dictionary) -> String:
 	_do(cost, mins, fx, "", false)
-	if randf() < 1.0 / 7.0:
+	var faces := _drawn if _drawn else draw_lever()
+	_drawn = []
+	if faces == [0, 0, 0]:
 		st.s.cr += 120
 		return "Seven. Seven. Seven. The machine coughs up 120¢, and a bell tells everybody."
-	return ["Seven, seven, lemon.", "Cherry, bell, somebody's thumbprint.", "Seven, seven, almost."].pick_random()
+	var said := ", ".join(faces.map(func(i): return Tables.Strip.NAMES[i])).capitalize().to_lower()
+	return "%s. %s" % [said.left(1).to_upper() + said.substr(1), "Almost." if faces[0] == 0 and faces[1] == 0 else ["Nothing.", "The machine says thank you.", "Somebody must have won here once.", "It was close, says the machine."].pick_random()]
+
+var _drawn := []
+
+## Decides what the reels will show, before they turn. The owner of the place always sees three sevens, and gets nothing for it.
+func draw_lever() -> Array:
+	_drawn = Tables.Slot.faces(st.owns("casino") or randf() < 1.0 / 7.0)
+	return _drawn
 
 ## All the businesses, those the player owns and those still for sale, with district, price and income.
 func holdings() -> Dictionary:

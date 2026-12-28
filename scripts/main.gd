@@ -234,7 +234,7 @@ func quit_game() -> void:
 		for p in find_children("*", kind, true, false):
 			p.stop()
 	set_process(false)
-	await get_tree().create_timer(0.1).timeout
+	await get_tree().create_timer(0.3).timeout
 	get_tree().quit()
 
 func save() -> void:
@@ -538,6 +538,8 @@ func interact() -> void:
 			scenes.stage = near.station.stage
 			if scenes.stage.kind == "wardrobe":
 				scenes.pose()
+			elif scenes.stage.kind == "table":
+				room.join_table(scenes.stage.table, self)
 			ui.open_sheet(venues.wardrobe if scenes.stage.kind == "wardrobe" else menu)
 		elif server and menu.call().acts.any(func(a): return a.has("scene")):
 			_talk_to(server, {}, menu)

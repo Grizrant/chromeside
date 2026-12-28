@@ -11,6 +11,8 @@ class Bet extends Games.Game:
 	var stake := 0
 	## What is coming to the player once it is decided and only has to be shown, or -1.
 	var owed := -1
+	## The table in the room that acts it all out (tables.gd). Without one the game is drawn in its panel.
+	var table: Node3D
 
 	func setup() -> void:
 		back = "bones"
@@ -21,6 +23,13 @@ class Bet extends Games.Game:
 
 	func lay() -> void:
 		pass
+
+	## Time to see what happened: at the table, or only a moment.
+	func _show_end(pays: int, seconds: float) -> void:
+		if table:
+			await table.finish(pays, stake)
+		elif is_inside_tree():
+			await get_tree().create_timer(seconds).timeout
 
 	## Pays out `pays`, stake included.
 	func settle(head: String, text: String, pays: int) -> void:
@@ -107,8 +116,10 @@ class Cards extends Bet:
 	var felt: Felt
 	var more: Button
 	var twice: Button
+	var stay: Button
+	var sums: Label
 	var wait := 0.0 # until the house takes its next card
-	var turn := "you"
+	var turn := "you" # you, house, over, or deal while a card is on its way
 
 	func lay() -> void:
 		title = "Twenty-one"
@@ -119,18 +130,36 @@ class Cards extends Bet:
 		felt.font = font()
 		felt.custom_minimum_size = Vector2(0, 280)
 		add_child(felt)
+		sums = Label.new()
+		sums.add_theme_font_size_override("font_size", 26)
+		add_child(sums)
+		felt.visible = table == null
+		sums.visible = table != null
 		var g := grid(3)
 		more = btn("1  Another card", hit, g)
-		btn("2  Stand", stand, g)
+		stay = btn("2  Stand", stand, g)
 		twice = btn("3  Double (%d¢ more)" % stake, double, g)
 		add_child(status)
 		for i in 2:
 			for h in 2:
 				felt.hands[h].append(deck.pop_back())
-		twice.disabled = st.s.cr < stake
+		if table:
+			turn = "deal"
+			status.text = "%d¢ on the table" % stake
+			_buttons()
+			await table.start(felt.hands, stake)
+			if over:
+				return
+			turn = "you"
 		_show()
 		if worth(felt.hands[1]) == 21:
 			felt.covered = false
+			turn = "deal"
+			_buttons()
+			if table:
+				await table.uncover()
+				if over:
+					return
 			_show()
 			if worth(felt.hands[0]) == 21:
 				_after("Two of a kind", "Twenty-one against twenty-one.", stake)
@@ -148,14 +177,29 @@ class Cards extends Bet:
 	func _show() -> void:
 		felt.sums = [str(worth(felt.hands[0])) if not felt.covered else "%d + ?" % worth(felt.hands[0].slice(0, 1)), str(worth(felt.hands[1]))]
 		felt.queue_redraw()
+		sums.text = "You  %s        House  %s" % [felt.sums[1], felt.sums[0]]
 		status.text = "%d¢ on the table" % stake
+		_buttons()
+
+	func _buttons() -> void:
+		more.disabled = turn != "you"
+		stay.disabled = turn != "you"
+		twice.disabled = turn != "you" or st.s.cr < stake or felt.hands[1].size() > 2
 
 	func hit() -> void:
 		if over or turn != "you":
 			return
 		felt.hands[1].append(deck.pop_back())
-		twice.disabled = true
-		main.audio.beep(520, 0.05)
+		if table:
+			turn = "deal"
+			_buttons()
+			await table.knock()
+			await table.deal(1, felt.hands[1][-1], felt.hands[1].size())
+			if over:
+				return
+			turn = "you"
+		else:
+			main.audio.beep(520, 0.05)
 		_show()
 		if worth(felt.hands[1]) > 21:
 			_after("Too many", "%d. The dealer does not even smile." % worth(felt.hands[1]), 0)
@@ -168,13 +212,26 @@ class Cards extends Bet:
 		st.s.cr -= stake
 		stake *= 2
 		main.ui.refresh()
-		hit()
+		if table:
+			turn = "deal"
+			_buttons()
+			await table.more(stake / 2)
+			if over:
+				return
+			turn = "you"
+		await hit()
 		if turn == "you":
 			stand()
 
 	func stand() -> void:
 		if over or turn != "you":
 			return
+		if table:
+			turn = "deal"
+			_buttons()
+			await table.reveal()
+			if over:
+				return
 		turn = "house"
 		felt.covered = false
 		wait = 0.7
@@ -193,7 +250,14 @@ class Cards extends Bet:
 		var h := worth(felt.hands[0])
 		if h < 17:
 			felt.hands[0].append(deck.pop_back())
-			main.audio.beep(420, 0.05)
+			if table:
+				turn = "deal"
+				await table.deal(0, felt.hands[0][-1], felt.hands[0].size())
+				if over:
+					return
+				turn = "house"
+			else:
+				main.audio.beep(420, 0.05)
 			_show()
 			return
 		var y := worth(felt.hands[1])
@@ -211,8 +275,8 @@ class Cards extends Bet:
 		turn = "over"
 		owed = pays
 		status.text = "%s  %s" % [head + ".", text]
-		if is_inside_tree():
-			await get_tree().create_timer(1.3).timeout
+		_buttons()
+		await _show_end(pays, 1.3)
 		if not over: # they may have left meanwhile
 			settle(head, text, pays)
 
@@ -286,6 +350,7 @@ class Liar extends Bet:
 			tray.theirs.append(randi_range(1, 6))
 		tray.mine.sort()
 		add_child(tray)
+		tray.visible = table == null
 		add_child(status)
 		knobs = Label.new()
 		knobs.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -299,6 +364,17 @@ class Liar extends Bet:
 		var h := grid(2)
 		say = btn("Space  Say it", raise, h)
 		call_ = btn("L  \"Liar!\"", challenge.bind("you"), h)
+		if table:
+			turn = "deal"
+			status.text = "%d¢ on the table." % stake
+			_knobs()
+			for i in 5:
+				table.dice[0][i].set_meta("n", tray.theirs[i])
+				table.dice[1][i].set_meta("n", tray.mine[i])
+			await table.start(tray.theirs, tray.mine, stake)
+			if over:
+				return
+			turn = "you"
 		if randf() < 0.5:
 			turn = "them"
 			wait = 0.8
@@ -332,6 +408,9 @@ class Liar extends Bet:
 		wait = 1.0
 		main.audio.beep(520, 0.06)
 		status.text = "You say: at least %s. The twins look at each other." % _words(bid)
+		if table:
+			wait = 1.6
+			table.bid(true)
 		_knobs()
 
 	func _process(dt: float) -> void:
@@ -372,6 +451,8 @@ class Liar extends Bet:
 		want = [bid[0], bid[1] + 1] if bid[1] < 6 else [mini(bid[0] + 1, 10), 1]
 		main.audio.beep(340, 0.08)
 		status.text = "The twins say: at least %s." % _words(bid)
+		if table:
+			table.bid(false)
 		_knobs()
 
 	func challenge(who: String) -> void:
@@ -386,10 +467,14 @@ class Liar extends Bet:
 		var honest: bool = there >= bid[0]
 		var won := honest == (by == "you")
 		var text := "%s called %s. There %s %s." % ["You" if who == "you" else "The twins", _words(bid), "is" if there == 1 else "are", _words([there, bid[1]])]
-		status.text = text
 		owed = int(stake * PAYS) if won else 0
-		if is_inside_tree():
-			await get_tree().create_timer(2.4).timeout
+		if table:
+			status.text = "%s: \"Liar!\"" % ("You" if who == "you" else "The twins")
+			await table.call_out(who == "you", bid[1])
+			if over:
+				return
+		status.text = text
+		await _show_end(owed, 2.4)
 		if not over:
 			settle("They pay" if won else "Caught out", text, int(stake * PAYS) if won else 0)
 
@@ -461,6 +546,9 @@ class Cups extends Bet:
 		crate.custom_minimum_size = Vector2(0, 230)
 		crate.ball = randi() % 3
 		add_child(crate)
+		crate.visible = table == null
+		if table:
+			table.start(stake)
 		add_child(status)
 		var g := grid(3)
 		for i in 3:
@@ -519,6 +607,19 @@ class Cups extends Bet:
 				if t > 1.5:
 					_judge()
 		crate.queue_redraw()
+		if table:
+			table.sync(crate.at, crate.ahead, crate.up, crate.ball, _held())
+
+	## The cups under the hands of the man behind the crate.
+	func _held() -> Array:
+		match phase:
+			"show":
+				return [crate.ball]
+			"mix":
+				return pair
+			"reveal":
+				return [crate.pick if t < 0.6 else crate.ball] if t > 0.05 else []
+		return []
 
 	func _swap() -> void:
 		t = 0.0
@@ -538,23 +639,43 @@ class Cups extends Bet:
 		t = 0.0
 		owed = pile(round_ + 1) if crate.pick == crate.ball else 0
 		_buttons()
+		if table:
+			table.point(place)
+			t = -0.5 # the finger first, then the cup
 
 	func _judge() -> void:
 		if crate.pick != crate.ball:
+			phase = "over"
+			status.text = "Nothing under it but a ring of dust."
+			await _show_end(0, 0.0)
+			if over:
+				return
 			settle("Empty", "Nothing under it but a ring of dust.", 0)
 			return
 		round_ += 1
 		main.audio.beep(760 + 60 * round_, 0.12)
 		if round_ == LADDER.size():
+			phase = "over"
+			await _show_end(pile(round_), 0.0)
+			if over:
+				return
 			settle("Five out of five", "He folds up the crate and says he has to see a man about a boat.", pile(round_))
 			return
 		phase = "choose"
+		if table:
+			table.grow(round_ + 1)
 		_buttons()
 		crate.up = [0.0, 0.0, 0.0]
 		status.text = "Found it. %d¢ are yours. The next round is for %d¢, and it is faster." % [pile(round_), pile(round_ + 1)]
 
 	func cash() -> void:
 		if over or phase != "choose":
+			return
+		owed = pile(round_)
+		phase = "over"
+		_buttons()
+		await _show_end(owed, 0.0)
+		if over:
 			return
 		settle("Quick eyes", "You found it %s." % ["once", "twice", "three times", "four times"][round_ - 1], pile(round_))
 
@@ -625,11 +746,12 @@ class Rats extends Bet:
 	var track: Track
 	var t := -1.0
 	var winner := 0
+	var told := false
 	var bets: Array[Button] = []
 
 	func lay() -> void:
 		title = "The rats"
-		how = "Five rats, one tunnel, and a biscuit at the far end. The number behind a name is what a win pays for every credit."
+		how = "Five rats, %s. The number behind a name is what a win pays for every credit." % ("twice round the ring, and a biscuit behind the line" if table else "one tunnel, and a biscuit at the far end")
 		var names := NAMES.duplicate()
 		names.shuffle()
 		var form := range(5)
@@ -640,9 +762,14 @@ class Rats extends Bet:
 		for i in 5:
 			track.runners.append({"n": names[i], "c": COLOURS[i], "at": 0.0, "form": form[i], "wave": randf() * TAU, "ends": 0.0})
 		add_child(track)
+		track.visible = table == null
+		if table:
+			table.start(track.runners)
 		var g := grid(5)
 		for i in 5:
 			bets.append(btn("%d  %s\nx %s" % [i + 1, names[i], str(FORM[form[i]][1]).trim_suffix(".0")], choose.bind(i), g, Vector2(0, 64)))
+		for i in 5:
+			bets[i].add_theme_color_override("font_color", Color(COLOURS[i]).lightened(0.35))
 		add_child(status)
 		status.text = "%d¢ on the table. Who is it going to be?" % stake
 
@@ -658,6 +785,8 @@ class Rats extends Bet:
 			track.runners[k].ends = 6.6 if k == winner else 6.85 + randf() * 1.3 + FORM[track.runners[k].form][1] * 0.04
 		status.text = "And they are off! Your money is on %s." % track.runners[i].n
 		t = 0.0
+		if table:
+			table.choose(i, stake)
 		main.audio.beep(900, 0.2)
 
 	func _draw_winner() -> int:
@@ -672,6 +801,8 @@ class Rats extends Bet:
 
 	func _process(dt: float) -> void:
 		if over or t < 0.0:
+			if table and not over:
+				table.wait()
 			return
 		var before := int(t * 5.0)
 		t += dt
@@ -682,7 +813,13 @@ class Rats extends Bet:
 			var u := minf(t / r.ends, 1.0)
 			r.at = clampf(u + 0.075 * sin(u * TAU * 1.5 + r.wave) * sin(u * PI), 0.0, 1.0)
 		track.queue_redraw()
-		if t > 7.7:
+		if table:
+			table.sync(track.runners, dt)
+			if before / 5.0 < 6.6 and t >= 6.6 and not told:
+				told = true
+				table.finish(winner, owed > 0)
+				status.text = "%s is first over the line!" % track.runners[winner].n
+		if t > (9.2 if table else 7.7):
 			_finish()
 
 	func _finish() -> void:
@@ -709,4 +846,7 @@ class Rats extends Bet:
 static func create(what: String, main) -> Bet:
 	var g: Bet = {"cards": Cards, "liar": Liar, "cups": Cups, "rats": Rats}[what.get_slice(":", 0)].new(main)
 	g.stake = int(what.get_slice(":", 1))
+	if "scenes" in main and main.st.games_on() and main.scenes.stage.get("table", "") == what.get_slice(":", 0) and main.room:
+		g.table = main.room.join_table(what.get_slice(":", 0), main)
+		g.aside = true
 	return g

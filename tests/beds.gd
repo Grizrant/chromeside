@@ -2,9 +2,10 @@ extends "res://tests/tour.gd"
 ## Every bed the player sleeps in, with both bodies, on the back and on the side: head, hands and feet stay on the mattress, the
 ## head lies on the pillow, and nothing sinks in or hovers.
 ## godot --headless --fixed-fps 20 --path . res://tests/beds.tscn
-## Pictures: godot --fixed-fps 20 --path . res://tests/beds.tscn -- shots bed=home,loft look=female out=/tmp/x
+## Pictures: godot --fixed-fps 20 --path . res://tests/beds.tscn -- shots bed=home,loft look=female bare out=/tmp/x
 const BEDS := {"home": "home", "loft": "loft", "pod": "capsules", "sea": "hotel", "dream": "dream"}
 var bad := 0
+var bare := false
 
 func _run() -> void:
 	var beds: Array = BEDS.keys()
@@ -23,6 +24,8 @@ func _run() -> void:
 			DirAccess.make_dir_recursive_absolute(out)
 		elif a == "shots":
 			shots = true
+		elif a == "bare": # without the quilt
+			bare = true
 	RenderingServer.render_loop_enabled = false # needs --fixed-fps
 	await wait(2)
 	main.new_life()
@@ -65,6 +68,8 @@ func _try(what: String, shots: bool) -> void:
 			me.animate(0.05, 0.0)
 			bed.quilt.lie_over(me, middle, body.cover * me.scaled(), body.tucked, body.breath)
 		_check(me, at, bed, what + "-" + pose)
+		_legs(me, at, what + "-" + pose)
+		bed.quilt.visible = not bare
 		if shots:
 			var near := what.begins_with("pod")
 			for v in [["a", Vector3(1.0 if near else 1.8, 2.3, 1.0), Vector3(bed.side, 1.0, middle - 0.45)], ["b", Vector3(1.1 if near else 2.6, 1.6, middle - 0.9), Vector3(bed.side, 1.0, middle - 0.7)]]:
@@ -93,11 +98,39 @@ func _check(p: Node3D, at: Transform3D, bed: Dictionary, what: String) -> void:
 	if absf(head.get_center().x - bed.side) > 0.5 or absf(head.get_center().z - bed.pillow) > 0.25:
 		_fail("%s: the head lies beside the pillow, at %.2f, %.2f" % [what, head.get_center().x, head.get_center().z])
 
-## The room that each part of the body takes up, seen from the bed.
-func _where(p: Node3D, at: Transform3D) -> Dictionary:
+## The legs lie against each other from the knees down, and neither goes through the other.
+func _legs(p: Node3D, at: Transform3D, what: String) -> void:
 	var sk: Skeleton3D = p._skeleton
 	var inv := at.affine_inverse() * sk.global_transform
-	var out_ := {}
+	var where := func(bone: String) -> Vector3: return inv * sk.get_bone_global_pose(sk.find_bone(bone)).origin
+	for joint in {"Leg": "knees", "Foot": "ankles"}:
+		var l: Vector3 = where.call("Left" + joint)
+		var r: Vector3 = where.call("Right" + joint)
+		var across := (l - r).normalized()
+		var inner := [9.0, -9.0] # the innermost skin or cloth of the left leg, and of the right one
+		_skin(p, at, func(bone: String, v: Vector3) -> void:
+			if absf(v.z - (l.z + r.z) * 0.5) < 0.06:
+				if bone.begins_with("Left") and _part(bone) in ["legs", "feet"]:
+					inner[0] = minf(inner[0], across.dot(v - r))
+				elif bone.begins_with("Right") and _part(bone) in ["legs", "feet"]:
+					inner[1] = maxf(inner[1], across.dot(v - r)))
+		var gap: float = inner[0] - inner[1]
+		print("%s, %.2f m up: %.3f m between the %s, joints %.3f" % [what, l.y, gap, {"Leg": "knees", "Foot": "ankles"}[joint], l.distance_to(r)])
+		if gap > 0.06 or gap < -0.03:
+			_fail("%s: %.3f m between the %s" % [what, gap, {"Leg": "knees", "Foot": "ankles"}[joint]])
+
+## The room that each part of the body takes up, seen from the bed.
+func _where(p: Node3D, at: Transform3D) -> Dictionary:
+	var parts := {}
+	_skin(p, at, func(bone: String, v: Vector3) -> void:
+		var part := _part(bone)
+		parts[part] = parts[part].expand(v) if parts.has(part) else AABB(v, Vector3.ZERO))
+	return parts
+
+## Every fifth point of the body and its clothes, seen from the bed, with the bone that moves it most.
+func _skin(p: Node3D, at: Transform3D, each_point: Callable) -> void:
+	var sk: Skeleton3D = p._skeleton
+	var inv := at.affine_inverse() * sk.global_transform
 	for mesh: MeshInstance3D in p.find_children("*", "MeshInstance3D", true, false):
 		if mesh.skin == null or not mesh.is_visible_in_tree():
 			continue
@@ -106,7 +139,7 @@ func _where(p: Node3D, at: Transform3D) -> Dictionary:
 		for i in mesh.skin.get_bind_count():
 			var bone: String = mesh.skin.get_bind_name(i)
 			moves.append(inv * sk.get_bone_global_pose(sk.find_bone(bone)) * mesh.skin.get_bind_pose(i))
-			names.append(_part(bone))
+			names.append(bone)
 		for i in mesh.mesh.get_surface_count():
 			var m := mesh.get_surface_override_material(i)
 			if m is ShaderMaterial or m is BaseMaterial3D and m.albedo_color.a == 0.0: # hanging cloth lies under the quilt
@@ -124,9 +157,7 @@ func _where(p: Node3D, at: Transform3D) -> Dictionary:
 						to += weights[e] * (moves[bones[e]] * v[k])
 						if weights[e] > weights[most]:
 							most = e
-				var part: String = names[bones[most]]
-				out_[part] = out_[part].expand(to) if out_.has(part) else AABB(to, Vector3.ZERO)
-	return out_
+				each_point.call(names[bones[most]], to)
 
 static func _part(bone: String) -> String:
 	for k in {"Hand": "hands", "Arm": "arms", "Leg": "legs", "Foot": "feet", "Toe": "feet", "Head": "head"}:

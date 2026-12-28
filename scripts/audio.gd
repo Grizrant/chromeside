@@ -204,6 +204,39 @@ func beep(freq: float, dur := 0.12, buzz := false) -> void:
 		_tones[key] = _wav(s, false)
 	_play(_tones[key], -10.0, 1.0)
 
+var _taps := {}
+
+## Small things on a table: card, chips, tap, rattle, slam, coin, lever, tick, stop and win.
+func tap(what: String) -> void:
+	if not _taps.has(what):
+		_taps[what] = _wav(_gen_tap(what), false)
+	_play(_taps[what], {"tick": -24.0, "card": -15.0, "slam": -9.0}.get(what, -13.0), randf_range(0.93, 1.07))
+
+func _gen_tap(what: String) -> PackedFloat32Array:
+	match what:
+		"card":
+			return _gen_step(0.09, 34.0, 0.55)
+		"tap":
+			return _gen_step(0.07, 60.0, 0.22)
+		"slam":
+			return _gen_step(0.2, 26.0, 0.12)
+		"tick":
+			return _gen_step(0.02, 200.0, 0.8)
+	# the rest rings: pitches, how fast they fade, how often it is struck and how much noise is in it
+	var how: Array = {"chips": [[2900.0, 4300.0], 60.0, 3, 0.25], "rattle": [[1500.0, 2300.0], 90.0, 5, 0.6], "coin": [[3100.0, 5200.0], 14.0, 1, 0.05],
+		"lever": [[210.0, 530.0], 22.0, 2, 0.5], "stop": [[320.0, 760.0], 40.0, 1, 0.5], "win": [[880.0, 1320.0, 1760.0], 5.0, 4, 0.0]}[what]
+	var gap: float = {"win": 0.13, "lever": 0.11}.get(what, 0.035)
+	var s := PackedFloat32Array()
+	s.resize(int(RATE * (gap * how[2] + 3.5 / how[1])))
+	for k in how[2]:
+		for i in range(int(gap * k * RATE), s.size()):
+			var t: float = i / float(RATE) - gap * k
+			var v: float = randf_range(-1, 1) * how[3] * exp(-t * how[1] * 2.0)
+			for f in how[0]:
+				v += sin(TAU * f * (1.0 + 0.05 * k) * t) / how[0].size()
+			s[i] += v * exp(-t * how[1]) * 0.45
+	return s
+
 ## surface is "stone", "road" or "wet".
 func step(surface := "stone") -> void:
 	_play(_steps[surface], -17.0, randf_range(0.85, 1.15))

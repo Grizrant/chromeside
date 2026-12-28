@@ -27,6 +27,7 @@ Goals (Tab) has a list of all eight, with prices and income.
 
 The Loaded Die in the Red Light district (D on the map) is a gambling den with four games,
 for in-game credits only.
+You play at the table and see every card and die. Leaving early costs the stake.
 
 Tired of minigames? Switch them off under Settings (Esc).
 The Last Order in the Lantern Quarter (O on the map) is looking for a leader.

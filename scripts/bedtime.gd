@@ -46,17 +46,17 @@ func _init(skeleton: Skeleton3D, idle: Animation, edge: float, deep: float) -> v
 			_idle[String(idle.track_get_path(i).get_concatenated_subnames())] = idle.rotation_track_interpolate(i, 0.0)
 	_tracks = {"in": _way_in(), "out": _way_out()}
 
-## The positions people sleep in.
+## The positions people sleep in, with the legs side by side, or one on the other.
 const BACK := {
 	"hips": Vector3(0, 0.115, 0), "turn": Vector3(0, -90, 0), "curl": Vector3(7, 0, 0), "head": Vector3(6, 10, 0),
-	"foot_l": Vector3(0.13, 0.085, 0.82), "foot_r": Vector3(-0.12, 0.085, 0.83), "knee_l": Vector3(0.25, 1, 0), "knee_r": Vector3(-0.25, 1, 0),
+	"foot_l": Vector3(0.045, 0.085, 0.87), "foot_r": Vector3(-0.045, 0.085, 0.875), "knee_l": Vector3(-0.07, 1, 0), "knee_r": Vector3(0.07, 1, 0),
 	"point": Vector3(28, 28, 0),
 	"hand_l": Vector3(0.3, 0.065, 0.0), "hand_r": Vector3(-0.02, 0.305, -0.17), "palm_l": Vector3(-0.2, -1, 0), "palm_r": Vector3(0, -1, 0.1),
 	"cover": Vector3(-0.35, 0, 0), "elbow": Vector3.ZERO,
 }
 const SIDE := {
 	"hips": Vector3(-0.12, 0.165, 0.0), "turn": Vector3(0, -90, 78), "curl": Vector3(20, 0, 0), "head": Vector3(14, 0, 0),
-	"foot_l": Vector3(-0.08, 0.05, 0.72), "foot_r": Vector3(0.04, 0.09, 0.6), "knee_l": Vector3(1, 0.05, 0), "knee_r": Vector3(1, 0.25, 0),
+	"foot_l": Vector3(-0.02, 0.05, 0.69), "foot_r": Vector3(-0.01, 0.15, 0.67), "knee_l": Vector3(1, 0, 0), "knee_r": Vector3(1, -0.03, 0),
 	"point": Vector3(25, 25, 0),
 	"hand_l": Vector3(0.34, 0.17, -0.6), "hand_r": Vector3(0.26, 0.05, -0.3), "palm_l": Vector3(-0.1, -1, 0), "palm_r": Vector3(0, -1, 0),
 	"elbow": Vector3(1, 0, 0), # the arm one lies on stays on the mattress
@@ -80,9 +80,9 @@ func _way_in() -> Dictionary:
 		"head": [[0.0, Vector3(4, 0, 0)], [0.6, Vector3(-8, 0, 0)], [s, Vector3(4, 0, 0)], [s + 0.5, Vector3(6, -25, 0)], [s + 1.2, Vector3(6, 0, 0)],
 			[s + 2.2, Vector3(-6, 0, 0)], [s + 2.9, Vector3(22, 0, 0)], [s + 3.5, Vector3(8, 0, 0)], [IN, BACK.head]],
 		"foot_l": [[0.0, Vector3(e + 0.24, f + 0.1, -0.11)], [s + 0.35, Vector3(e + 0.24, f + 0.1, -0.11)], [s + 0.8, Vector3(e + 0.24, -0.02, 0.24)],
-			[s + 1.1, Vector3(e * 0.7, 0.22, 0.46)], [s + 1.42, Vector3(0.18, 0.12, 0.48)], [s + 1.7, Vector3(0.12, 0.085, 0.5)], [s + 2.4, Vector3(0.12, 0.085, 0.77)], [s + 3.0, BACK.foot_l]],
+			[s + 1.1, Vector3(e * 0.7, 0.22, 0.46)], [s + 1.42, Vector3(0.18, 0.12, 0.48)], [s + 1.7, Vector3(0.09, 0.085, 0.5)], [s + 2.4, Vector3(0.065, 0.085, 0.77)], [s + 3.0, BACK.foot_l]],
 		"foot_r": [[0.0, Vector3(e + 0.24, f + 0.1, 0.11)], [s + 0.28, Vector3(e + 0.24, f + 0.1, 0.11)], [s + 0.7, Vector3(e + 0.18, -0.02, 0.34)],
-			[s + 1.0, Vector3(e * 0.58, 0.24, 0.5)], [s + 1.34, Vector3(0.03, 0.13, 0.5)], [s + 1.6, Vector3(-0.1, 0.085, 0.54)], [s + 2.2, Vector3(-0.12, 0.085, 0.8)], [s + 2.8, BACK.foot_r]],
+			[s + 1.0, Vector3(e * 0.58, 0.24, 0.5)], [s + 1.34, Vector3(0.03, 0.13, 0.5)], [s + 1.6, Vector3(-0.08, 0.085, 0.54)], [s + 2.2, Vector3(-0.065, 0.085, 0.8)], [s + 2.8, BACK.foot_r]],
 		"knee_l": [[0.0, Vector3(1, 0.3, -0.1)], [s + 0.6, Vector3(0.6, 1, 0)], [s + 1.5, Vector3(0.1, 1, 0)], [s + 3.0, BACK.knee_l]],
 		"knee_r": [[0.0, Vector3(1, 0.3, 0.1)], [s + 0.4, Vector3(0.6, 1, 0)], [s + 1.3, Vector3(0, 1, 0)], [s + 2.8, BACK.knee_r]],
 		"point": [[0.0, Vector3.ZERO], [s + 0.3, Vector3.ZERO], [s + 0.9, Vector3(35, 35, 0)], [s + 1.6, Vector3(12, 12, 0)], [s + 3.0, BACK.point]],
