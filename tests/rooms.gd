@@ -27,18 +27,41 @@ func _init() -> void:
 			bad += 1
 			print("NO DOOR LEADS TO ", k)
 	var slowest := 0
+	var Kit = load("res://scripts/city_kit.gd")
 	for j in jobs:
 		var t0 := Time.get_ticks_msec()
+		Kit.noted = []
 		var room = Interior.new()
 		root.add_child(room)
 		room.build(j[1], j[2], j[3], city.font, city, j[4], j[5])
 		slowest = maxi(slowest, Time.get_ticks_msec() - t0)
 		bad += _check(room, "%s (%s)" % [j[0], j[1]], Interior.SPOT)
+		bad += _flicker(Kit.noted, "%s (%s)" % [j[0], j[1]])
 		root.remove_child(room)
 		room.free()
 	print("%d rooms, slowest %d ms to build, %d problems" % [jobs.size(), slowest, bad])
 	print("ROOMS OK" if bad == 0 else "ROOMS FAILED")
 	quit()
+
+## Two boxes of different stuff whose tops lie at the same height flicker where they overlap, unless something covers them.
+func _flicker(boxes: Array, who: String) -> int:
+	var bad := 0
+	var flat := boxes.filter(func(b): return b[2] and b[0].size.x > 0.3 and b[0].size.z > 0.3)
+	for i in flat.size():
+		for k in i:
+			var a: AABB = flat[i][0]
+			var b: AABB = flat[k][0]
+			if absf(a.end.y - b.end.y) > 0.003 or flat[i][1] is Dictionary and flat[k][1] is Dictionary and flat[i][1] == flat[k][1]:
+				continue
+			var both := a.intersection(b)
+			if both.size.x < 0.1 or both.size.z < 0.1:
+				continue
+			var at := Vector3(both.get_center().x, both.end.y + 0.006, both.get_center().z)
+			if boxes.any(func(c): return c[0].has_point(at)):
+				continue
+			bad += 1
+			print(who, ": two surfaces at the same height ", snapped(both.end.y, 0.001), " around ", at.snapped(Vector3.ONE * 0.1), ", ", both.size.snapped(Vector3.ONE * 0.1))
+	return bad
 
 func _check(room, who: String, spot: Vector3) -> int:
 	var bad := 0

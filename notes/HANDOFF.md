@@ -76,6 +76,7 @@ The screenshot path `/tmp/shots` is set at the top of `tests/tour.gd`; change it
     godot --headless --fixed-fps 30 --path . --script res://tests/steps.gd    # feet stay put, and glasses reach the lips
     godot --headless --path . --script res://tests/dance.gd                 # every dance: no sliding feet, no jumps
     godot --headless --fixed-fps 60 --path . res://tests/controls.tscn     # real key presses: turning, walking, the camera; -- film=DIR saves pictures
+    godot --headless --path . --script res://tests/fitting.gd # every top over every bottom, both bodies: nothing comes through
     godot --headless --path . --script res://tests/tips.gd    # stat tooltips agree with the rules
     godot --headless --path . --script res://tests/saves.gd   # round trip, damaged file, old save (prints two expected JSON errors)
     godot --headless --fixed-fps 20 --path . res://tests/scenes.tscn   # acts out every scene: menu hidden, hands meet, nobody stuck. Pictures: see its first lines
@@ -123,4 +124,4 @@ The player is put together from three files in `assets/characters/player/`: `fem
    Low, Medium, High and Ultra scale that distance (`city_kit.gd` `set_reach`).
 5. Ask the owner what they want next. Ideas offered so far: apartment decorating, story quests.
    Done in build 7: 12 building shapes (`SHAPES` in `city.gd`) and an interior behind every door.
-6. Linux export preset added 2026-12-25 (`godot --headless --path . --export-release Linux build/NeonLease.x86_64`). Add Windows or macOS if wanted.
+6. Linux export preset added 2026-12-25 (`godot --headless --path . --export-release Linux build/NeonLease.x86_64`). Windows preset added 2026-12-28 (`--export-release Windows build/Chromeside.exe`, 64-bit; raise `file_version` in `export_presets.cfg` with each build).

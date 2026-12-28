@@ -1160,7 +1160,7 @@ func _night(bed: Dictionary, mins: int, cut: bool) -> void:
 		_shot = []
 		_cut = true
 	quilt.fold()
-	me.tuck_skirt(false)
+	me.tuck_skirt()
 	me.act("")
 	me.give(null, 0.0 if cut or _skip else 0.4)
 	if cut or _skip:

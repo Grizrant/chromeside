@@ -700,8 +700,8 @@ func _duct(x: float) -> void:
 		_b(x, size.y - 0.9, -size.z * 0.5 + 1.2 + k * 2.4, 0.9, 0.7, 0.08, kit.dark)
 
 func _rug(x: float, z: float, w: float, d: float, c: String) -> void:
-	_b(x, 0.0, z, w, 0.03, d, _paint(c, 1.0))
-	_b(x, 0.0, z, w - 0.3, 0.035, d - 0.3, kit.worn(Color(c).lightened(0.12), 1.0, 0.0, 0.0))
+	_b(x, 0.0, z, w, 0.014, d, _paint(c, 1.0)) # thin, so that shoes stand on it and not in it
+	_b(x, 0.0, z, w - 0.3, 0.02, d - 0.3, kit.worn(Color(c).lightened(0.12), 1.0, 0.0, 0.0))
 
 ## Frame on an inside wall: x along it, y up, z into the room. 0 back, 1 left, 2 front, 3 right.
 func _wall(side: int) -> Transform3D:
@@ -797,7 +797,7 @@ func _home() -> void:
 	var small := _tiles("3f7f80", "336a70", "8a9494", Vector2(0.24, 0.24), 0.0)
 	var mosaic := _tiles("2c3a40", "3a4a50", "7a8484", Vector2(0.11, 0.11), 0.0)
 	var wet := _walk_in(stall, 2.5, 2.1, 3.7, small, mosaic, "l", 0.15)
-	kit.box(Vector3(0.08, 3.7, 2.1), small, _at(4.67, 1.85, -3.39), Kit.STRUCTURE)
+	kit.box(Vector3(0.08, 3.7, 2.16), small, _at(4.67, 1.85, -3.36), Kit.STRUCTURE)
 	_fittings(stall.translated_local(Vector3(0, 0, 0.08)), 3.35, 0.72, 0.2)
 	_niche(stall, 0.72, 2.1, 0.6, Color("9fe8ff"))
 	kit.box(Vector3(2.4, 0.05, 0.05), kit.glow(Color("9fe8ff"), 2.2), stall.translated_local(Vector3(0, 3.78, 0.12)), Kit.GLOW)
@@ -1097,7 +1097,7 @@ func _gym() -> void:
 	_b(-7.2, 2.2, 0.2, 4.5, 0.06, 0.32, kit.steel)
 	_solid(-7.2, 0.2, 4.4, 0.35, 2.3)
 	var row := _at(-9.44, 0, 2.75, PI / 2)
-	var wet := _walk_in(row, 4.7, 2.0, 3.9, white, grey, "l")
+	var wet := _walk_in(row, 4.7, 2.0, 3.9, white, grey, "l", 0.014)
 	for k in 3:
 		_fittings(row.translated_local(Vector3((k - 1) * 1.45, 0, 0.08)), 3.55, 0.62, 0.17, false)
 	for k in 2: # screens between them, short enough to walk round
@@ -1105,7 +1105,7 @@ func _gym() -> void:
 	_towels(_at(-6.4, 1.75, 0.33), 1.5, ["8a3a34", "c8c0b0", "8a3a34"])
 	_lamp(-7.6, 4.3, 2.7, Color("dcf0ff"), 0.9, 6.0)
 	_station(-6.6, 2.4, "Take a shower", ["Shower"])
-	stations[-1].stage = _shower(Vector3(-8.72, 0.03, 2.75), Vector3(-8.74, 3.55, 2.75), Vector3(-4.9, 2.4, 3.3), 0.17, wet)
+	stations[-1].stage = _shower(Vector3(-8.72, 0.014, 2.75), Vector3(-8.74, 3.55, 2.75), Vector3(-4.9, 2.4, 3.3), 0.17, wet)
 	_tube(-4.5, -1.0, 3.2, Color("ffe8c8"))
 	_tube(4.0, -1.5, 3.2, Color("ffe8c8"))
 	_tube(0, 4.2, 3.0, Color("ffe8c8"), 1.2)
@@ -1132,7 +1132,7 @@ func _loft(owned: bool) -> void:
 	_loft_games(wood, dark_wood, fabric)
 	_loft_places()
 	# the hall by the door
-	_rug(0, 10.2, 3.4, 7.0, "3c3430")
+	_rug(0, 9.95, 3.4, 6.5, "3c3430")
 	for s in [-1.0, 1.0]:
 		_b(s * 3.4, 0, 13.9, 2.2, 1.1, 0.8, dark_wood)
 		_solid(s * 3.4, 13.9, 2.2, 0.8, 1.1)
@@ -1144,7 +1144,7 @@ func _loft(owned: bool) -> void:
 		_station(-9.6, -10.4, "Go to bed", ["Sleep"])
 		stations[-1].stage = _sleeper(_at(-12.4, 0, -10.8), 0.9, -1.25, 1.675, 3.38, "39465e", [Vector3(3.9, 2.9, 3.4), Vector3(0.2, 1.1, -0.2)], 0.45)
 		_station(-13.4, 4.4, "Take a rain shower", ["Rain shower"])
-		stations[-1].stage = _shower(Vector3(-16.54, 0.03, 3.5), Vector3(-16.56, 3.9, 3.5), Vector3(-12.3, 2.5, 1.9), 0.42, _wet)
+		stations[-1].stage = _shower(Vector3(-16.54, 0.1, 3.5), Vector3(-16.56, 3.9, 3.5), Vector3(-12.3, 2.5, 1.9), 0.42, _wet)
 		_station(8.4, 6.3, "Order dinner", ["Order dinner"])
 		stations[-1].stage = {"kind": "solo", "look": SPOT + Vector3(8.4, 0, -3.5)}
 		_loft_uses()
@@ -1248,7 +1248,7 @@ func _loft_bath(stone: Dictionary, wood: Dictionary) -> void:
 	# a stone wall between bath and bedroom
 	_b(-14.0, 0, -3.4, 8.0, 4.4, 0.4, _paint("5c5a58", 0.7))
 	_solid(-14.0, -3.4, 8.0, 0.4, 4.4)
-	_b(-14.0, 0.0, 0.6, 8.0, 0.03, 7.6, _paint("8a8e90", 0.3))
+	_b(-14.0, 0.0, 1.1, 8.0, 0.012, 8.6, _paint("8a8e90", 0.3))
 	# the tub, with the water in it
 	kit.put(M.rounded_box(3.4, 1.05, 1.7, 0.7, 0.12), stone, _at(-12.4, 0.0, -1.9), Kit.STRUCTURE)
 	kit.put(M.rounded_box(2.9, 0.03, 1.25, 0.55, 0.01), kit.glow(Color("5ab8d0"), 0.35), _at(-12.4, 1.04, -1.9), Kit.GLOW)
@@ -1267,13 +1267,14 @@ func _loft_bath(stone: Dictionary, wood: Dictionary) -> void:
 	var stall := _at(-17.94, 0, 3.5, PI / 2)
 	var marble := _tiles("d8d4cc", "bab6b0", "a8a49c", Vector2(1.06, 0.72), 0.0, 1.0)
 	var slate := _tiles("4c5054", "5a5e62", "34383a", Vector2(0.22, 0.22), 0.0)
-	_wet = _walk_in(stall, 3.3, 2.7, 4.5, marble, slate, "rlf")
+	_wet = _walk_in(stall, 3.3, 2.7, 4.5, marble, slate, "rlf", 0.1) # a step up, well clear of the stone floor
+	_solid(-16.6, 3.5, 2.7, 3.3, 0.3) # nobody wades through the step
 	_fittings(stall.translated_local(Vector3(0, 0, 0.08)), 3.9, 1.3, 0.42)
 	_niche(stall, 1.0, 2.1, 0.8, Color("ffe0b0"))
 	kit.box(Vector3(3.1, 0.05, 0.05), kit.glow(Color("fff0d8"), 2.0), stall.translated_local(Vector3(0, 4.58, 0.14)), Kit.GLOW)
-	kit.put(M.rounded_box(0.5, 0.9, 0.5, 0.08, 0.04), wood, _at(-17.5, 0.03, 4.75), Kit.STRUCTURE)
+	kit.put(M.rounded_box(0.5, 0.9, 0.5, 0.08, 0.04), wood, _at(-17.5, 0.1, 4.75), Kit.STRUCTURE)
 	_towels(_wall(1).translated_local(Vector3(-6.0, 1.95, 0.02)), 1.5, ["e8e0d0", "c08a6a", "e8e0d0"])
-	kit.put(M.rounded_box(1.7, 0.05, 1.0, 0.1, 0.02), _paint("d8d0c0", 1.0), _at(-14.4, 0.03, 2.8), Kit.STRUCTURE)
+	kit.put(M.rounded_box(1.7, 0.05, 1.0, 0.1, 0.02), _paint("d8d0c0", 1.0), _at(-14.4, 0.0, 2.8), Kit.STRUCTURE)
 	_lamp(-16.2, 5.0, 3.4, Color("eaf6ff"), 1.0, 6.0)
 	_lamp(-15.0, 4.2, -0.6, Color("fff0dc"), 0.9, 7.0)
 	# a second wall of slats towards the dressing corner

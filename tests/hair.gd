@@ -29,7 +29,9 @@ func _look(p: Node3D, what: String, hair: String, top: String) -> void:
 	var seen := {}
 	for mesh: MeshInstance3D in p.find_children("*", "MeshInstance3D", true, false):
 		for i in mesh.mesh.get_surface_count():
-			var m: BaseMaterial3D = mesh.get_surface_override_material(i)
+			var m := mesh.get_surface_override_material(i) as BaseMaterial3D
+			if m == null: # a skirt or a tail of a coat, see shaders/drape.gdshader
+				continue
 			var name_: String = mesh.mesh.surface_get_material(i).resource_name
 			if m.albedo_color.a > 0.0: # the original of what was moved is hidden
 				if seen.has(name_) and name_ in Person.HAIR:

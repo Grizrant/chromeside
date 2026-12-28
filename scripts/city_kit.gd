@@ -157,7 +157,12 @@ func _unindexed(mesh: Mesh) -> Array:
 	return [v2, n2]
 
 ## A box given by its size, centred on `at`'s origin.
+## Every box built while this is an array is noted here, for tests/rooms.gd.
+static var noted = null
+
 func box(size: Vector3, mat, at: Transform3D, group := DETAIL) -> void:
+	if noted != null:
+		noted.append([at * AABB(size * -0.5, size), mat, absf(at.basis.y.y) > 0.999 and maxf(absf(at.basis.x.x), absf(at.basis.x.z)) > 0.999])
 	put(_unit, mat, at.scaled_local(size), group)
 
 ## A round bar from a to b.

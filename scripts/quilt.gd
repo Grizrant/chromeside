@@ -37,7 +37,7 @@ func fold() -> void:
 ## Lays itself over somebody. middle: z of their hips. up: how far it is drawn up from there, in the world's metres.
 ## under: how much of the arms is covered. breath: 0 to 1. What would come through, such as a wide skirt, is tucked away.
 func lie_over(p: Node3D, middle: float, up: float, under: float, breath: float) -> void:
-	p.tuck_skirt(up < 0.05)
+	var covered := false
 	var skirt: float = 0.1 if p.wide_skirt() else 0.0
 	var loose: float = p.loose()
 	var inside := global_transform.affine_inverse()
@@ -59,11 +59,19 @@ func lie_over(p: Node3D, middle: float, up: float, under: float, breath: float) 
 			over = 1.0 - smoothstep(0.3, 0.75, absf(to.y - from.y) / from.distance_to(to))
 		elif not "Arm" in l[0] and up > 0.7: # legs on their way in or out go over a quilt that is folded back
 			over = 1.0 - smoothstep(0.3, 0.6, minf(from.y, to.y))
+		if "UpLeg" in l[0] and over > 0.05:
+			covered = true
 		b.append(Vector4(to.x, to.y, to.z, over))
 	_look.set_shader_parameter("from_", a)
 	_look.set_shader_parameter("to_", b)
 	_look.set_shader_parameter("pocket", 1.0)
-	_look.set_shader_parameter("edge", minf(middle + up, _folded))
+	var edge := minf(middle + up, _folded)
+	_look.set_shader_parameter("edge", edge)
+	if covered:
+		var down := global_basis.z.normalized()
+		p.tuck_skirt(Plane(down, down.dot(to_global(Vector3(0, 0, edge + 0.06)))))
+	else:
+		p.tuck_skirt()
 
 static func _flat(nx: int, nz: int) -> Mesh:
 	var st := SurfaceTool.new()

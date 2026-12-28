@@ -5,6 +5,7 @@ const M := preload("res://scripts/mesh_lib.gd")
 const Gait := preload("res://scripts/gait.gd")
 const Dance := preload("res://scripts/dance.gd")
 const State := preload("res://scripts/state.gd")
+const Fitting := preload("res://scripts/fitting.gd")
 const Headgear := preload("res://scripts/headgear.gd")
 const DIR := "res://assets/characters/"
 const CROWD := ["crowd_a", "crowd_b", "crowd_c", "crowd_d", "crowd_e", "crowd_f", "crowd_g", "crowd_h", "crowd_i", "crowd_j", "crowd_k", "crowd_l",
@@ -123,7 +124,6 @@ func setup(model: String, jacket: Color, trim: Color, cloth := Color.WHITE) -> v
 		_clip = ""
 	_body = body
 	_model = model
-	_tucked.clear()
 	_rig = null
 	_left = 0.0
 	_feet.clear()
@@ -138,7 +138,7 @@ func setup(model: String, jacket: Color, trim: Color, cloth := Color.WHITE) -> v
 	var dye := _dye(model)
 	var gear := []
 	var hair := []
-	var tops := []
+	var worn := []
 	for file in parts:
 		var piece := body if file == parts[0] else _take(file)
 		for mesh: MeshInstance3D in piece.find_children("*", "MeshInstance3D", true, false):
@@ -149,15 +149,11 @@ func setup(model: String, jacket: Color, trim: Color, cloth := Color.WHITE) -> v
 					gear.append([file, mesh, i, m])
 				elif source.resource_name == "Hair" and "_head_" in file:
 					hair = [mesh, i, m]
-				match _tuck(source.resource_name, file, parts[0]):
-					1: m = _drawn_in(m, 0.03)
-					2: m = _nothing()
-					3: m = _drawn_in(m, 0.012)
+				if parts.size() > 1 and not "_head_" in file:
+					worn.append([mesh, i, m, "_top_" in file])
 				mesh.set_surface_override_material(i, m)
 				if source.resource_name == "Eyes":
 					_eyeballs.append([mesh, i, m])
-			if "_top_" in file:
-				tops.append(mesh)
 			if piece != body: # all parts of one body are made for the same skeleton
 				mesh.owner = null
 				mesh.get_parent().remove_child(mesh)
@@ -165,8 +161,10 @@ func setup(model: String, jacket: Color, trim: Color, cloth := Color.WHITE) -> v
 				mesh.skeleton = NodePath("..")
 		if piece != body:
 			piece.free()
+	_hanging = Fitting.fit(worn, skeleton, parts[1], parts[0]) if worn else []
 	if hair:
-		Headgear.drape(hair, tops, skeleton, "%s %s" % [parts[1], parts[-1]])
+		var tops := worn.filter(func(w): return w[3] and w[0])
+		Headgear.drape(hair, tops, skeleton, "%s %s %s" % [parts[1], parts[0], parts[-1]])
 	if gear:
 		Headgear.fit(gear, skeleton, parts[-1])
 	_anim = body.find_child("AnimationPlayer", true, false)
@@ -187,6 +185,30 @@ func setup(model: String, jacket: Color, trim: Color, cloth := Color.WHITE) -> v
 	if not _doing:
 		_anim.advance(randf() * _anim.current_animation_length)
 
+var _hanging := [] # the materials of skirts and tails, and how thick the legs under them are
+
+## Tells skirts and tails where the legs are.
+func _drape() -> void:
+	if not _hanging:
+		return
+	var legs := []
+	for i in 6:
+		var at := _skeleton.get_bone_global_pose(_skeleton.find_bone(Fitting.LEGS[i])).origin
+		legs.append(Vector4(at.x, at.y, at.z, _hanging[1][i % 3]))
+	var ahead := PackedVector3Array()
+	for bone in ["Hips", "LeftUpLeg", "RightUpLeg", "LeftLeg", "RightLeg"]:
+		ahead.append(_turned(bone) * Vector3.BACK)
+	var beside := _turned("Hips") * Vector3.RIGHT
+	for m: ShaderMaterial in _hanging[0]:
+		m.set_shader_parameter("legs", legs)
+		m.set_shader_parameter("ahead", ahead)
+		m.set_shader_parameter("beside", beside)
+
+## How far a bone has turned from where it was when the clothes were made.
+func _turned(bone: String) -> Basis:
+	var i := _skeleton.find_bone(bone)
+	return (_skeleton.get_bone_global_pose(i).basis * _skeleton.get_bone_global_rest(i).basis.inverse()).orthonormalized()
+
 ## Closes the eyes: the eyeballs take the colour of the skin around them.
 func sleep(on: bool) -> void:
 	if _shut: # caught in a blink
@@ -206,42 +228,6 @@ func sleep(on: bool) -> void:
 		_open.clear()
 
 var _open := {}
-
-## Skirts that sit so high that a top is tucked into them at the waist.
-const HIGH := ["pencil", "plaid", "wrap", "tiered"]
-
-## Close-fitting tops of hers that go inside the waistband of trousers, shorts and the mini skirt.
-const FITTED := ["tank", "blouse"]
-
-## What becomes of the part of a top below the waist: 0 it shows, 1 it is drawn in, 2 it is hidden, 3 it is drawn in a little. The parts are, from the top, band, hem and tail.
-static func _tuck(surface: String, top: String, low: String) -> int:
-	var part := surface.get_slice(" ", surface.get_slice_count(" ") - 1)
-	if not part in ["band", "hem", "tail"]:
-		return 0
-	if low.ends_with("low_ruffle"): # sits on the hips, and flares
-		return 2 if part == "tail" else 0
-	if top.ends_with("female_top_lace"): # its frill hangs over any waistband
-		return 0
-	if not HIGH.any(func(k): return low.ends_with("low_" + k)):
-		if FITTED.any(func(k): return top.ends_with("female_top_" + k)):
-			return 0 if low.ends_with("low_suit") else {"band": 0, "hem": 3, "tail": 2}[part] # the suit trousers sit too low at the back
-		return 0
-	if part != "band" or surface.contains("piping"):
-		return 2
-	if top.ends_with("top_street") or top.ends_with("top_shoulder"): # these hang over the waist
-		return 0
-	if low.ends_with("female_low_tiered") and FITTED.any(func(k): return top.ends_with("female_top_" + k)):
-		return 0 # its waist is wide enough for a thin top as it is
-	return 1
-
-static func _drawn_in(m: BaseMaterial3D, by: float) -> BaseMaterial3D:
-	var key := "in %d %.3f" % [m.get_instance_id(), by] # what is dyed stays in _materials, so the id keeps its meaning
-	if not _materials.has(key):
-		var tight: BaseMaterial3D = m.duplicate()
-		tight.grow = true
-		tight.grow_amount = -by
-		_materials[key] = tight
-	return _materials[key]
 
 static func _nothing() -> BaseMaterial3D:
 	if not _materials.has("nothing"):
@@ -335,6 +321,7 @@ func animate(dt: float, speed: float, talking := false) -> void:
 		_settle(_owed)
 		if away < CLOSE:
 			_blink(_owed)
+		_drape()
 		_owed = 0.0
 		return
 	if speed >= 0.1:
@@ -363,6 +350,7 @@ func animate(dt: float, speed: float, talking := false) -> void:
 		var phase := fposmod(_anim.current_animation_position / _anim.current_animation_length - _lands(_clip), 1.0)
 		stepped = int(phase * 2.0) != int(_phase * 2.0)
 		_phase = phase
+	_drape()
 	_owed = 0.0
 
 # ---------- moved by something else than clips ----------
@@ -413,31 +401,20 @@ func bedtime(edge: float, deep: float) -> RefCounted:
 	return rig
 
 const WIDE := ["tiered", "wrap", "plaid", "ruffle"]
-const SKIRTS := ["Outfit", "Wrapper"] # what these are called in the models
 const BAGGY := ["street", "coat", "shearling", "techwear", "suit"]
 var _model := ""
-var _tucked := []
 
 func wide_skirt() -> bool:
-	return WIDE.any(func(k): return _model.ends_with("|" + k))
+	return WIDE.any(func(k): return ("|" + k + "|") in _model + "|")
 
 ## How far the clothes stand off from the body, in the world, for whatever is laid over them.
 func loose() -> float:
 	return 0.08 if BAGGY.any(func(k): return "|" + k in _model) else 0.0
 
-## Takes a wide skirt out of the way while it is under a quilt.
-func tuck_skirt(on: bool) -> void:
-	if on == not _tucked.is_empty() or (on and not wide_skirt()):
-		return
-	for t in _tucked:
-		if is_instance_valid(t[0]):
-			t[0].set_surface_override_material(t[1], t[2])
-	_tucked.clear()
-	for mesh: MeshInstance3D in _body.find_children("*", "MeshInstance3D", true, false) if on else []:
-		for i in mesh.mesh.get_surface_count():
-			if mesh.mesh.surface_get_material(i).resource_name in SKIRTS:
-				_tucked.append([mesh, i, mesh.get_surface_override_material(i)])
-				mesh.set_surface_override_material(i, _nothing())
+## Leaves out what a skirt and the tails of a coat have beyond this plane, where a quilt lies over them.
+func tuck_skirt(beyond := Plane(Vector3.ZERO, 1.0)) -> void:
+	for m: ShaderMaterial in _hanging[0] if _hanging else []:
+		m.set_shader_parameter("tucked", Vector4(beyond.normal.x, beyond.normal.y, beyond.normal.z, beyond.d))
 
 func scaled() -> float:
 	return _skeleton.global_basis.get_scale().x

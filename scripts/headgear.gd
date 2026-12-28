@@ -29,18 +29,25 @@ static func fit(gear: Array, skeleton: Skeleton3D, head: String) -> void:
 		_measure(skeleton)
 		_fitted[key] = _build(gear, skeleton, head)
 	for i in gear.size():
-		_replace(gear[i][1], gear[i][2], gear[i][3], _fitted[key][i], skeleton)
+		replace(gear[i][1], gear[i][2], gear[i][3], _fitted[key][i], skeleton)
 
-## Lays long hair over a top. hair: [mesh, surface, material] of the head, top: the meshes of the top.
+## Lays long hair over a top, and presses a thick collar down under it. hair: [mesh, surface, material] of the head,
+## tops: the same for every surface of the top.
 static func drape(hair: Array, tops: Array, skeleton: Skeleton3D, key: String) -> void:
 	if not _fitted.has(key):
 		_measure(skeleton)
-		_fitted[key] = _laid(hair[0].mesh.surface_get_arrays(hair[1]), tops)
-	if _fitted[key]:
-		_replace(hair[0], hair[1], hair[2], _fitted[key], skeleton)
+		var laid := _laid(hair[0].mesh.surface_get_arrays(hair[1]), tops)
+		_fitted[key] = [laid, _pressed(laid.surface_get_arrays(0)[Mesh.ARRAY_VERTEX], tops) if laid else {}]
+	if _fitted[key][0]:
+		replace(hair[0], hair[1], hair[2], _fitted[key][0], skeleton)
+	for i in _fitted[key][1]:
+		replace(tops[i][0], tops[i][1], tops[i][2], _fitted[key][1][i], skeleton)
 
-## Puts a changed copy in the place of a surface.
-static func _replace(mesh: MeshInstance3D, surface: int, m: Material, new: Mesh, skeleton: Skeleton3D) -> void:
+## Puts a changed copy in the place of a surface, and returns it; null when nothing of it is left.
+static func replace(mesh: MeshInstance3D, surface: int, m: Material, new: Mesh, skeleton: Skeleton3D) -> MeshInstance3D:
+	if new.get_surface_count() == 0: # nothing of it shows
+		mesh.set_surface_override_material(surface, load("res://scripts/character.gd")._nothing())
+		return null
 	new.surface_set_material(0, mesh.mesh.surface_get_material(surface)) # goes by the same name
 	var copy := MeshInstance3D.new()
 	copy.mesh = new
@@ -50,6 +57,7 @@ static func _replace(mesh: MeshInstance3D, surface: int, m: Material, new: Mesh,
 	skeleton.add_child(copy)
 	copy.skeleton = NodePath("..")
 	mesh.set_surface_override_material(surface, load("res://scripts/character.gd")._nothing())
+	return copy
 
 ## The hair as it lies on a top, or null when it does not reach that far.
 static func _laid(a: Array, tops: Array) -> Mesh:
@@ -61,14 +69,13 @@ static func _laid(a: Array, tops: Array) -> Mesh:
 	if not low.any(func(i): return points[i].y - _lift.y < LONG):
 		return null
 	var cloth := _empty(0.0, 2)
-	for mesh: MeshInstance3D in tops:
-		for i in mesh.mesh.get_surface_count():
-			if is_gear(mesh.mesh.surface_get_material(i).resource_name):
-				continue
-			for p: Vector3 in mesh.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
-				if absf(p.x) < 0.2 and p.y - _lift.y > 1.0:
-					var c := _cell(p, CHEST, 2)
-					cloth[c] = maxf(cloth[c], p.distance_to(CHEST + _lift))
+	for top in tops:
+		if is_gear(top[0].mesh.surface_get_material(top[1]).resource_name):
+			continue
+		for p: Vector3 in top[0].mesh.surface_get_arrays(top[1])[Mesh.ARRAY_VERTEX]:
+			if absf(p.x) < 0.2 and p.y - _lift.y > 1.0:
+				var c := _cell(p, CHEST, 2)
+				cloth[c] = maxf(cloth[c], p.distance_to(CHEST + _lift))
 	for turn in 3: # directions between two points of the cloth
 		var full := cloth.duplicate()
 		for c in cloth.size():
@@ -106,6 +113,52 @@ static func _laid(a: Array, tops: Array) -> Mesh:
 	var laid := ArrayMesh.new()
 	laid.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 	return laid
+
+## The surfaces of a top that would still come through the hair on it, pressed down.
+static func _pressed(hair: PackedVector3Array, tops: Array) -> Dictionary:
+	var under := _empty(INF, 2)
+	for p in hair:
+		if p.y - _lift.y < LONG + 0.08:
+			var c := _cell(p, CHEST, 2)
+			under[c] = minf(under[c], p.distance_to(CHEST + _lift))
+	for turn in 2: # strands have few points, so hair on both sides of a place means hair on it
+		var full := under.duplicate()
+		for c in under.size():
+			if under[c] == INF:
+				var n := _around(c, 2)
+				for pair in [[3, 5], [1, 7], [0, 8], [2, 6]]:
+					if n.size() == 9 and under[n[pair[0]]] < INF and under[n[pair[1]]] < INF:
+						full[c] = minf(full[c], maxf(under[n[pair[0]]], under[n[pair[1]]]))
+		under = full
+	var limit := _empty(INF, 2)
+	for c in under.size(): # only where there is hair all round
+		var covered := 0
+		for n in _around(c, 2):
+			limit[c] = minf(limit[c], under[n])
+			covered += int(under[n] < INF)
+		if covered < 8:
+			limit[c] = INF
+	var out := {}
+	for i in tops.size():
+		var mesh: Mesh = tops[i][0].mesh
+		if is_gear(mesh.surface_get_material(tops[i][1]).resource_name):
+			continue
+		var a: Array = mesh.surface_get_arrays(tops[i][1])
+		var points: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var moved := false
+		for k in points.size():
+			if points[k].y - _lift.y < 1.0:
+				continue
+			var from := points[k] - CHEST - _lift
+			var over := from.length() + GAP * 5.0 - limit[_cell(points[k], CHEST, 2)]
+			if over > 0.0:
+				points[k] -= from.normalized() * minf(over, 0.09)
+				moved = true
+		if moved:
+			a[Mesh.ARRAY_VERTEX] = points
+			out[i] = ArrayMesh.new()
+			out[i].add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, mesh.surface_get_format(tops[i][1]) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
+	return out
 
 static func _build(gear: Array, skeleton: Skeleton3D, head: String) -> Array:
 	var hair := _empty(0.0)

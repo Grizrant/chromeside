@@ -66,7 +66,11 @@ jacket, the oversized tee and the shearling jacket.
 
 `split.py` cuts the body at one height, which every garment has to cover, and sorts garments into upper and lower by name (`LOW`).
 `--tights` puts tights on the legs; for a passer-by in a skirt use the part `all`. Below the waist a
-top is cut into surfaces named "... band", "... hem" and "... tail". `_tuck` in `character.gd` says which of them a skirt or, for her close-fitting tops (`FITTED`), a pair of trousers draws in or hides.
+top is cut into surfaces named "... band", "... hem" and "... tail". When somebody is dressed, `scripts/fitting.gd`
+compares every top with every bottom all round the trunk: what hangs outside moves out over what is under it, what is tucked in (`tucked`)
+moves in behind the waistband, hidden parts are left out, and skin and undershirts sink below the cloth over them. A new skirt goes into
+`SKIRTS` there (and `HIGH` when shirts belong inside it), a new shirt into `SHIRTS`, a new jacket with something under it into `JACKETS`,
+and the names of its cloth into `CLOTH` in `character.gd`. `tests/fitting.gd` checks every top over every bottom.
 After any change to a body, picture every top over every bottom against a bright background, standing and walking: gaps show up at once.
 
 ## Last step for every woman: smooth.py

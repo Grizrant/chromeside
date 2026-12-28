@@ -193,19 +193,30 @@ dinner by drone, arcade, laundry, warm aisle, wish, candle, pools, vents, skylin
 - `scripts/bedtime.gd` moves the sleeper by curves for hips, back, hands and feet, fitted to the bed's height and edge; arms and legs follow. Tables: `_way_in`, `_way_out`, and the positions `BACK` and `SIDE`. `PACE` speeds it all up.
 - `Character.give(rig)` hands a body to such a mover, `melt(seconds)` blends out of any pose, also across a change of place.
 - `scripts/quilt.gd` and `shaders/quilt.gdshader`: the quilt lies folded on every bed the player can sleep in, is pulled up with the hands and drapes over the body on the graphics card. A room's bed comes from `_sleeper` in `interior.gd`.
-- Wide skirts are tucked away while the quilt lies over them (`tuck_skirt`).
+- Skirts and the tails of coats are left out where the quilt lies over them (`tuck_skirt` passes its upper edge as a plane).
 
 ### Showers (build 16)
 - `_shower` in `scenes.gd`; a room's shower comes from `_shower` in `interior.gd` (Home Pod, gym, loft). Water: `shaders/shower.gdshader`.
 - Build 20: all three are built from the same pieces in `interior.gd`: `_walk_in` (tiles, tray, drain, glass), `_fittings` (pipe, mixer, hand shower, head), `_niche`,
   `_towels`, `_pane` (clear glass). Tiles are `shaders/tile.gdshader`, laid by position. Water, rings on the floor (`shaders/puddle.gdshader`), splashes and steam
   exist only while somebody showers (`_water`), and the tiles glisten meanwhile.
+- Build 21: two surfaces at the same height flicker. `tests/rooms.gd` finds that in every room; rugs and floors one walks on are at most 2 cm thick, so that shoes do not sink in.
 - A solid square (`shaders/censor.gdshader`) hides the body from the collarbones to the knees from every camera. It is there before the clothes change and goes after they are back; `tests/scenes.gd` fails if it is ever missing.
 - What is worn under it is plain swimwear (`player/*_top_swim`, `*_low_swim`). There is no nudity in the models, and none may be added. The swimwear is not in the wardrobe.
 
 ### Her body (build 17)
 - The female player has broader shoulders, a narrower waist, slimmer and slightly longer legs and light muscle tone. Natural, adult and not sexualised; keep it so. Build 18 made the bust larger (`breastSize` .76; from .8 on it pushes through the blouse), still in natural proportion, with nothing more revealing and no body detail showing through the cloth. How to change it: `assets/characters/README.md`.
-- Tank and blouse are tucked into trousers, and the frill of the lace top hangs over any waistband (`_tuck` in `character.gd`).
+- Tank and blouse are tucked into trousers, and the frill of the lace top hangs over any waistband (`tucked` in `fitting.gd`).
+
+### Clothes that do not clip (build 21)
+- `scripts/fitting.gd` fits a top and a bottom to each other once, when they are put on, and keeps the result. See `assets/characters/README.md`.
+- Skirts, coat tails and long shirts are drawn with `shaders/drape.gdshader`. Everything that hangs follows the legs by one rule that depends
+  only on the place (`_follow`), so a coat and the skirt under it swing as one. The shader then moves each point that a leg would come
+  through out to the leg's surface, and lays short skirts down on raised thighs. `_drape` in `character.gd` passes the legs every frame.
+  Standing still, the cloth keeps the shape it was made with (what the shader would push then is stored in the second UV set).
+- Bone numbers in a mesh count in its `skin`, not in the skeleton; `_names` translates them.
+- Long hair presses a thick collar down under it (`_pressed` in `headgear.gd`).
+- Known: a point or two of a skirt can show through the coat over it at a full run, and hands can still touch a wide skirt.
 
 ## Minigames can be switched off (build 15)
 Settings, "Minigames: on/off", saved with the life (`mini`, on when missing). While off, everything that starts a minigame costs
