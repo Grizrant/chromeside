@@ -336,3 +336,13 @@ clock and the weather, and exists only while the player is in the loft. About 30
 - The title screen shows the character being made, turning on the right (`mirror.gd`). It is only there while the title is.
 - Goggles and headphones sit on top of whatever hair there is, and long hair lies on the clothes (`headgear.gd`). What sticks out far, a bun or a ponytail, stays in front of a strap.
 - The shower keeps the hair: `State.bathing`.
+
+## The Chromewire (example, build 25)
+The owner's idea and name: a map under the city that one gets into through hacking; the first example lies under the Slums, with its terminal in the Data Den.
+What it is for is still open. Everything below is Claude's choice and easy to change.
+- In: the glowing table in the Data Den. 30 minutes and 10 energy, at least 15 energy. A lock of two rings; every miss takes 5 s off the trace.
+- Inside: the real streets of the Slums as a wireframe. 110 s until the trace is complete (`wire.gd`). Watchers patrol the wires (3, or 5 once the Root is cracked); being seen costs 14 s.
+- Nodes: Metro gate (free rides from the Slums until midnight), Vending grid (free machines in the Slums until midnight), Pawn ledger (data to carry to the exit, 110¢ before Tech and
+  implants, once a day), and the Root, which listens once the other three are open: 300¢ once, Tech +, and metro and vending in the Slums stay free for good.
+- Traced: thrown out, up to 20¢ and some fun lost, and the data with it. Opened nodes stay open for the day.
+- Minigames off: no locks, no trace, no watchers, three quarters of the pay for the data (all of it with Kaz as a friend). Kaz also absorbs one miss on each lock.

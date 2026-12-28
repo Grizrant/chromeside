@@ -108,6 +108,14 @@ is in `SIGHTS`.
     godot --headless --fixed-fps 20 --path . res://tests/tables.tscn         # every gambling table and slot machine: shown is what is paid; walking away
     godot --headless --fixed-fps 20 --path . res://tests/beds.tscn           # both bodies in every bed; pictures: see its first lines
 
+The Chromewire (the network map under the city, so far only the Slums): `scripts/wire_map.gd` says which part of the city it covers and where its
+nodes are, and turns the finished city into bare boxes; `scripts/wire.gd` is the place itself. It extends `interior.gd` and stands in for a room, so walking,
+the camera and E work as indoors, while `room_id` stays "den" and saves lead back to the Data Den. `scripts/wire_lock.gd` is its lock, `dive` and `surface` in
+`main.gd` are the way in and out, `chromewire` in `venues.gd` is the menu of the table. Save key `wire` (optional): {day, open, root}.
+To wire another district: another area, nodes and wires in `wire_map.gd`; both now assume the one area.
+
+    godot --headless --fixed-fps 30 --path . res://tests/wire.tscn    # the whole run; pictures: see its first lines
+
 `scripts/vending.gd` places the vending machines after everything else, without the city's random numbers. `_fits` keeps them off the road
 and away from doors, contacts and other things to do; `city.vendors` lists them.
 

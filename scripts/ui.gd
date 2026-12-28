@@ -70,6 +70,9 @@ class Minimap extends Control:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.063, 0.05, 0.15, 0.85))
 		if main.st.s.is_empty() or main.player == null:
 			return
+		if not whole and main.room and main.room.has_method("draw_map"): # the Chromewire has a map of its own
+			main.room.draw_map(self)
+			return
 		var me: Vector3 = main.street_pos()
 		_span = 384.0 if whole else 150.0
 		var lim := (384.0 - _span) * 0.5

@@ -10,6 +10,7 @@ const State = preload("res://scripts/state.gd")
 const Revue = preload("res://scripts/revue.gd")
 const Dance = preload("res://scripts/dance.gd")
 const Business = preload("res://scripts/business.gd")
+const WireMap = preload("res://scripts/wire_map.gd")
 const ROOM = preload("res://shaders/room.gdshader")
 const WINDOW = preload("res://shaders/window.gdshader")
 const TILE = preload("res://shaders/tile.gdshader")
@@ -111,6 +112,7 @@ var view: Node3D
 var flock := 0
 ## Whether the people on the benches clap.
 var cheer := false
+var _city # above, for the table in the Data Den
 
 func build(what: String, accent_: Color, seed_: int, font: Font, city, night: bool, owned: bool) -> void:
 	kind = what
@@ -130,6 +132,7 @@ func build(what: String, accent_: Color, seed_: int, font: Font, city, night: bo
 		"loft":
 			_loft(owned)
 		_:
+			_city = city
 			call("_" + kind)
 	if Business.LIST.has(kind) and not owned:
 		_for_sale()
@@ -1070,10 +1073,10 @@ func _den() -> void:
 		_rack(-5.6 + k * 1.25, -5.8, 0)
 	for k in 4:
 		_rack(-6.3, -3.4 + k * 1.3, PI / 2)
-	# four deck chairs with hanging rigs
-	for k in 4:
-		var x: float = [-2.4, 1.0, 4.4, 4.4][k]
-		var z: float = [-2.2, -2.2, -2.2, 1.6][k]
+	# three deck chairs with hanging rigs
+	for k in 3:
+		var x: float = [-2.4, 1.0, 4.4][k]
+		var z := -2.2
 		kit.put(M.rounded_box(1.2, 0.28, 1.6, 0.2, 0.1), kit.plastic, _at(x, 0.7, z), Kit.STRUCTURE)
 		kit.put(M.rounded_box(1.2, 0.28, 1.8, 0.2, 0.1), kit.plastic, _at(x, 1.15, z - 1.25) * Transform3D(Basis(Vector3.RIGHT, 0.8), Vector3.ZERO), Kit.STRUCTURE)
 		_b(x, 0, z, 0.6, 0.7, 0.9, kit.steel)
@@ -1084,6 +1087,8 @@ func _den() -> void:
 		kit.box(Vector3(1.3, 0.8, 0.05), kit.dark, _at(x - 0.95, 2.1, z + 0.4, 0.7), Kit.STRUCTURE)
 		kit.box(Vector3(1.2, 0.7, 0.02), kit.glow(accent, 0.7), _at(x - 0.93, 2.1, z + 0.43, 0.7), Kit.GLOW)
 	_station(1.0, 0.6, "Jack in")
+	_wire_table(5.35, 2.5, _city)
+	_station(3.4, 2.5, "Look into the Chromewire", ["Break into the Chromewire"])
 	_person("crowd_c", -3.4, 1.8, 1.2, Color("1c4a30"))
 	_screen_desk(-5.4, 3.4, PI / 2, accent)
 	_lamp(0.6, 3.6, -1.0, accent, 1.6, 9.0)
@@ -1094,6 +1099,33 @@ func _den() -> void:
 	_sign(3, -2.6, 3.6, "NO TRACE", 0.55, accent)
 	for k in 7:
 		kit.cable(Vector3(-6.0 + k * 1.6, 0.04, -5.0), Vector3(-3.4 + k * 1.2, 0.04, -2.6), 0.0, 0.035)
+
+## A table with the Chromewire over it in light, as the streets above it lie. Fat cables go down through the floor.
+func _wire_table(x: float, z: float, city) -> void:
+	var f := _at(x, 0, z, PI / 2)
+	kit.box(Vector3(3.2, 0.16, 1.9), kit.dark, f.translated_local(Vector3(0, 1.02, 0)), Kit.STRUCTURE)
+	kit.box(Vector3(2.3, 0.94, 1.1), kit.steel, f.translated_local(Vector3(0, 0.47, 0)), Kit.STRUCTURE)
+	var edge := kit.glow(Color("35f2e0"), 2.2)
+	for s in [-1.0, 1.0]:
+		kit.box(Vector3(3.2, 0.03, 0.03), edge, f.translated_local(Vector3(0, 1.1, s * 0.95)), Kit.GLOW)
+		kit.box(Vector3(0.03, 0.03, 1.9), edge, f.translated_local(Vector3(s * 1.6, 1.1, 0)), Kit.GLOW)
+	for k in 6: # they leave the table at both ends
+		var s := -1.0 if k < 3 else 1.0
+		var side := (k % 3 - 1) * 0.35
+		kit.cable(f * Vector3(s * 1.1, 0.7, side), f * Vector3(s * 1.75, 0.02, side * 1.4), 0.12, 0.05)
+	_solid_at(f, 3.2, 1.9, 1.2)
+	var skin := ShaderMaterial.new()
+	skin.shader = preload("res://shaders/wire.gdshader")
+	for e in [["color", Color("35f2e0")], ["width", 0.22], ["power", 1.3]]:
+		skin.set_shader_parameter(e[0], e[1])
+	var small := M.add(self, WireMap.mesh(WireMap.boxes(city)), skin, Vector3.ZERO, false)
+	small.transform = f.translated_local(Vector3(0, 1.12, 0)) * Transform3D(Basis().scaled(Vector3.ONE / 55.0), Vector3.ZERO)
+	for id in ["exit"] + WireMap.NODES.keys(): # a pin for every node
+		var at: Vector3 = (WireMap.spot(city, id) - WireMap.middle()) / 55.0
+		var c := Color("40e8ff") if id == "exit" else Color(WireMap.NODES[id].c)
+		kit.bar(f * (at + Vector3(0, 1.1, 0)), f * (at + Vector3(0, 1.85, 0)), 0.008, kit.glow(c, 2.0), Kit.GLOW, 6)
+		kit.put(M.sphere(0.045), kit.glow(c, 3.0), f.translated_local(at + Vector3(0, 1.88, 0)), Kit.GLOW)
+	_lamp(x, 2.6, z, Color("35f2e0"), 1.1, 5.0)
 
 func _courier() -> void:
 	_counter(2.0, -1.0, 7.0, kit.steel, _paint("a05420"))

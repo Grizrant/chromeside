@@ -43,6 +43,8 @@ func menu(key: String) -> Dictionary:
 
 ## Only the menu entries that belong to one spot in a room; no picks means all of them.
 func station(key: String, picks: Array) -> Dictionary:
+	if picks == WIRE_PICK:
+		return chromewire()
 	var m := _acted(menu(key) if City.PLACES.has(key) else room(key))
 	if picks:
 		m.acts = m.acts.filter(func(a): return picks.any(func(p): return a.label.begins_with(p)))
@@ -229,16 +231,23 @@ func sight(id: String) -> Dictionary:
 
 ## What the machines on the street sell. Small, quick, and never better value than a proper meal or a night's sleep.
 func vending(kind: String) -> Dictionary:
+	var m := _machine(kind)
+	if _wired_here("vend"):
+		m.text = "The display says FREE, and then your handle. The Chromewire remembers you."
+	return m
+
+func _machine(kind: String) -> Dictionary:
+	var pay := 0 if _wired_here("vend") else 1
 	if kind == "food":
 		return _acted({"title": "Hot bites", "text": "Open all night. It hums when you stand close. \"No refunds\" is painted on, twice.", "acts": [
-			_act("Soy crisps", "A little food", 6, 5, {"food": 10, "fun": 2}, "Mostly air. The air was salty."),
-			_act("Protein bar", "Some food, a little energy", 11, 5, {"food": 15, "energy": 3}, "Flavour: brown."),
-			_act("Steamed bun", "More food, a little mood", 15, 5, {"food": 22, "fun": 3}, "Hot all the way through. Nobody knows how the machine does it.")]})
+			_act("Soy crisps", "A little food", 6 * pay, 5, {"food": 10, "fun": 2}, "Mostly air. The air was salty."),
+			_act("Protein bar", "Some food, a little energy", 11 * pay, 5, {"food": 15, "energy": 3}, "Flavour: brown."),
+			_act("Steamed bun", "More food, a little mood", 15 * pay, 5, {"food": 22, "fun": 3}, "Hot all the way through. Nobody knows how the machine does it.")]})
 	return _acted({"title": "Cold drinks", "text": "Every can is lit like a jewel. The price goes up when it rains, or so people say.", "acts": [
-		_act("Filtered water", "A sip of energy", 3, 5, {"energy": 2}, "Tastes of nothing. You pay for the nothing."),
-		_act("Cherry soda", "A little mood", 6, 5, {"fun": 6}, "No cherry was involved."),
-		_act("Iced coffee", "A little energy", 9, 5, {"energy": 8}, "Cold, sweet, and faintly electric."),
-		_act("Volt tonic", "Energy, but it sits badly", 16, 5, {"energy": 14, "food": -4}, "You can hear the neon now.")]})
+		_act("Filtered water", "A sip of energy", 3 * pay, 5, {"energy": 2}, "Tastes of nothing. You pay for the nothing."),
+		_act("Cherry soda", "A little mood", 6 * pay, 5, {"fun": 6}, "No cherry was involved."),
+		_act("Iced coffee", "A little energy", 9 * pay, 5, {"energy": 8}, "Cold, sweet, and faintly electric."),
+		_act("Volt tonic", "Energy, but it sits badly", 16 * pay, 5, {"energy": 14, "food": -4}, "You can hear the neon now.")]})
 
 func _sight(id: String) -> Dictionary:
 	match id:
@@ -289,7 +298,11 @@ func _fish() -> String:
 
 ## Metro: every district has a station. Costs a little money and time; the pass comes from seeing them all.
 func fare() -> int:
-	return 0 if seen_all() else 6
+	return 0 if seen_all() or _wired_here("metro") else 6
+
+## Whether the player stands in the Slums and has opened this node of the Chromewire under it.
+func _wired_here(node: String) -> bool:
+	return st.wired(node) and Districts.of(main.street_pos()) == "K"
 
 func seen_all() -> bool:
 	return Districts.LIST.keys().all(func(id): return st.s.get("seen", {}).has(id))
@@ -301,7 +314,7 @@ func metro(from: String) -> Dictionary:
 		if id != from:
 			var d: Dictionary = Districts.LIST[id]
 			acts.append(_a("%s%s" % [d.n.capitalize(), "  ·  %d¢" % fare() if fare() else ""], ABOUT[id] + ("" if st.s.get("seen", {}).has(id) else "  (not visited yet)"), main.travel.bind(id), why))
-	return {"title": "Metro: %s" % Districts.LIST[from].n.capitalize(), "text": "Next train in two minutes. It has said that for ten years. A ride takes about a quarter of an hour." + (" Your pass is good for every line." if fare() == 0 else ""), "acts": acts}
+	return {"title": "Metro: %s" % Districts.LIST[from].n.capitalize(), "text": "Next train in two minutes. It has said that for ten years. A ride takes about a quarter of an hour." + ((" Your pass is good for every line." if seen_all() else " The gate opens before you touch it. The Chromewire remembers you.") if fare() == 0 else ""), "acts": acts}
 
 func _tinker() -> String:
 	st.pass_time(60)
@@ -481,7 +494,53 @@ func _den() -> Dictionary:
 	var acts := []
 	for j in [["ice", "Black ICE swarm", "Reflexes", 70], ["sequence", "Sequence breach", "Memory", 95], ["circuit", "Circuit reroute", "Spatial puzzle", 140], ["cipher", "Vault cipher", "Deduction", 180]]:
 		acts.append(_a("%s  ·  %d¢" % [j[1], hack_pay(j[3]) if st.games_on() else auto_hack(hack_pay(j[3]))], _game(j[2], "Without playing: " + ("full pay, thanks to Kaz" if st.friend("kaz") else "three quarters of the pay")), main.start_game.bind(j[0]), why))
-	return {"title": "Data Den", "text": "Four kinds of netrun. Higher Tech raises every payout.", "acts": acts}
+	return {"title": "Data Den", "text": "Four kinds of netrun. The table beside the chairs leads to the Chromewire. Higher Tech raises every payout.", "acts": acts}
+
+# ---------- the Chromewire ----------
+const WIRE_PICK := ["Break into the Chromewire"]
+const LEDGER := 110 # what the data from the pawn shops pays, before Tech and implants
+
+func ledger_pay() -> int:
+	return hack_pay(LEDGER) if st.games_on() else auto_hack(hack_pay(LEDGER))
+
+func chromewire() -> Dictionary:
+	var lines := ["Under the Slums runs a second Slums, made of light: every door, gate and machine is wired to it. This table is the way in."]
+	if st.cracked():
+		lines.append("The Root is yours. Metro rides from the Slums and its vending machines are free for good, and the watchers know your face.")
+	else:
+		for e in [["metro", "Metro gate: free rides from the Slums until midnight"], ["vend", "Vending grid: free food and drinks in the Slums until midnight"]]:
+			lines.append(("✔ " if st.wired(e[0]) else "○ ") + e[1])
+	lines.append(("✔ Pawn ledger: sold, new data tomorrow" if st.wired("vault") else "○ Pawn ledger: data to carry out, worth %d¢" % ledger_pay()))
+	if not st.cracked():
+		lines.append("○ The Root: listens once the other three are open")
+	return {"title": "Chromewire", "text": "\n".join(lines), "acts": [
+		_a(WIRE_PICK[0], _game("Half an hour, costs energy. Beat the lock, then stay ahead of the trace", "Half an hour, costs energy. No locks and nobody after you, for three quarters of the pay"), _break_in, "Too tired" if st.s.energy < 15 else "")]}
+
+func _break_in() -> void:
+	if not st.games_on():
+		main.dive(0)
+		return
+	var lock = load("res://scripts/wire_lock.gd").new(main)
+	lock.title = "Handshake"
+	lock.how = "Press Space when the spark crosses the gap. Every miss tells them you are coming."
+	lock.rings = 2
+	lock.then = main.dive
+	main.ui.show_game(lock)
+
+## Back in the chair: what the run brought.
+func surfaced(with_data: bool, traced: bool) -> String:
+	if traced:
+		var fee := mini(int(st.s.cr), 20)
+		st.s.cr -= fee
+		st.add_need("fun", -10)
+		return "Traced. They throw you out, and you lose %d¢ scrubbing your trail. What you opened stays open." % fee
+	if not with_data:
+		return "You are back in the Data Den. Your coffee is still warm."
+	st.open_wire("vault")
+	var pay := ledger_pay()
+	st.s.cr += pay
+	st.add_need("fun", 12)
+	return "The den buys the ledger. +%d¢.%s" % [pay, st.train("tech", 0.4)]
 
 ## The three kinds of delivery, by how far it is along the streets: up to `far` metres. `rate` is the pay for each metre on top of `pay`.
 ## `after` is how many deliveries on time open it, counted from the first (save key `drops`).

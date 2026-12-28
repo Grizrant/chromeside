@@ -62,6 +62,8 @@ const JOBS := [{"n": "Data janitor", "pay": 120, "tech": 1, "shifts": 0}, {"n": 
 ## Titles in The Last Order, by how many followers it takes, and the thanks for one sermon before followers are counted.
 const ORDER := [{"n": "Ladle Bearer", "flock": 0, "pay": 30}, {"n": "Voice of the Machine", "flock": 15, "pay": 60}, {"n": "Grand Oracle", "flock": 40, "pay": 100}]
 const FLOCK_MAX := 80
+## What cracking the Root of the Slums pays, once.
+const ROOT_PAY := 300
 const WARE := [{"id": "legs", "n": "Reflex legs", "d": "Move 35% faster.", "c": 450}, {"id": "gut", "n": "Synth stomach", "d": "Hunger drains 35% slower.", "c": 350},
 	{"id": "heart", "n": "Aux heart", "d": "Energy drains 35% slower.", "c": 500}, {"id": "chip", "n": "Neural co-processor", "d": "+25% pay at Helix and on netruns.", "c": 700}]
 const NEEDS := ["food", "energy", "clean", "fun", "social"]
@@ -266,6 +268,32 @@ func _pay_out() -> String:
 			s.biz[k].got = int(s.biz[k].got) + int(Business.LIST[k].pay)
 	s.cr += sum
 	return "Your business%s brought in %s¢." % ["es" if s.biz.size() > 1 else "", Business.money(sum)]
+
+# ---------- the Chromewire ----------
+## Kept in the save as `wire`: the day of the last run, which nodes are open on it, and whether the Root of the Slums has been cracked.
+## The metro gate and the vending grid close again at midnight, until the Root is cracked: then they stay open for good.
+func cracked() -> bool:
+	return s.get("wire", {}).get("root", false)
+
+func wired(node: String) -> bool:
+	if cracked() and node in ["metro", "vend", "root"]:
+		return true
+	var w: Dictionary = s.get("wire", {})
+	return int(w.get("day", 0)) == int(s.day) and node in w.get("open", [])
+
+## Opens a node. Returns what to say about the reward, or "".
+func open_wire(node: String) -> String:
+	var w: Dictionary = s.get("wire", {})
+	if int(w.get("day", 0)) != int(s.day):
+		w = {"day": int(s.day), "open": [], "root": w.get("root", false)}
+	if not node in w.open:
+		w.open.append(node)
+	s["wire"] = w
+	if node != "root" or w.root:
+		return ""
+	w.root = true
+	s.cr += ROOT_PAY
+	return " +%d¢. Metro and vending here stay free for good.%s" % [ROOT_PAY, train("tech", 0.5)]
 
 func bond(id: String) -> float:
 	return s.rel.get(id, 0.0)

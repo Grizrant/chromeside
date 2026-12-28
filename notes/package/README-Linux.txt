@@ -29,6 +29,9 @@ The Loaded Die in the Red Light district (D on the map) is a gambling den with f
 for in-game credits only.
 You play at the table and see every card and die. Leaving early costs the stake.
 
+The Data Den in the Slums has a glowing table: the way into the Chromewire, the network under the
+district. This is a first example. Open its nodes and get out before the trace finds you.
+
 Tired of minigames? Switch them off under Settings (Esc).
 The Last Order in the Lantern Quarter (O on the map) is looking for a leader.
 

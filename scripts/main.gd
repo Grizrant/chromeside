@@ -13,6 +13,7 @@ const UI = preload("res://scripts/ui.gd")
 const Person = preload("res://scripts/character.gd")
 const Scenes = preload("res://scripts/scenes.gd")
 const Interior = preload("res://scripts/interior.gd")
+const Wire = preload("res://scripts/wire.gd")
 const Games = preload("res://scripts/minigames.gd")
 const Dance = preload("res://scripts/dance.gd")
 const Business = preload("res://scripts/business.gd")
@@ -372,6 +373,69 @@ func move_in(words: String) -> void:
 	t.tween_property(_shade, "color:a", 0.0, 0.5)
 	_moving = false
 
+## From the Data Den down into the Chromewire. `misses` at the lock have cost time already. The street and the save stay as they are:
+## the body is still in the den.
+func dive(misses: int) -> void:
+	if _moving or room == null:
+		return
+	_moving = true
+	ui.close_sheet()
+	st.pass_time(30)
+	st.add_need("energy", -10)
+	audio.beep(180, 0.4)
+	var t := create_tween()
+	t.tween_property(_shade, "color:a", 1.0, 0.3)
+	await t.finished
+	if playing and room:
+		room.queue_free()
+		var wire := Wire.new()
+		room = wire
+		add_child(wire)
+		wire.lay(self, misses)
+		wire.make_env(weather.env)
+		cam.environment = wire.env
+		wire.glow(player)
+		player.position = Interior.SPOT + wire.spawn
+		var to_middle := -wire.spawn
+		player.rotation.y = atan2(to_middle.x, to_middle.z)
+		yaw = player.rotation.y + PI
+		pitch = 0.3
+		_vel = Vector3.ZERO
+		_focus = player.position
+		_cam_dist = dist
+		ui._banner_time = 0.0 # the panel of the Chromewire is there now
+		ui._banner.modulate.a = 0.0
+	await get_tree().process_frame
+	await get_tree().process_frame
+	t = create_tween()
+	t.tween_property(_shade, "color:a", 0.0, 0.35)
+	_moving = false
+
+## Out of the Chromewire and back to the table in the den.
+func surface(with_data: bool, traced: bool) -> void:
+	if _moving:
+		return
+	_moving = true
+	audio.beep(110 if traced else 520, 0.4, traced)
+	var t := create_tween()
+	t.tween_property(_shade, "color:a", 1.0, 0.3)
+	await t.finished
+	if playing and room is Wire:
+		enter_room(room_id)
+		for s in room.stations:
+			if s.picks == Venues.WIRE_PICK:
+				player.position = s.pos
+				player.rotation.y = PI / 2
+				yaw = player.rotation.y + PI
+				_focus = player.position
+		ui.toast(venues.surfaced(with_data, traced))
+		ui.refresh()
+		save()
+	await get_tree().process_frame
+	t = create_tween()
+	t.tween_property(_shade, "color:a", 0.0, 0.35)
+	_moving = false
+
 ## Takes the metro to another district.
 func travel(id: String) -> void:
 	if _moving:
@@ -531,6 +595,8 @@ func interact() -> void:
 		for c in contacts:
 			if c.data == near.contact:
 				_talk_to(c.node, c.data, venues.contact.bind(c.data))
+	elif near.has("station") and near.station.has("wire"):
+		room.use(near.station.wire)
 	elif near.has("station"):
 		var menu := venues.station.bind(room_id if City.PLACES.has(room_id) else room.kind, near.station.picks)
 		var server := room.server(near.station.pos)
@@ -805,7 +871,7 @@ func _update_player(dt: float) -> void:
 		var sprint := Input.is_key_pressed(KEY_SHIFT)
 		if keys.y or i.length() > 0.12:
 			var top: float = (15.0 if sprint else 8.5) * (1.35 if s.ware.has("legs") else 1.0) * (1.0 + s.sk.body * 0.02) * (0.6 if s.energy < 12 else 1.0)
-			if room:
+			if room and not room is Wire:
 				top = minf(top * 0.7, 8.0)
 			if keys.y:
 				var ahead := Vector3(sin(player.rotation.y), 0, cos(player.rotation.y))
@@ -833,8 +899,9 @@ func _update_player(dt: float) -> void:
 				player.rotation.y = lerp_angle(player.rotation.y, atan2(want.x, want.z), 1.0 - exp(-dt * 14.0))
 			if sprint and want != Vector3.ZERO and keys.y >= 0.0:
 				st.add_need("energy", -dt * 0.12)
-		st.pass_time(dt * 1.5)
-		if not s.job.is_empty():
+		if not room is Wire: # a run costs its half hour at once
+			st.pass_time(dt * 1.5)
+		if not s.job.is_empty() and not room is Wire:
 			s.job.left -= dt
 			var d := City.door(s.job.to)
 			if Vector2(player.position.x - d.x, player.position.z - d.z).length() < 3.5:
@@ -967,7 +1034,7 @@ func _update_camera(dt: float) -> void:
 	var want := dist
 	var end := look + dir * dist
 	if room:
-		want = room.clear_distance(look, dir, minf(dist, 7.5))
+		want = room.clear_distance(look, dir, dist if room is Wire else minf(dist, 7.5))
 	if ui.game is Games.Dance:
 		want = minf(want, 5.2)
 	var close := city.around(look)
