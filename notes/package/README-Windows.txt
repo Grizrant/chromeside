@@ -30,8 +30,9 @@ for in-game credits only.
 You play at the table and see every card and die. Leaving early costs the stake.
 
 The Data Den in the Slums has a glowing table: the way into the Chromewire, the network under the
-district. This is a first example. Open its nodes and get out before the trace finds you.
-Parts of it are behind firewalls that need Tech 2, 4 and 6.
+district. Open its nodes and get out before the trace finds you.
+Parts of it are behind firewalls that need Tech 2, 3 and 4. Whoever cracks the Root opens the gate
+to the Docks, where the firewall needs Tech 5 and cranes are in the way.
 
 Tired of minigames? Switch them off under Settings (Esc).
 The Last Order in the Lantern Quarter (O on the map) is looking for a leader.

@@ -300,9 +300,10 @@ func _fish() -> String:
 func fare() -> int:
 	return 0 if seen_all() or _wired_here("metro") else 6
 
-## Whether the player stands in the Slums and has opened this node of the Chromewire under it.
+## Whether the player has opened this node of the Chromewire in the district they stand in.
 func _wired_here(node: String) -> bool:
-	return st.wired(node) and Districts.of(main.street_pos()) == "K"
+	var d := Districts.of(main.street_pos())
+	return d in WireMap.CHAIN and WireMap.DISTRICTS[d].nodes.has(node) and st.wired(node, d)
 
 func seen_all() -> bool:
 	return Districts.LIST.keys().all(func(id): return st.s.get("seen", {}).has(id))
@@ -500,25 +501,42 @@ func _den() -> Dictionary:
 const WireMap := preload("res://scripts/wire_map.gd")
 const TRAIN := "Raise it with night courses and shifts at Helix, won netruns in the Data Den, or by lending a hand in a workshop."
 const WIRE_PICK := ["Break into the Chromewire"]
-const LEDGER := 110 # what the data from the pawn shops pays, before Tech and implants
 
-func ledger_pay() -> int:
-	return hack_pay(LEDGER) if st.games_on() else auto_hack(hack_pay(LEDGER))
+## What the data of a district pays.
+func ledger_pay(d: String) -> int:
+	var pay := hack_pay(WireMap.DISTRICTS[d].data)
+	return pay if st.games_on() else auto_hack(pay)
 
-func chromewire() -> Dictionary:
-	var lines := ["Under the Slums runs a second Slums, made of light: every door, gate and machine is wired to it. This table is the way in."]
-	if st.cracked():
-		lines.append("The Root is yours. Metro rides from the Slums and its vending machines are free for good, and the watchers know your face.")
-	else:
-		var level := func(node: String) -> String: return "" if st.gets_past(WireMap.need(node)) else "  (needs Tech %d)" % WireMap.need(node)
-		for e in [["metro", "Metro gate: free rides from the Slums until midnight"], ["vend", "Vending grid: free food and drinks in the Slums until midnight"]]:
-			lines.append(("✔ " if st.wired(e[0]) else "○ ") + e[1] + level.call(e[0]))
-	lines.append(("✔ Pawn ledger: sold, new data tomorrow" if st.wired("vault") else "○ Pawn ledger: data to carry out, worth %d¢" % ledger_pay() + ("" if st.gets_past(WireMap.need("vault")) else "  (needs Tech %d)" % WireMap.need("vault"))))
-	if not st.cracked():
-		lines.append("○ The Root: listens once the other three are open" + ("" if st.gets_past(WireMap.need("root")) else "  (needs Tech %d)" % WireMap.need("root")))
-		if not st.gets_past(WireMap.need("root")):
-			lines.append("\nYour Tech is %d. %s" % [int(st.s.sk.tech), TRAIN])
-	return {"title": "Chromewire", "text": "\n".join(lines), "acts": [
+## The menu of a table that leads into the Chromewire. d is the district it stands in, by itself that of the room the player is in.
+func chromewire(d := "") -> Dictionary:
+	if d == "":
+		d = WireMap.home(main.room.kind) if main.room else ""
+		d = d if d else "K"
+	var map: Dictionary = WireMap.DISTRICTS[d]
+	var here := WireMap.title(d)
+	if not st.woken(d):
+		var before: String = WireMap.CHAIN[WireMap.CHAIN.find(d) - 1]
+		return {"title": "Chromewire", "text": "A table like the one in the Data Den, but dark. It wakes up once you have come to %s through the Chromewire: %s." % [here,
+			"the gate in %s is open for you" % WireMap.title(before) if st.cracked(before) else "crack the Root of %s, and the gate opens" % WireMap.title(before)], "acts": [_a(WIRE_PICK[0], "", _break_in, "The table is asleep")]}
+	var lines := ["Under %s runs a second one, made of light: every door, gate and machine is wired to it. This table is the way in." % here]
+	if st.cracked(d):
+		lines.append(map.owned)
+	for id in map.nodes:
+		if st.cracked(d) and id != "vault":
+			continue
+		var words: String = map.nodes[id].menu
+		if id == "vault":
+			words += ": sold, new data tomorrow" if st.wired(id, d) else ": data to carry out, worth %d¢" % ledger_pay(d)
+		elif id == "root":
+			words += ": listens once the others are open"
+		var level := WireMap.need(d, id)
+		lines.append(("✔ " if st.wired(id, d) else "○ ") + words + ("" if st.gets_past(level, d) else "  (needs Tech %d)" % level))
+	var next := WireMap.after(d)
+	if next:
+		lines.append("The gate to %s is open." % WireMap.title(next) if st.cracked(d) else "○ Gate to %s: opens with the Root" % WireMap.title(next))
+	if not st.gets_past(WireMap.need(d, "root"), d):
+		lines.append("\nYour Tech is %d. %s" % [int(st.s.sk.tech), TRAIN])
+	return {"title": "Chromewire: %s" % here, "text": "\n".join(lines), "acts": [
 		_a(WIRE_PICK[0], _game("Half an hour, costs energy. Beat the lock, then stay ahead of the trace", "Half an hour, costs energy. No locks and nobody after you, for three quarters of the pay"), _break_in, "Too tired" if st.s.energy < 15 else "")]}
 
 func _break_in() -> void:
@@ -532,20 +550,22 @@ func _break_in() -> void:
 	lock.then = main.dive
 	main.ui.show_game(lock)
 
-## Back in the chair: what the run brought.
-func surfaced(with_data: bool, traced: bool) -> String:
+## Back in the chair: what the run brought. `loot` are the districts whose data came along.
+func surfaced(loot: Array, traced: bool) -> String:
 	if traced:
 		var fee := mini(int(st.s.cr), 20)
 		st.s.cr -= fee
 		st.add_need("fun", -10)
 		return "Traced. They throw you out, and you lose %d¢ scrubbing your trail. What you opened stays open." % fee
-	if not with_data:
-		return "You are back in the Data Den. Your coffee is still warm."
-	st.open_wire("vault")
-	var pay := ledger_pay()
+	if loot.is_empty():
+		return "You are back in your body. Your coffee is still warm."
+	var pay := 0
+	for d in loot:
+		st.open_wire("vault", d)
+		pay += ledger_pay(d)
 	st.s.cr += pay
 	st.add_need("fun", 12)
-	return "The den buys the ledger. +%d¢.%s" % [pay, st.train("tech", 0.4)]
+	return "A buyer was waiting for the data. +%d¢.%s" % [pay, st.train("tech", 0.4 * loot.size())]
 
 ## The three kinds of delivery, by how far it is along the streets: up to `far` metres. `rate` is the pay for each metre on top of `pay`.
 ## `after` is how many deliveries on time open it, counted from the first (save key `drops`).
@@ -561,7 +581,7 @@ func _courier() -> Dictionary:
 		why = "You already have a parcel"
 	elif st.s.energy < 15:
 		why = "Too tired"
-	return {"title": "Dash Couriers", "text": "Any of %d doors in eight districts. Further is better paid. Run the parcel to the orange beam before the timer ends. Hold Shift to sprint, N for the map." % addresses().size(), "acts": range(RUNS.size()).map(_run_offer.bind(why))}
+	return {"title": "Dash Couriers", "text": "Any of %d doors in eight districts. Further is better paid. Run the parcel to the orange beam before the timer ends. Hold Shift to sprint, N for the map.%s" % [addresses().size(), " The Chromewire has put you on the senior rate: 25% more." if st.wired("dispatch", "Q") else ""], "acts": range(RUNS.size()).map(_run_offer.bind(why))}
 
 ## One kind of run on the menu, with what it pays from here.
 func _run_offer(tier: int, why: String) -> Dictionary:
@@ -598,7 +618,7 @@ func run_addresses(tier: int) -> Array:
 	return addresses().filter(func(k): return _walk(k) > from and _walk(k) <= RUNS[tier].far)
 
 func run_pay(tier: int, metres: float) -> int:
-	return int(round((RUNS[tier].pay + metres * RUNS[tier].rate) * (1.3 if st.friend("dex") else 1.0)))
+	return int(round((RUNS[tier].pay + metres * RUNS[tier].rate) * (1.3 if st.friend("dex") else 1.0) * (1.25 if st.wired("dispatch", "Q") else 1.0)))
 
 func _take_job(tier := 0) -> String:
 	# the district first, so that a small one gets as much post as a big one
@@ -988,7 +1008,7 @@ func goals() -> Dictionary:
 	var implants := State.WARE.filter(func(w): return st.s.ware.has(w.id)).map(func(w): return w.n)
 	var seen: Dictionary = st.s.get("seen", {})
 	var left := Districts.LIST.keys().filter(func(id): return not seen.has(id)).map(func(id): return Districts.LIST[id].n.capitalize())
-	var text := "%s · Rent %s\n\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n\nContacts: %s\nLocals: %s\nImplants: %s" % [
+	var text := "%s · Rent %s\n\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n\nContacts: %s\nLocals: %s\nImplants: %s" % [
 		State.JOBS[int(st.s.rank)].n + (" · %s, %d followers" % [State.ORDER[st.order_rank()].n, st.flock()] if st.leads() else ""), "never again" if st.s.loft else "every 3rd day, %d¢ owed" % int(st.s.debt),
 		tick.call(friends + locals > 0, "Make a friend"), tick.call(not st.s.ware.is_empty(), "Install cyberware"),
 		tick.call(int(st.s.rank) == 2, "Become a Systems architect"),
@@ -997,6 +1017,7 @@ func goals() -> Dictionary:
 		tick.call(st.partner() != "", "Find a partner" + "".join(NPCS.filter(func(c): return c.id == st.partner()).map(func(c): return " (%s)" % c.n))),
 		tick.call(seen_all(), "Visit every district for a metro pass (%d/%d)" % [seen.size(), Districts.LIST.size()] + (". Left: " + ", ".join(left) if left.size() in [1, 2, 3] else "")),
 		tick.call(st.s.get("biz", {}).size() == Business.LIST.size(), "Own the business of every district (%d/%d)" % [st.s.get("biz", {}).size(), Business.LIST.size()] + (", %s¢ a day" % Business.money(st.income()) if st.income() else "")),
+		tick.call(WireMap.CHAIN.all(st.cracked), "Crack every Root in the Chromewire, from the Data Den in the Slums on (%d/%d)" % [WireMap.CHAIN.filter(st.cracked).size(), WireMap.CHAIN.size()]),
 		tick.call(st.s.loft, "Buy the Skyline Loft (25,000¢)"), " · ".join(bonds), " · ".join(away), ", ".join(implants) if implants.size() else "None yet"]
 	return {"title": "%s's life" % st.s.name, "stats": ["mood", "tech", "body", "charm"], "text": text, "acts": [
 		_a("Businesses", "One to own in every district: where, how much, and what it pays", func(): main.ui.open_sheet(holdings))]}

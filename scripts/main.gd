@@ -258,6 +258,7 @@ func enter_room(id: String) -> void:
 	leave_room()
 	var night: bool = st.s.min >= 1140 or st.s.min < 240
 	room = Interior.new()
+	room.awake = id in City.PLACES and Interior.WireMap.home(id) != "" and st.woken(Interior.WireMap.home(id))
 	add_child(room)
 	if City.PLACES.has(id):
 		_street = City.door(id)
@@ -373,8 +374,8 @@ func move_in(words: String) -> void:
 	t.tween_property(_shade, "color:a", 0.0, 0.5)
 	_moving = false
 
-## From the Data Den down into the Chromewire. `misses` at the lock have cost time already. The street and the save stay as they are:
-## the body is still in the den.
+## From a table with a terminal down into the Chromewire. `misses` at the lock have cost time already. The street and the save stay as they are:
+## the body is still in that room.
 func dive(misses: int) -> void:
 	if _moving or room == null:
 		return
@@ -387,32 +388,59 @@ func dive(misses: int) -> void:
 	t.tween_property(_shade, "color:a", 1.0, 0.3)
 	await t.finished
 	if playing and room:
-		room.queue_free()
-		var wire := Wire.new()
-		room = wire
-		add_child(wire)
-		wire.lay(self, misses)
-		wire.make_env(weather.env)
-		cam.environment = wire.env
-		wire.glow(player)
-		player.position = Interior.SPOT + wire.spawn
-		var to_middle := -wire.spawn
-		player.rotation.y = atan2(to_middle.x, to_middle.z)
-		yaw = player.rotation.y + PI
-		pitch = 0.3
-		_vel = Vector3.ZERO
-		_focus = player.position
-		_cam_dist = dist
-		ui._banner_time = 0.0 # the panel of the Chromewire is there now
-		ui._banner.modulate.a = 0.0
+		var d := Interior.WireMap.home(room.kind)
+		_into_wire(d, "exit", {"loot": [], "clocks": {d: Wire.TRACE - misses * Wire.MISS}})
 	await get_tree().process_frame
 	await get_tree().process_frame
 	t = create_tween()
 	t.tween_property(_shade, "color:a", 0.0, 0.35)
 	_moving = false
 
-## Out of the Chromewire and back to the table in the den.
-func surface(with_data: bool, traced: bool) -> void:
+## Through a gate into the next district of the Chromewire, or back. The trace there has to start again; the one left behind waits.
+func cross(from: String, to: String, run: Dictionary) -> void:
+	if _moving:
+		return
+	_moving = true
+	audio.beep(740, 0.4)
+	var t := create_tween()
+	t.tween_property(_shade, "color:a", 1.0, 0.3)
+	await t.finished
+	if playing and room is Wire:
+		var first := not st.woken(to)
+		st.wake(to)
+		_into_wire(to, "gate:" + from, run)
+		if first:
+			ui.toast("You are under %s. The terminal at %s is awake now: from there you can come straight in." % [Interior.WireMap.title(to), Interior.WireMap.DISTRICTS[to].door])
+		save()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	t = create_tween()
+	t.tween_property(_shade, "color:a", 0.0, 0.35)
+	_moving = false
+
+func _into_wire(d: String, from: String, run: Dictionary) -> void:
+	var old := room
+	remove_child(old) # now, so that it does not switch off the player's glow afterwards
+	old.queue_free()
+	var wire := Wire.new()
+	room = wire
+	add_child(wire)
+	wire.lay(self, d, from, run)
+	wire.make_env(weather.env)
+	cam.environment = wire.env
+	wire.glow(player)
+	player.position = Interior.SPOT + wire.spawn
+	player.rotation.y = wire.facing
+	yaw = player.rotation.y + PI
+	pitch = 0.3
+	_vel = Vector3.ZERO
+	_focus = player.position
+	_cam_dist = dist
+	ui._banner_time = 0.0 # the panel of the Chromewire is there now
+	ui._banner.modulate.a = 0.0
+
+## Out of the Chromewire and back to the table the player came from.
+func surface(loot: Array, traced: bool) -> void:
 	if _moving:
 		return
 	_moving = true
@@ -428,7 +456,7 @@ func surface(with_data: bool, traced: bool) -> void:
 				player.rotation.y = PI / 2
 				yaw = player.rotation.y + PI
 				_focus = player.position
-		ui.toast(venues.surfaced(with_data, traced))
+		ui.toast(venues.surfaced(loot, traced))
 		ui.refresh()
 		save()
 	await get_tree().process_frame

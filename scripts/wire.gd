@@ -1,8 +1,9 @@
 extends "res://scripts/interior.gd"
-## The Chromewire: the network under the city, drawn as a map one can walk through. So far only the Slums are wired (WireMap.AREA).
+## The Chromewire: the network under the city, drawn as a map one can walk through, one district at a time (WireMap.DISTRICTS).
 ## It stands in for a room while the player is in it, so walking, the camera and "E" work as they do indoors. The save still says
-## that the player is in the Data Den, which is where their body is.
+## that the player is in the room with the terminal, which is where their body is. What differs between districts is in wire_map.gd and wire_twists.gd.
 
+const Twists := preload("res://scripts/wire_twists.gd")
 const Lock := preload("res://scripts/wire_lock.gd")
 const SKIN := preload("res://shaders/wire.gdshader")
 const FLOOR := preload("res://shaders/wire_floor.gdshader")
@@ -18,12 +19,19 @@ const BITE := 14.0 # and what a watcher does
 const OPEN := Color("5dff8a")
 const UI_DIM := Color("a49fd0")
 const TEAL := Color("22d8c8")
+const DOOR := Color("40e8ff") # the exit and open gates
 
 var main
 var left := TRACE
 var hunted := true # with minigames off nobody is after you
-var carrying := false
+var district := ""
+var map: Dictionary # of this district, from WireMap.DISTRICTS
+## The whole run, handed on from district to district: `loot`, the districts whose data the player carries, and `clocks`, what is left of
+## the trace in each district they have been in.
+var run: Dictionary
+var twist: Twists.Twist
 var over := false
+var facing := 0.0 # how the player comes in
 var nodes := {} # id -> {pos, gem, beam, ring, label}
 var watchers: Array = [] # {node, path, along, way, wait}
 var wires: Array = [] # {ends, path, mat}
@@ -39,51 +47,65 @@ var _head: Label
 var _todo: Label
 var _tick := 0
 
-func lay(m, misses: int) -> void:
+## `from` is where one comes in: "exit" or a gate.
+func lay(m, d: String, from: String, run_: Dictionary) -> void:
 	main = m
+	district = d
+	map = WireMap.DISTRICTS[d]
+	run = run_
 	kind = "wire"
-	accent = TEAL
+	accent = Color(map.c)
 	position = SPOT
-	size = Vector3(WireMap.AREA.size.x, 160.0, WireMap.AREA.size.y)
+	size = Vector3(map.area.size.x, 160.0, map.area.size.y)
 	hunted = main.st.games_on()
-	left = TRACE - misses * MISS
-	solids = WireMap.boxes(main.city)
+	left = run.clocks.get(d, TRACE)
+	solids = WireMap.boxes(main.city, d)
 	kit = Kit.new(self, main.city.font, main.city._grime, _rng) # empty, but walking asks it what is in the way
 	way_out = Vector3(0, -9999, 0) # the exit is a node like the others
-	_walls = _shade(SKIN, {"color": TEAL, "rise": 0.0, "power": 1.05})
+	_walls = _shade(SKIN, {"color": accent, "rise": 0.0, "power": 1.05})
 	M.add(self, WireMap.mesh(solids), _walls, Vector3.ZERO, false).custom_aabb = AABB(-size, size * 2.0)
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(size.x, size.z) + Vector2(240, 240)
-	var spot := _local("exit")
-	_ground = _shade(FLOOR, {"start": Vector2(spot.x, spot.z), "ring": 0.0})
+	var spot := _local(from)
+	_ground = _shade(FLOOR, {"color": Color("148c99").lerp(accent, 0.3), "start": Vector2(spot.x, spot.z), "ring": 0.0})
 	M.add(self, plane, _ground, Vector3.ZERO, false)
 	_border()
-	var grid := WireMap.grid(solids)
-	for id in ["exit"] + WireMap.NODES.keys():
+	var grid := WireMap.grid(solids, d)
+	var narrow := WireMap.grid(solids, d, 0.9)
+	for id in WireMap.places(d):
 		_node(id)
-	for ends in WireMap.WIRES:
-		var way := WireMap.path(grid, _local(ends[0]), _local(ends[1]))
+	for ends in map.wires:
+		var way := WireMap.path(narrow if ends.any(func(id): return id.begins_with("gate:")) else grid, _local(ends[0]), _local(ends[1]))
 		var mat := _shade(LINE, {})
 		M.add(self, _ribbon(way), mat, Vector3(0, 0.07, 0), false)
 		wires.append({"ends": ends, "path": way, "mat": mat})
-	for id in WireMap.ZONES:
+	for id in map.zones:
 		_zone(id)
 	if hunted:
-		for k in [1, 2, 4] + ([0, 3] if main.st.cracked() else []): # more of them once they know you
+		for k in map.watch + (map.more if main.st.cracked(d) else []): # more of them once they know you
 			_watcher(wires[k].path)
+		twist = Twists.make(map.twist, self)
+	else:
+		twist = Twists.Twist.new(self) # none
 	_code()
 	_hud()
 	_paint_all()
-	# a few steps out of the exit, looking down the longest free view
+	# a few steps away from where one comes in, looking where there is the most free street, rather towards the middle than not
 	spawn = spot + Vector3(0, 0, 3.0)
+	var best := -INF
 	for a in 16:
-		var p := spot + Vector3(sin(a * TAU / 16.0), 0, cos(a * TAU / 16.0)) * 3.4
-		if not blocked(SPOT + p, 0.8):
-			spawn = p
-			break
+		var way := Vector3(sin(a * TAU / 16.0), 0, cos(a * TAU / 16.0))
+		var far := 0.0
+		while far < 40.0 and not walled(SPOT + spot + way * (far + 2.0), 0.8):
+			far += 2.0
+		var good := far + 10.0 * way.dot(-spot.normalized())
+		if good > best and not blocked(SPOT + spot + way * 3.4, 0.8):
+			best = good
+			spawn = spot + way * 3.4
+			facing = a * TAU / 16.0
 
 func _local(id: String) -> Vector3:
-	return WireMap.spot(main.city, id) - WireMap.middle()
+	return WireMap.spot(main.city, district, id) - WireMap.middle(district)
 
 func _shade(shader: Shader, values: Dictionary) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
@@ -119,10 +141,16 @@ func _ribbon(way: PackedVector3Array, half := 0.45) -> ArrayMesh:
 func _node(id: String) -> void:
 	var at := _local(id)
 	var big := 1.5 if id == "root" else 1.0
+	var gate := id.begins_with("gate:")
 	var n := {"pos": at}
 	n.ring = M.add(self, M.torus(1.5 * big, 1.62 * big), _shade(SKIN, {"width": 9.0, "power": 1.0}), at + Vector3(0, 0.1, 0), false)
 	var cube := WireMap.mesh([AABB(Vector3.ONE * -0.55 * big, Vector3.ONE * 1.1 * big)] as Array[AABB])
 	n.gem = M.add(self, cube, _shade(SKIN, {"width": 0.07}), at + Vector3(0, 4.4 + big, 0), false)
+	if gate: # a ring to walk into
+		var hoop := M.add(self, M.torus(2.5, 2.75), _shade(SKIN, {"width": 9.0, "power": 1.0}), at + Vector3(0, 2.6, 0), false)
+		hoop.rotation = Vector3(0, 0, PI / 2)
+		n.hoop = hoop
+		n.gem.visible = false
 	n.beam = M.add(self, M.cylinder(0.5 * big, 0.9 * big, 46.0, 24), _shade(BEAM, {}), at + Vector3(0, 23, 0), false)
 	n.label = _words(at + Vector3(0, 7.6 + big, 0), self)
 	nodes[id] = n
@@ -143,8 +171,8 @@ func _words(at: Vector3, on: Node3D) -> Label3D:
 
 ## A firewall across the streets, with its level over every place where a wire goes through.
 func _zone(id: String) -> void:
-	var z: Dictionary = WireMap.ZONES[id]
-	var m := Vector2(WireMap.middle().x, WireMap.middle().z)
+	var z: Dictionary = map.zones[id]
+	var m: Vector2 = map.area.get_center()
 	var a: Vector2 = z.wall[0] - m
 	var b: Vector2 = z.wall[1] - m
 	var rect := Rect2(z.rect.position - m, z.rect.size)
@@ -178,18 +206,22 @@ func _zone(id: String) -> void:
 const FIREWALL := 13.0 # how high they are
 
 func closed(id: String) -> bool:
-	return not main.st.gets_past(WireMap.ZONES[id].tech)
+	return not main.st.gets_past(map.zones[id].tech, district)
 
 ## Whether a node lies behind a firewall that is still up.
 func behind(node: String) -> bool:
-	return not main.st.gets_past(WireMap.need(node))
+	return not main.st.gets_past(WireMap.need(district, node), district)
 
 ## The firewalls stop people, but neither the camera nor the watchers.
 func blocked(at: Vector3, r: float, but = null) -> bool:
 	for id in zones:
 		if closed(id) and zones[id].rect.grow(r).has_point(Vector2(at.x - SPOT.x, at.z - SPOT.z)):
 			return true
-	return super(at, r, but)
+	return super(at, r, but) or twist != null and twist.blocks(at - SPOT, r)
+
+## Whether a building is in the way, whatever else is.
+func walled(at: Vector3, r: float) -> bool:
+	return super.blocked(at, r)
 
 func _watcher(way: PackedVector3Array) -> void:
 	var body := Node3D.new()
@@ -269,58 +301,71 @@ func make_env(from: Environment) -> void:
 
 # ---------- nodes ----------
 func is_open(id: String) -> bool:
-	return id == "exit" or main.st.wired(id) or (id == "vault" and carrying)
+	if id.begins_with("gate:"): # back is always open, on takes the Root
+		return WireMap.after(district) != id.get_slice(":", 1) or main.st.cracked(district)
+	return id == "exit" or main.st.wired(id, district) or (id == "vault" and district in run.loot)
 
-## The Root listens only when the other three are open.
+## The Root listens only when the others are open.
 func shut_out(id: String) -> bool:
-	return behind(id) or (id == "root" and not ["metro", "vend", "vault"].all(is_open))
+	return behind(id) or (id == "root" and not map.nodes.keys().all(func(o): return o == "root" or is_open(o)))
+
+func _name(id: String) -> String:
+	if id == "exit":
+		return "EXIT"
+	return "TO " + WireMap.Districts.LIST[id.get_slice(":", 1)].n if id.begins_with("gate:") else map.nodes[id].n
 
 func _paint_all() -> void:
 	stations.clear()
 	for id in nodes:
 		var n: Dictionary = nodes[id]
-		var info: Dictionary = WireMap.NODES.get(id, {"n": "EXIT"})
+		var info: Dictionary = map.nodes.get(id, {"c": "5a6a9a"})
+		var gate: bool = id.begins_with("gate:")
+		var there: String = id.get_slice(":", 1)
 		var c := OPEN if is_open(id) else (Color("5a6a9a") if shut_out(id) else Color(info.c))
-		if id == "exit":
-			c = Color("40e8ff")
-		for part in [n.gem, n.ring, n.beam]:
+		if id == "exit" or gate and is_open(id):
+			c = DOOR
+		for part in [n.gem, n.ring, n.beam] + ([n.hoop] if gate else []):
 			part.material_override.set_shader_parameter("color", c)
 		n.beam.material_override.set_shader_parameter("power", 0.12 if shut_out(id) else 0.32)
-		n.label.text = info.n
+		n.label.text = _name(id)
 		n.label.modulate = c.lerp(Color.WHITE, 0.35)
 		if id == "exit":
-			stations.append({"pos": SPOT + n.pos, "label": "Jack out" + (" with the data" if carrying else ""), "picks": [], "wire": id})
+			stations.append({"pos": SPOT + n.pos, "label": "Jack out" + (" with the data" if run.loot else ""), "picks": [], "wire": id})
+		elif gate:
+			stations.append({"pos": SPOT + n.pos, "label": ("Cross into " if is_open(id) else "Crack the Root to open the gate to ") + WireMap.title(there), "picks": [], "wire": id if is_open(id) else ""})
 		elif behind(id):
 			pass # nobody gets near it
 		elif shut_out(id):
 			stations.append({"pos": SPOT + n.pos, "label": "The Root is locked. Open the other nodes first", "picks": [], "wire": ""})
 		elif not is_open(id):
-			stations.append({"pos": SPOT + n.pos, "label": "Break into: " + info.n.capitalize(), "picks": [], "wire": id})
+			stations.append({"pos": SPOT + n.pos, "label": "Break into: " + _name(id).capitalize(), "picks": [], "wire": id})
 	for id in zones:
 		zones[id].node.visible = closed(id)
 		for k in zones[id].gates.size(): # no words at a gate that lies behind another firewall
 			zones[id].signs[k].visible = not zones.keys().any(func(o): return closed(o) and zones[o].rect.has_point(Vector2(zones[id].gates[k].x, zones[id].gates[k].z)))
 		for g in zones[id].gates if closed(id) else []:
-			stations.append({"pos": SPOT + g, "label": "Firewall: needs Tech %d, you have %d" % [WireMap.ZONES[id].tech, int(main.st.s.sk.tech)], "picks": [], "wire": "#" + id})
+			stations.append({"pos": SPOT + g, "label": "Firewall: needs Tech %d, you have %d" % [map.zones[id].tech, int(main.st.s.sk.tech)], "picks": [], "wire": "#" + id})
 	for w in wires:
 		w.mat.set_shader_parameter("color", OPEN if w.ends.all(is_open) else Color("ff9a2a"))
 	_todo.text = goal()
 
 func goal() -> String:
-	var rest := WireMap.NODES.keys().filter(func(id): return not is_open(id))
+	var carrying: bool = not run.loot.is_empty()
+	var next_gate := WireMap.after(district)
+	var rest: Array = map.nodes.keys().filter(func(id): return not is_open(id))
 	if carrying and rest.is_empty():
-		return "All yours. Carry the data to the exit."
+		return "All yours. Carry the data to the exit%s." % (", or on to " + WireMap.title(next_gate) if next_gate else "")
 	if rest == ["root"]:
 		return "The Root is listening. Break into it" + (", or leave with the data." if carrying else ".")
 	if rest.is_empty():
-		return "Nothing left to open today. Jack out at the exit."
+		return "Nothing left to open today. %sack out at the exit." % ("Cross into %s, or j" % WireMap.title(next_gate) if next_gate else "J")
 	if rest.all(shut_out): # as far as one gets with this much Tech
 		var next := 99
 		for id in rest:
 			if behind(id):
-				next = mini(next, WireMap.need(id))
+				next = mini(next, WireMap.need(district, id))
 		return "The next firewall needs Tech %d. %s" % [next, "Bring the data to the exit." if carrying else "Jack out at the exit."]
-	return "%d of %d nodes open%s" % [WireMap.NODES.size() - rest.size(), WireMap.NODES.size(), "  ·  carrying data, bring it to the exit" if carrying else ""]
+	return "%d of %d nodes open%s" % [map.nodes.size() - rest.size(), map.nodes.size(), "  ·  carrying data, bring it to the exit" if carrying else ""]
 
 ## E at a node.
 func use(id: String) -> void:
@@ -329,30 +374,37 @@ func use(id: String) -> void:
 		return
 	if id.begins_with("#"):
 		main.audio.beep(150, 0.12, true)
-		main.ui.toast("The firewall needs Tech %d. %s" % [WireMap.ZONES[id.substr(1)].tech, main.Venues.TRAIN])
+		main.ui.toast("The firewall needs Tech %d. %s" % [map.zones[id.substr(1)].tech, main.Venues.TRAIN])
 		return
 	if id == "exit":
 		over = true
-		main.surface(carrying, false)
+		main.surface(run.loot, false)
+		return
+	if id.begins_with("gate:"):
+		over = true
+		run.clocks[district] = left
+		main.cross(district, id.get_slice(":", 1), run)
 		return
 	if not hunted:
 		opened(id)
 		return
 	var lock := Lock.new(main)
-	lock.title = WireMap.NODES[id].n.capitalize()
+	lock.title = _name(id).capitalize()
 	lock.how = "Press Space when the spark crosses the gap. A miss costs %d seconds. The trace does not wait." % int(MISS)
-	lock.rings = WireMap.NODES[id].rings
+	lock.rings = map.nodes[id].rings
 	lock.missed = func(): left -= MISS
 	lock.clock = func(): return "Trace in %d s" % maxi(0, ceili(left))
 	lock.then = func(_misses): opened(id)
 	main.ui.show_game(lock)
 
 func opened(id: String) -> void:
-	var said: String = WireMap.NODES[id].does
+	var said: String = map.nodes[id].does
 	if id == "vault":
-		carrying = true
+		run.loot.append(district)
 	else:
-		said += main.st.open_wire(id)
+		said += main.st.open_wire(id, district, map.pay, map.keeps)
+		if id == "root" and WireMap.after(district):
+			said += " The gate to %s is open." % WireMap.title(WireMap.after(district))
 	main.audio.beep(880, 0.3)
 	main.ui.toast(said)
 	_paint_all()
@@ -376,18 +428,15 @@ func update(dt: float, player: Node3D, _busy: Node3D = null) -> void:
 	for w in watchers:
 		_patrol(w, dt)
 		if not locking and _safe <= 0.0 and Vector2(w.node.position.x - player.position.x + SPOT.x, w.node.position.z - player.position.z + SPOT.z).length() < REACH:
-			_safe = 2.5
-			left -= BITE
-			main.shake(0.5)
-			main.audio.beep(110, 0.35, true)
-			main.ui.toast("A watcher saw you. The trace jumps %d seconds." % int(BITE))
+			hurt(BITE, "A watcher saw you. The trace jumps %d seconds." % int(BITE))
+	twist.update(dt, player, locking)
 	if not hunted:
 		return
 	left -= dt
 	var danger := clampf(1.0 - left / 30.0, 0.0, 1.0)
 	_ground.set_shader_parameter("alarm", danger * (0.7 + 0.3 * sin(_t * 6.0)))
 	_meter.value = left
-	_fill.bg_color = TEAL.lerp(Color("ff2f4f"), danger)
+	_fill.bg_color = accent.lerp(Color("ff2f4f"), danger)
 	_head.text = "TRACE  %d:%02d" % [int(maxf(left, 0.0)) / 60, int(maxf(left, 0.0)) % 60]
 	if left < 10.0 and ceili(left) != _tick:
 		_tick = ceili(left)
@@ -397,7 +446,17 @@ func update(dt: float, player: Node3D, _busy: Node3D = null) -> void:
 		if locking:
 			main.ui.game.over = true
 		main.ui.close_sheet()
-		main.surface(false, true)
+		main.surface([], true)
+
+## Time off the trace, once; then nothing can hurt for a moment.
+func hurt(seconds: float, words: String) -> void:
+	if _safe > 0.0:
+		return
+	_safe = 2.5
+	left -= seconds
+	main.shake(0.5)
+	main.audio.beep(110, 0.35, true)
+	main.ui.toast(words)
 
 func _patrol(w: Dictionary, dt: float) -> void:
 	w.node.get_child(1).rotation = Vector3(_t * 2.0, _t * 1.3, 0)
@@ -424,9 +483,9 @@ func _hud() -> void:
 	var v := VBoxContainer.new()
 	v.custom_minimum_size.x = 420
 	_panel.add_child(v)
-	var name_ = ui._label("CHROMEWIRE  ·  THE SLUMS", 14, UI_DIM, v)
+	var name_ = ui._label("CHROMEWIRE  ·  " + WireMap.Districts.LIST[district].n, 14, UI_DIM, v)
 	name_.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_head = ui._label("Nobody is watching", 26, TEAL, v, ui.bold)
+	_head = ui._label("Nobody is watching", 26, accent, v, ui.bold)
 	_head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_meter = ProgressBar.new()
 	_meter.show_percentage = false
@@ -434,7 +493,7 @@ func _hud() -> void:
 	_meter.value = left
 	_meter.custom_minimum_size.y = 8
 	_meter.visible = hunted
-	_fill = ui._box(TEAL, Color.TRANSPARENT, 4, 0)
+	_fill = ui._box(accent, Color.TRANSPARENT, 4, 0)
 	_meter.add_theme_stylebox_override("background", ui._box(Color("27215a"), Color.TRANSPARENT, 4, 0))
 	_meter.add_theme_stylebox_override("fill", _fill)
 	v.add_child(_meter)
@@ -446,7 +505,7 @@ func draw_map(on: Control) -> void:
 	var per := on.size.x / size.x
 	var put := func(p: Vector3) -> Vector2: return Vector2(p.x, p.z) * per + on.size * 0.5
 	for b in solids:
-		on.draw_rect(Rect2(put.call(b.position), Vector2(b.size.x, b.size.z) * per), Color("167a78"), false, 1.0)
+		on.draw_rect(Rect2(put.call(b.position), Vector2(b.size.x, b.size.z) * per), accent.darkened(0.45), false, 1.0)
 	for id in zones:
 		if closed(id):
 			var r: Rect2 = zones[id].rect
@@ -462,13 +521,14 @@ func draw_map(on: Control) -> void:
 		var c: Color = nodes[id].gem.material_override.get_shader_parameter("color")
 		on.draw_circle(p, 7.0, Color("0b0a1a"))
 		on.draw_circle(p, 5.0, c)
-		var words: String = WireMap.NODES.get(id, {"n": "EXIT"}).n
+		var words := _name(id)
 		var wide := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
 		on.draw_string(font, Vector2(clampf(p.x - wide * 0.5, 3, on.size.x - wide - 3), p.y - 10), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, c.lerp(Color.WHITE, 0.5))
 	for id in zones:
 		if closed(id):
 			var at: Vector2 = zones[id].rect.get_center()
-			on.draw_string(font, put.call(Vector3(at.x, 0, at.y)) + Vector2(-30, 14), "TECH %d" % WireMap.ZONES[id].tech, HORIZONTAL_ALIGNMENT_CENTER, 60, 12, Color("e0a8ff"))
+			on.draw_string(font, put.call(Vector3(at.x, 0, at.y)) + Vector2(-30, 14), "TECH %d" % map.zones[id].tech, HORIZONTAL_ALIGNMENT_CENTER, 60, 12, Color("e0a8ff"))
+	twist.draw_map(on, put)
 	for w in watchers:
 		on.draw_circle(put.call(w.node.position), 3.5, Color("ff2440"))
 	var me: Vector2 = put.call(main.player.position - SPOT)

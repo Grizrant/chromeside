@@ -337,16 +337,37 @@ clock and the weather, and exists only while the player is in the loft. About 30
 - Goggles and headphones sit on top of whatever hair there is, and long hair lies on the clothes (`headgear.gd`). What sticks out far, a bun or a ponytail, stays in front of a strap.
 - The shower keeps the hair: `State.bathing`.
 
-## The Chromewire (example, build 25)
+## The Chromewire (since build 25)
 The owner's idea and name: a map under the city that one gets into through hacking; the first example lies under the Slums, with its terminal in the Data Den.
 What it is for is still open. Everything below is Claude's choice and easy to change.
 - In: the glowing table in the Data Den. 30 minutes and 10 energy, at least 15 energy. A lock of two rings; every miss takes 5 s off the trace.
 - Inside: the real streets of the Slums as a wireframe. 110 s until the trace is complete (`wire.gd`). Watchers patrol the wires (3, or 5 once the Root is cracked); being seen costs 14 s.
 - Nodes: Metro gate (free rides from the Slums until midnight), Vending grid (free machines in the Slums until midnight), Pawn ledger (data to carry to the exit, 110¢ before Tech and
   implants, once a day), and the Root, which listens once the other three are open: 300¢ once, Tech +, and metro and vending in the Slums stay free for good.
-- Firewalls (owner, 2026-12-28: "some areas should be limited by your tech skill"). `ZONES` in `wire_map.gd`; levels are Claude's choice. The middle with the exit and the
-  Metro gate is open to everyone, the east side (Pawn ledger) needs Tech 2, the south side (Vending grid) Tech 4, the west side (the Root) Tech 6. A street kid with Tech 1 needs about
-  two night courses or three netruns for the first, five or eight for the second, nine or thirteen for the third. Whoever has cracked the Root passes all of them; opened nodes stay open.
+- Firewalls (owner, 2026-12-28: "some areas should be limited by your tech skill"), `zones` in `wire_map.gd`. Since build 27 the Slums need at most Tech 4 (owner: "lower the tech
+  need in the slums to a max of 4 and then increase for each map in the chain"): the middle with the exit and the Metro gate is open to everyone, the east side (Pawn ledger) needs
+  Tech 2, the south side (Vending grid) Tech 3, the west side (the Root) Tech 4. Whoever has cracked the Root of a district passes all its firewalls; opened nodes stay open.
 - The owner finds 110 s fair (2026-12-28).
 - Traced: thrown out, up to 20¢ and some fun lost, and the data with it. Opened nodes stay open for the day.
 - Minigames off: no locks, no trace, no watchers, three quarters of the pay for the data (all of it with Kaz as a friend). Kaz also absorbs one miss on each lock.
+
+### The chain (build 27)
+Owner, 2026-12-28, asked whether each district should have a terminal or the districts should form a chain: "yes do both and add twists". Details are Claude's choice.
+- Cracking the Root of a district opens a gate in it to the next one. The first time somebody comes through, the terminal in that district wakes up, and from then on one can start there.
+- Every district has its own 110 s, which start on the first visit of a run and wait while one is elsewhere. Data from several districts can be carried out together; being traced loses all of it.
+  One comes out at the terminal one went in by.
+- The Docks (terminal at Dash Couriers): Metro gate and Dispatch (parcels pay 25% more until midnight) are open to everyone who gets there, Cargo manifest (160¢ before Tech and implants,
+  once a day) and the Root (600¢ once, metro and parcels for good) lie behind a Tech 5 firewall.
+- Twist of the Docks: four cranes drag containers along the streets. They block the way, and being run into costs 8 s and pushes the player along. With minigames off there are none.
+- Plan for all eight; only the first two are built, the rest is a proposal the owner has yet to see working. Tech ends at 10.
+
+| | District | Tech for the Root | Twist |
+|---|---|---|---|
+| 1 | The Slums | 4 | firewalls and watchers, nothing else |
+| 2 | The Docks | 5 | cranes with moving containers |
+| 3 | The Smelter | 6 | lanes of the floor that flare up in a rhythm |
+| 4 | Greenbelt | 7 | overgrowth that closes the path behind you |
+| 5 | Red Light | 8 | decoy nodes among the real ones |
+| 6 | Lantern Quarter | 9 | darkness, with lanterns to light on the way |
+| 7 | Helix Heights | 10 | cameras, and watchers that give chase |
+| 8 | Chromeside Plaza | 10 and the other seven Roots | a bit of every twist |

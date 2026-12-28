@@ -19,7 +19,7 @@ const TIPS := {
 		"up": "Chats, evenings out, time with friends or a partner, bars, karaoke, Afterglow, sermons.", "down": "Time awake. A partner slows it by a third.", "low": 25, "warn": "Talk to somebody. It is dragging your mood down."},
 	"mood": {"n": "Mood", "what": "The average of Food, Energy, Hygiene, Fun and Social. Below 40, Helix shifts pay 30% less.",
 		"up": "Filling whichever meter is lowest.", "down": "Any meter that runs low.", "low": 40, "warn": "Your Helix pay is cut right now."},
-	"tech": {"n": "Tech", "what": "Each level adds 8% to netrun pay. Helix promotions need Tech 4 and Tech 7. Firewalls in the Chromewire need Tech 2, 4 and 6.",
+	"tech": {"n": "Tech", "what": "Each level adds 8% to netrun pay. Helix promotions need Tech 4 and Tech 7. Firewalls in the Chromewire need Tech 2 to 5.",
 		"up": "Night courses, won netruns, Helix shifts, helping in a workshop."},
 	"body": {"n": "Body", "what": "Each level makes you move 2% faster and widens the green zone in Power lift.",
 		"up": "Power lifts, parcels delivered on time, hoops, dancing."},

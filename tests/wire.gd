@@ -1,9 +1,10 @@
 extends "res://tests/tour.gd"
 ## The Chromewire: in from the Data Den, every node on foot, the way out, being traced, what it changes in the city, and old saves.
-## godot --headless --fixed-fps 30 --path . res://tests/wire.tscn
-## Pictures: godot --path . res://tests/wire.tscn -- film out=/tmp/x  (and `walls` for the firewalls only)
+## godot --headless --fixed-fps 30 --path . res://tests/wire.tscn  (-- part=levels, part=chain or part=run for one of the three)
+## Pictures: godot --path . res://tests/wire.tscn -- film out=/tmp/x  (and `walls` for the firewalls only, `docks` for the Docks)
 const STEP := 0.5
 var ok := true
+var part := "" # all of it
 
 func check(yes: bool, what: String) -> void:
 	if not yes:
@@ -21,17 +22,27 @@ func _run() -> void:
 			if a.begins_with("out="):
 				out = a.substr(4)
 				DirAccess.make_dir_recursive_absolute(out)
-		await _film()
+		if "docks" in OS.get_cmdline_user_args():
+			await _film_docks()
+		else:
+			await _film()
 		OS.kill(OS.get_process_id())
 		return
-	await _levels()
-	main.st.s.sk.tech = 6.0
-	await _table()
-	await _locks()
-	await _whole_run()
-	await _traced()
-	await _plain()
-	_old_save()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("part="):
+			part = a.substr(5)
+	if part in ["", "levels"]:
+		await _levels()
+	if part in ["", "chain"]:
+		await _chain()
+	if part in ["", "run"]:
+		main.st.s.sk.tech = 4.0
+		await _table()
+		await _locks()
+		await _whole_run()
+		await _traced()
+		await _plain()
+		_old_save()
 	print("WIRE OK" if ok else "WIRE FAILED")
 	get_tree().quit()
 
@@ -149,14 +160,14 @@ func _whole_run() -> void:
 		check(main.ui.game == null and not main.ui.sheet_open(), "the lock stays on the screen")
 	print("trace left after four locks: %d s" % room.left)
 	check(main.st.cracked(), "the Root is not cracked")
-	check(main.st.s.cr == before + main.State.ROOT_PAY, "the Root pays %d" % (main.st.s.cr - before))
-	check(room.carrying, "no data")
+	check(main.st.s.cr == before + main.Interior.WireMap.DISTRICTS.K.pay, "the Root pays %d" % (main.st.s.cr - before))
+	check(room.run.loot == ["K"], "no data")
 	await to_station("Jack out with the data")
 	main.interact()
 	await wait(1)
 	await settle()
 	check(main.room.kind == "den", "not back in the den")
-	check(main.st.s.cr > before + main.State.ROOT_PAY + 100, "the ledger pays nothing")
+	check(main.st.s.cr > before + main.Interior.WireMap.DISTRICTS.K.pay + 100, "the ledger pays nothing")
 	check(main.st.wired("vault"), "the ledger can be sold twice a day")
 	check(main.player.find_children("*", "MeshInstance3D", true, false).all(func(m): return m.material_overlay == null), "the player still glows")
 	check(not main.room.blocked(main.player.position, 0.55), "back inside the furniture")
@@ -216,14 +227,14 @@ func _within(tech: float) -> Array:
 	var room = main.room
 	var seen := _flood(room)
 	var got := []
-	for id in room.WireMap.NODES:
+	for id in room.map.nodes:
 		if seen.any(func(q): return Vector2(q.x * STEP - room.nodes[id].pos.x, q.y * STEP - room.nodes[id].pos.z).length() < 1.2):
 			got.append(id)
 	return got
 
 func _levels() -> void:
 	check(main.State.BGS.street.s.tech == 1, "the lowest start is another one")
-	for e in [[1.0, ["metro"]], [1.99, ["metro"]], [2.0, ["metro", "vault"]], [4.0, ["metro", "vend", "vault"]], [6.0, ["metro", "vend", "vault", "root"]]]:
+	for e in [[1.0, ["metro"]], [1.99, ["metro"]], [2.0, ["metro", "vault"]], [3.0, ["metro", "vend", "vault"]], [4.0, ["metro", "vend", "vault", "root"]]]:
 		var got: Array = await _within(e[0])
 		check(got == e[1], "Tech %s reaches %s" % [e[0], got])
 	# a beginner: a line at the firewall, one node, and a hint about the next step
@@ -278,6 +289,142 @@ func _traced() -> void:
 	await wait(3)
 	check(main.room != null and main.room.kind == "den", "continuing does not lead to the den")
 
+## A life from build 26 that has cracked the Root: the gate is open, and the Docks work from both sides.
+func _chain() -> void:
+	main.st.s["wire"] = {"day": 1, "open": [], "root": true}
+	main.st.s.sk.tech = 4.0
+	main.st.s.energy = 90.0
+	main.leave_room()
+	main.enter_room("courier")
+	await wait(3)
+	await to_station("Look into the Chromewire")
+	main.interact()
+	await wait(3)
+	check(main.ui.sheet_open() and main.venues.chromewire().acts[0].why != "", "the terminal in the Docks works before anybody was there")
+	print(main.venues.chromewire().text)
+	main.ui.close_sheet()
+	main.enter_room("den")
+	main.dive(0)
+	await settle()
+	_reach(main.room)
+	await to_station("Break into: Pawn")
+	main.room.opened("vault")
+	await to_station("Cross into The Docks")
+	var t: float = main.room.left
+	main.interact()
+	await wait(1)
+	await settle()
+	var room = main.room
+	check(room.district == "Q" and room.left > 100.0, "the gate leads nowhere")
+	check(main.st.woken("Q") and main.State.load_save().wire.woke == ["Q"], "the terminal in the Docks sleeps on")
+	check(main.player.find_children("*", "MeshInstance3D", true, false).any(func(m): return m.material_overlay != null), "the player lost the glow at the gate")
+	check(room.run.loot == ["K"], "the data stayed behind at the gate")
+	# at Tech 4 the quay is shut, at 5 it opens
+	var cranes: Array = room.twist.all
+	check(cranes.size() == 4, "no cranes")
+	room.twist.all = []
+	var seen := _flood(room)
+	var near := func(id: String) -> bool: return seen.any(func(q): return Vector2(q.x * STEP - room.nodes[id].pos.x, q.y * STEP - room.nodes[id].pos.z).length() < 1.2)
+	check(near.call("metro") and near.call("dispatch") and near.call("exit") and not near.call("vault") and not near.call("root"), "Tech 4 opens the wrong part of the Docks")
+	main.st.s.sk.tech = 5.0
+	room._paint_all()
+	_reach(room)
+	# cranes: clear of every node and building, solid, and they hurt once and let go
+	for c in cranes:
+		for n in 21:
+			c.node.position = c.a + c.way * c.long * n / 20.0
+			for id in room.nodes:
+				check(not room.twist._inside(c, room.nodes[id].pos, 2.2), "a crane runs over " + id)
+			for x in [-2.8, 0.0, 2.8]:
+				check(not room.walled(room.SPOT + c.node.position + c.side * x, 0.3), "a crane goes through a wall at %s" % [c.node.position + room.WireMap.middle("Q")])
+	room.twist.all = cranes
+	for w in room.watchers:
+		w.wait = 1e6
+		w.node.position = Vector3(0, 0, 500)
+		w.path = PackedVector3Array([Vector3(0, 0, 500), Vector3(0, 0, 501)])
+	var c: Dictionary = cranes[0]
+	c.along = 10.0
+	c.dir = 1.0
+	c.wait = 0.0
+	room.twist._place(c)
+	main.player.position = room.SPOT + c.a + c.way * 14.0
+	room._safe = 0.0
+	check(not main._blocked(main.player.position.x, main.player.position.z), "one is stuck in front of a crane")
+	var before: float = room.left
+	await wait(45)
+	check(room.left < before - 8.0 and room.left > before - 11.0, "a crane costs %.1f" % (before - room.left))
+	check(main.ui.toast_label.text.contains("crane"), "nobody says what happened")
+	var me: Vector3 = main.player.position
+	check(not main._blocked(me.x + 0.3, me.z) or not main._blocked(me.x - 0.3, me.z), "one is stuck inside a crane")
+	c.wait = 1e6
+	main.player.position = room.SPOT + c.a - c.way * 4.0
+	check(room.blocked(room.SPOT + c.node.position, 0.55), "one can walk through a container")
+	# back and forth: every district keeps its own clock
+	await to_station("Cross into The Slums")
+	main.interact()
+	await wait(1)
+	await settle()
+	check(main.room.district == "K" and absf(main.room.left - t) < 3.0, "the trace in the Slums went from %.0f to %.0f" % [t, main.room.left])
+	await to_station("Cross into The Docks")
+	main.interact()
+	await wait(1)
+	await settle()
+	room = main.room
+	check(room.left < before - 8.0, "the gate gives a fresh trace every time")
+	for id in ["metro", "dispatch", "vault"]:
+		check(not room.shut_out(id), id + " is shut")
+		check(room.shut_out("root"), "the Root of the Docks opens too early")
+		room.opened(id)
+	check(not room.shut_out("root"), "the Root of the Docks stays deaf")
+	var cr: int = main.st.s.cr
+	room.opened("root")
+	check(main.st.cracked("Q") and main.st.s.cr == cr + 600, "the Root of the Docks pays %d" % (main.st.s.cr - cr))
+	var dear: int = main.venues.run_pay(0, 100.0)
+	var open: Dictionary = main.st.s.wire
+	main.st.s.erase("wire")
+	var plain: int = main.venues.run_pay(0, 100.0)
+	main.st.s["wire"] = open
+	check(dear == int(round(plain * 1.25)), "dispatch pays %d instead of %d" % [dear, plain])
+	await to_station("Jack out with the data")
+	cr = main.st.s.cr
+	main.interact()
+	await wait(1)
+	await settle()
+	check(main.room.kind == "den", "the body is not where it was")
+	check(main.st.wired("vault", "K") and main.st.wired("vault", "Q") and main.st.s.cr > cr + 300, "two sets of data pay %d" % (main.st.s.cr - cr))
+	# the next day, straight in from the Docks
+	main.st.s.day += 1
+	check(main.st.wired("dispatch", "Q") and main.st.wired("metro", "Q") and not main.st.wired("vault", "Q"), "the Docks forget the Root")
+	main.save()
+	main.st.s = main.State.load_save()
+	check(main.st.cracked("K") and main.st.cracked("Q") and main.st.woken("Q"), "the chain is not in the save")
+	main.enter_room("courier")
+	main.st.s.energy = 90.0
+	await to_station("Look into the Chromewire")
+	main.interact()
+	await wait(3)
+	print(main.venues.chromewire().text)
+	press("Break into the Chromewire")
+	await wait(1)
+	await pick()
+	await settle()
+	check(main.room.kind == "wire" and main.room.district == "Q" and main.room_id == "courier", "the terminal in the Docks leads elsewhere")
+	check(main.room.watchers.size() == 4, "watchers in the Docks: %d" % main.room.watchers.size())
+	await to_station("Jack out")
+	main.interact()
+	await wait(1)
+	await settle()
+	check(main.room.kind == "courier" and not main.room.blocked(main.player.position, 0.55), "back in the wrong place")
+	# the metro of the Docks, and only there
+	main.leave_room()
+	main.st.s.wire.erase("root")
+	main.player.position = Vector3(51, 0, 134)
+	check(main.venues.fare() == 0, "the metro in the Docks costs money")
+	main.player.position = Vector3(-107, 0, 136)
+	check(main.venues.fare() == 6, "the Docks pay for the metro in the Slums")
+	check(main.venues.goals().text.contains("Crack every Root"), "the goals do not know the chain")
+	main.st.s.erase("wire")
+
 ## With minigames off.
 func _plain() -> void:
 	main.st.s.mini = false
@@ -289,7 +436,7 @@ func _plain() -> void:
 	await to_station("Break into: Pawn")
 	main.interact()
 	await wait(2)
-	check(main.room.carrying, "the ledger needs a lock although minigames are off")
+	check(main.room.run.loot == ["K"], "the ledger needs a lock although minigames are off")
 	await to_station("Jack out")
 	main.interact()
 	await wait(1)
@@ -339,7 +486,7 @@ func _film() -> void:
 	main.set_process(true)
 	if "walls" in OS.get_cmdline_user_args(): # only these
 		return
-	main.st.s.sk.tech = 6.0
+	main.st.s.sk.tech = 4.0
 	room._paint_all()
 	# a watcher on its wire, from behind the player
 	var w: Dictionary = room.watchers[1]
@@ -388,3 +535,49 @@ func _film_table() -> void:
 	await wait(4)
 	await shot("2-lock")
 	main.ui.close_sheet()
+
+func _look(at: Vector3, turn: float, tilt: float) -> void:
+	main.player.position = main.room.SPOT + at
+	main._focus = main.player.position
+	main.player.rotation.y = turn
+	main.yaw = turn + PI
+	main.pitch = tilt
+	main.ui.toast_panel.visible = false
+
+func _film_docks() -> void:
+	main.st.s.min = 22 * 60.0
+	main.set_quality(2)
+	main.ui.toast_panel.visible = false
+	main.st.s["wire"] = {"day": 1, "open": [], "root": true, "woke": ["Q"]}
+	main.st.s.sk.tech = 4.0
+	main.enter_room("courier")
+	main.player.position += Vector3(1.6, 0, 1.2)
+	main.player.rotation.y = 1.9
+	main.yaw = 1.9 + PI
+	await wait(14)
+	await shot("docks-1-table")
+	main.enter_room("den")
+	main.dive(0)
+	await settle()
+	main.room._t = 5.0
+	_look(main.room.nodes["gate:Q"].pos + Vector3(-1.5, 0, -11), 0.12, 0.2)
+	await wait(8)
+	await shot("docks-2-gate")
+	main.cross("K", "Q", main.room.run)
+	await settle()
+	var room = main.room
+	room._t = 5.0
+	await wait(6)
+	await shot("docks-3-arrival")
+	var c: Dictionary = room.twist.all[1]
+	c.along = 14.0
+	c.wait = 1e6
+	room.twist._place(c)
+	_look(c.a + c.way * 27.0 + c.side * 1.2, atan2(-c.way.x, -c.way.z) + 0.3, 0.2)
+	await wait(8)
+	await shot("docks-4-crane")
+	main.set_process(false)
+	main.cam.position = room.SPOT + Vector3(-10, 75, 85)
+	main.cam.look_at(room.SPOT + Vector3(0, 0, 8))
+	await wait(6)
+	await shot("docks-5-above")

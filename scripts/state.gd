@@ -62,8 +62,6 @@ const JOBS := [{"n": "Data janitor", "pay": 120, "tech": 1, "shifts": 0}, {"n": 
 ## Titles in The Last Order, by how many followers it takes, and the thanks for one sermon before followers are counted.
 const ORDER := [{"n": "Ladle Bearer", "flock": 0, "pay": 30}, {"n": "Voice of the Machine", "flock": 15, "pay": 60}, {"n": "Grand Oracle", "flock": 40, "pay": 100}]
 const FLOCK_MAX := 80
-## What cracking the Root of the Slums pays, once.
-const ROOT_PAY := 300
 const WARE := [{"id": "legs", "n": "Reflex legs", "d": "Move 35% faster.", "c": 450}, {"id": "gut", "n": "Synth stomach", "d": "Hunger drains 35% slower.", "c": 350},
 	{"id": "heart", "n": "Aux heart", "d": "Energy drains 35% slower.", "c": 500}, {"id": "chip", "n": "Neural co-processor", "d": "+25% pay at Helix and on netruns.", "c": 700}]
 const NEEDS := ["food", "energy", "clean", "fun", "social"]
@@ -270,34 +268,49 @@ func _pay_out() -> String:
 	return "Your business%s brought in %s¢." % ["es" if s.biz.size() > 1 else "", Business.money(sum)]
 
 # ---------- the Chromewire ----------
-## Kept in the save as `wire`: the day of the last run, which nodes are open on it, and whether the Root of the Slums has been cracked.
-## The metro gate and the vending grid close again at midnight, until the Root is cracked: then they stay open for good.
-func cracked() -> bool:
-	return s.get("wire", {}).get("root", false)
-
-func wired(node: String) -> bool:
-	if cracked() and node in ["metro", "vend", "root"]:
-		return true
+## Kept in the save as `wire`: {day, open, root} for the Slums ("K"), the same for every other district under `in`, and `woke`, the districts
+## the player has reached through the wire. day: of the last run there; open: the nodes that are open on it; root: whether its Root is cracked.
+## Nodes close again at midnight, until the Root is cracked: then all but the vault stay open for good.
+func _wire(d: String) -> Dictionary:
 	var w: Dictionary = s.get("wire", {})
+	return w if d == "K" else w.get("in", {}).get(d, {})
+
+func cracked(d := "K") -> bool:
+	return _wire(d).get("root", false)
+
+func wired(node: String, d := "K") -> bool:
+	if cracked(d) and node != "vault":
+		return true
+	var w := _wire(d)
 	return int(w.get("day", 0)) == int(s.day) and node in w.get("open", [])
 
-## Whether somebody with this much Tech gets through a firewall of the Chromewire. Whoever cracked the Root gets through all of them.
-func gets_past(level: int) -> bool:
-	return cracked() or int(floor(s.sk.tech)) >= level
+## Whether somebody with this much Tech gets through a firewall in a district. Whoever cracked the Root there gets through all of them.
+func gets_past(level: int, d := "K") -> bool:
+	return cracked(d) or int(floor(s.sk.tech)) >= level
 
-## Opens a node. Returns what to say about the reward, or "".
-func open_wire(node: String) -> String:
-	var w: Dictionary = s.get("wire", {})
+## Whether the terminal of a district works: the first always does, the others once the player has come there through the wire.
+func woken(d: String) -> bool:
+	return d == "K" or d in s.get("wire", {}).get("woke", [])
+
+func wake(d: String) -> void:
+	if not woken(d):
+		s.get_or_add("wire", {}).get_or_add("woke", []).append(d)
+
+## Opens a node. `pay` and `keeps` are for a Root: what it pays once, and what stays for good. Returns what to say about the reward, or "".
+func open_wire(node: String, d := "K", pay := 0, keeps := "") -> String:
+	var w: Dictionary = s.get_or_add("wire", {})
+	if d != "K":
+		w = w.get_or_add("in", {}).get_or_add(d, {})
 	if int(w.get("day", 0)) != int(s.day):
-		w = {"day": int(s.day), "open": [], "root": w.get("root", false)}
+		w.day = int(s.day)
+		w.open = []
 	if not node in w.open:
 		w.open.append(node)
-	s["wire"] = w
-	if node != "root" or w.root:
+	if node != "root" or w.get("root", false):
 		return ""
 	w.root = true
-	s.cr += ROOT_PAY
-	return " +%d¢. Metro and vending here stay free for good.%s" % [ROOT_PAY, train("tech", 0.5)]
+	s.cr += pay
+	return " +%d¢. %s%s" % [pay, keeps, train("tech", 0.5)]
 
 func bond(id: String) -> float:
 	return s.rel.get(id, 0.0)

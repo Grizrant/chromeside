@@ -1,68 +1,124 @@
 extends RefCounted
 ## What the Chromewire knows about the city above it: which part it covers, where its nodes are, and the buildings as
-## bare boxes. Everything is taken from the finished city, so the two always agree. Used by wire.gd and by the table in the Data Den.
+## bare boxes. Everything is taken from the finished city, so the two always agree. Used by wire.gd and by the tables with a terminal.
 
 const City := preload("res://scripts/city.gd")
 const Districts := preload("res://scripts/districts.gd")
 const Business := preload("res://scripts/business.gd")
 
-## The part of the city that is wired so far: the Slums, from x and z, with its size.
-const AREA := Rect2(-184, 98, 166, 86)
 const CELL := 2.0
+## The districts that are wired so far, in the order of the chain: cracking the Root of one opens the gate to the next.
+const CHAIN := ["K", "Q"]
 
-## `n` name, `what` stands above it, `c` colour, `rings` how many rings its lock has, `does` what opening it gives.
-const NODES := {
-	"metro": {"n": "METRO GATE", "c": "ffb03a", "rings": 3, "does": "The gate at the Slums station waves you through: free rides from here."},
-	"vend": {"n": "VENDING GRID", "c": "ffb03a", "rings": 3, "does": "Every vending machine in the Slums gives it away."},
-	"vault": {"n": "PAWN LEDGER", "c": "ffb03a", "rings": 4, "does": "You have the data. Carry it back to the exit."},
-	"root": {"n": "THE ROOT", "c": "ff3d8b", "rings": 5, "does": "The Slums are yours."},
+## Everything about each of them, under its letter in districts.gd. To wire another one, add it here and to CHAIN.
+##   room    the kind of room with its terminal, which wakes up once somebody has come through the wire; `door` its name in a sentence
+##   area    the part of the city it covers, in city coordinates; every district is as wide as the Slums
+##   c       the colour of its walls
+##   twist   what is special about it (wire_twists.gd), "" for nothing, and the settings of the twist
+##   nodes   `at` where in the city (see spot), `rings` of its lock, `does` what opening it says, `menu` the line on the table. "vault" is the
+##           data to carry out, "root" listens once all others are open; whoever cracks it keeps all the others open, except the vault.
+##   gates   to its neighbours in the chain
+##   wires   between nodes; the numbers of those with a watcher, and those that get one once the Root is cracked. Never a wire to a
+##           gate: those may run through narrow lanes
+##   zones   parts behind a firewall: `tech` opens them, `wall` from one end to the other, down the middle of streets.
+##           Tech starts at 1, 2 or 4, ends at 10, and grows by 0.6 with a night course and 0.4 with a netrun.
+##   data    what the vault pays, before Tech and implants; `pay` what the Root pays, once; `keeps` what stays for good
+const DISTRICTS := {
+	"K": {
+		"room": "den", "door": "the Data Den", "area": Rect2(-184, 98, 166, 86), "c": "22d8c8", "twist": "",
+		"nodes": {
+			"metro": {"n": "METRO GATE", "at": "metro", "c": "ffb03a", "rings": 3, "does": "The gate at the Slums station waves you through: free rides from here.", "menu": "Metro gate: free rides from the Slums until midnight"},
+			"vend": {"n": "VENDING GRID", "at": "vendor", "c": "ffb03a", "rings": 3, "does": "Every vending machine in the Slums gives it away.", "menu": "Vending grid: free food and drinks in the Slums until midnight"},
+			"vault": {"n": "PAWN LEDGER", "at": "door:-1_3_1", "c": "ffb03a", "rings": 4, "does": "You have the data. Carry it to an exit.", "menu": "Pawn ledger"},
+			"root": {"n": "THE ROOT", "at": "sight", "c": "ff3d8b", "rings": 5, "does": "The Slums are yours.", "menu": "The Root"},
+		},
+		"gates": {"Q": Vector2(-20.5, 135)},
+		"wires": [["exit", "metro"], ["exit", "vault"], ["metro", "vend"], ["metro", "root"], ["vend", "root"], ["vault", "gate:Q"]], "watch": [1, 2, 4], "more": [0, 3],
+		"zones": {
+			"east": {"tech": 2, "nodes": ["vault"], "rect": Rect2(-60, 98, 42, 42), "wall": [Vector2(-60, 98), Vector2(-60, 140)]},
+			"south": {"tech": 3, "nodes": ["vend"], "rect": Rect2(-140, 140, 122, 44), "wall": [Vector2(-140, 140), Vector2(-18, 140)]},
+			"west": {"tech": 4, "nodes": ["root"], "rect": Rect2(-184, 98, 44, 86), "wall": [Vector2(-140, 98), Vector2(-140, 184)]},
+		},
+		"data": 110, "pay": 300, "keeps": "Metro and vending here stay free for good.",
+		"owned": "The Root is yours. Metro rides from the Slums and its vending machines are free for good, and the watchers know your face.",
+	},
+	"Q": {
+		"room": "courier", "door": "Dash Couriers", "area": Rect2(-20, 98, 166, 86), "c": "3a9cff",
+		"twist": "cranes", "cranes": [[Vector2(20, 103), Vector2(20, 135)], [Vector2(60, 101), Vector2(60, 134)], [Vector2(100, 103), Vector2(100, 136)], [Vector2(77, 179), Vector2(114, 179)]],
+		"nodes": {
+			"metro": {"n": "METRO GATE", "at": "metro", "c": "ffb03a", "rings": 3, "does": "The gate at the Docks station waves you through: free rides from here.", "menu": "Metro gate: free rides from the Docks until midnight"},
+			"dispatch": {"n": "DISPATCH", "at": "door:3_3_1", "c": "ffb03a", "rings": 4, "does": "Dash Couriers has you down as a senior. Parcels pay 25% more.", "menu": "Dispatch: parcels from Dash Couriers pay 25% more until midnight"},
+			"vault": {"n": "CARGO MANIFEST", "at": "door:e_1_4", "c": "ffb03a", "rings": 4, "does": "You have the manifest. Carry it to an exit.", "menu": "Cargo manifest"},
+			"root": {"n": "THE ROOT", "at": Vector2(127, 179), "c": "ff3d8b", "rings": 5, "does": "The Docks are yours.", "menu": "The Root"},
+		},
+		"gates": {"K": Vector2(-14, 120)},
+		"wires": [["gate:K", "metro"], ["exit", "metro"], ["exit", "dispatch"], ["exit", "vault"], ["vault", "root"]], "watch": [2, 3], "more": [1, 4],
+		"zones": {
+			"quay": {"tech": 5, "nodes": ["vault", "root"], "rect": Rect2(-20, 140, 166, 44), "wall": [Vector2(-20, 140), Vector2(146, 140)]},
+		},
+		"data": 160, "pay": 600, "keeps": "Free metro rides and better paid parcels stay for good.",
+		"owned": "The Root is yours. Metro rides from the Docks are free for good, parcels pay 25% more, and the watchers know your face.",
+	},
 }
-const WIRES := [["exit", "metro"], ["exit", "vault"], ["metro", "vend"], ["metro", "root"], ["vend", "root"]]
 
-## Parts of the area behind a firewall, in city coordinates like AREA: how much Tech opens each (what is on none of them is open to everyone),
-## which node lies in it, and the firewall, from one end to the other. The firewalls run down the middle of streets.
-## Tech starts at 1, 2 or 4 and grows by 0.6 with a night course and 0.4 with a netrun.
-const ZONES := {
-	"east": {"n": "East side", "tech": 2, "node": "vault", "rect": Rect2(-60, 98, 42, 42), "wall": [Vector2(-60, 98), Vector2(-60, 140)]},
-	"south": {"n": "South side", "tech": 4, "node": "vend", "rect": Rect2(-140, 140, 122, 44), "wall": [Vector2(-140, 140), Vector2(-18, 140)]},
-	"west": {"n": "West side", "tech": 6, "node": "root", "rect": Rect2(-184, 98, 44, 86), "wall": [Vector2(-140, 98), Vector2(-140, 184)]},
-}
+## The district whose terminal stands in this kind of room, or "".
+static func home(room: String) -> String:
+	for d in CHAIN:
+		if DISTRICTS[d].room == room:
+			return d
+	return ""
+
+static func title(d: String) -> String:
+	return Districts.LIST[d].n.capitalize()
+
+## The next district of the chain, or "".
+static func after(d: String) -> String:
+	var k := CHAIN.find(d) + 1
+	return CHAIN[k] if k < CHAIN.size() else ""
 
 ## The Tech that a node needs, or 0.
-static func need(node: String) -> int:
-	for z in ZONES.values():
-		if z.node == node:
+static func need(d: String, node: String) -> int:
+	for z in DISTRICTS[d].zones.values():
+		if node in z.nodes:
 			return z.tech
 	return 0
 
-static func middle() -> Vector3:
-	var m := AREA.get_center()
+static func middle(d: String) -> Vector3:
+	var m: Vector2 = DISTRICTS[d].area.get_center()
 	return Vector3(m.x, 0, m.y)
 
-## Where a node is in the city, on the street.
-static func spot(city, id: String) -> Vector3:
-	match id:
-		"exit":
-			return City.door("den")
-		"metro":
-			return Districts.metro("K")
-		"vend":
-			var best := Vector3.ZERO
-			for v in city.vendors: # the machines furthest from the exit
-				if Districts.of(v.pos) == "K" and AREA.grow(-4.0).has_point(Vector2(v.pos.x, v.pos.z)) and v.pos.distance_to(City.door("den")) > best.distance_to(City.door("den")) * float(best != Vector3.ZERO):
-					best = v.pos
-			return best
-		"vault":
-			return city.doors["-1_3_1"].pos
-	return Districts.sight("K")
+## The exit, all nodes and the gates ("gate:Q") of a district.
+static func places(d: String) -> Array:
+	return ["exit"] + DISTRICTS[d].nodes.keys() + DISTRICTS[d].gates.keys().map(func(o): return "gate:" + o)
+
+## Where a node is in the city, on the street. `at` is a place on the ground, "metro", "sight", "door:" and the id of a door, or
+## "vendor" for the machines furthest from the exit. The exit is the door of the room with the terminal.
+static func spot(city, d: String, id: String) -> Vector3:
+	var out := City.door(DISTRICTS[d].room)
+	if id == "exit":
+		return out
+	var at = DISTRICTS[d].gates[id.get_slice(":", 1)] if id.begins_with("gate:") else DISTRICTS[d].nodes[id].at
+	if at is Vector2:
+		return Vector3(at.x, 0, at.y)
+	if at == "metro":
+		return Districts.metro(d)
+	if at == "sight":
+		return Districts.sight(d)
+	if at.begins_with("door:"):
+		return city.doors[at.get_slice(":", 1)].pos
+	var best := out
+	for v in city.vendors:
+		if Districts.of(v.pos) == d and DISTRICTS[d].area.grow(-4.0).has_point(Vector2(v.pos.x, v.pos.z)) and v.pos.distance_to(out) > best.distance_to(out):
+			best = v.pos
+	return best
 
 ## Everything in the area that is a building, around the middle of it.
-static func boxes(city) -> Array[AABB]:
+static func boxes(city, d: String) -> Array[AABB]:
 	var all: Array[AABB] = []
 	for b in city.solids:
 		var c: Vector3 = b.get_center()
-		if AREA.has_point(Vector2(c.x, c.z)) and b.size.y > 3.0 and b.size.x > 1.5 and b.size.z > 1.5:
-			all.append(AABB(b.position - middle(), b.size))
+		if DISTRICTS[d].area.has_point(Vector2(c.x, c.z)) and b.size.y > 3.0 and b.size.x > 1.5 and b.size.z > 1.5:
+			all.append(AABB(b.position - middle(d), b.size))
 	return all
 
 ## The boxes as one mesh for wire.gdshader.
@@ -111,9 +167,10 @@ static func _open(grid: AStarGrid2D, p: Vector3) -> Vector2i:
 				best = q
 	return best
 
-static func grid(list: Array[AABB]) -> AStarGrid2D:
+## `margin` keeps the wires away from the walls. With 1.6 they stay out of the narrow lanes, where a watcher would leave no way past.
+static func grid(list: Array[AABB], d: String, margin := 1.6) -> AStarGrid2D:
 	var g := AStarGrid2D.new()
-	var half := Vector2i((AREA.size / CELL * 0.5).floor()) - Vector2i.ONE
+	var half := Vector2i((DISTRICTS[d].area.size / CELL * 0.5).floor()) - Vector2i.ONE
 	g.region = Rect2i(-half, half * 2 + Vector2i.ONE)
 	g.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	g.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
@@ -121,6 +178,6 @@ static func grid(list: Array[AABB]) -> AStarGrid2D:
 	for x in range(g.region.position.x, g.region.end.x):
 		for z in range(g.region.position.y, g.region.end.y):
 			var p := Vector3(x * CELL, 0.5, z * CELL)
-			if list.any(func(b): return b.grow(1.6).has_point(p)):
+			if list.any(func(b): return b.grow(margin).has_point(p)):
 				g.set_point_solid(Vector2i(x, z))
 	return g

@@ -112,7 +112,9 @@ var view: Node3D
 var flock := 0
 ## Whether the people on the benches clap.
 var cheer := false
-var _city # above, for the table in the Data Den
+var _city # above, for the tables with a terminal
+## Whether the terminal in this room works. Set before build.
+var awake := false
 
 func build(what: String, accent_: Color, seed_: int, font: Font, city, night: bool, owned: bool) -> void:
 	kind = what
@@ -1087,7 +1089,7 @@ func _den() -> void:
 		kit.box(Vector3(1.3, 0.8, 0.05), kit.dark, _at(x - 0.95, 2.1, z + 0.4, 0.7), Kit.STRUCTURE)
 		kit.box(Vector3(1.2, 0.7, 0.02), kit.glow(accent, 0.7), _at(x - 0.93, 2.1, z + 0.43, 0.7), Kit.GLOW)
 	_station(1.0, 0.6, "Jack in")
-	_wire_table(5.35, 2.5, _city)
+	_wire_table(5.35, 2.5, _city, "K")
 	_station(3.4, 2.5, "Look into the Chromewire", ["Break into the Chromewire"])
 	_person("crowd_c", -3.4, 1.8, 1.2, Color("1c4a30"))
 	_screen_desk(-5.4, 3.4, PI / 2, accent)
@@ -1101,11 +1103,14 @@ func _den() -> void:
 		kit.cable(Vector3(-6.0 + k * 1.6, 0.04, -5.0), Vector3(-3.4 + k * 1.2, 0.04, -2.6), 0.0, 0.035)
 
 ## A table with the Chromewire over it in light, as the streets above it lie. Fat cables go down through the floor.
-func _wire_table(x: float, z: float, city) -> void:
+## d is the district. It stays dark until `awake`.
+func _wire_table(x: float, z: float, city, d: String) -> void:
+	var on := awake or d == "K"
+	var hue := Color("35f2e0") if d == "K" else Color(WireMap.DISTRICTS[d].c).lightened(0.2)
 	var f := _at(x, 0, z, PI / 2)
 	kit.box(Vector3(3.2, 0.16, 1.9), kit.dark, f.translated_local(Vector3(0, 1.02, 0)), Kit.STRUCTURE)
 	kit.box(Vector3(2.3, 0.94, 1.1), kit.steel, f.translated_local(Vector3(0, 0.47, 0)), Kit.STRUCTURE)
-	var edge := kit.glow(Color("35f2e0"), 2.2)
+	var edge := kit.glow(hue, 2.2 if on else 0.12)
 	for s in [-1.0, 1.0]:
 		kit.box(Vector3(3.2, 0.03, 0.03), edge, f.translated_local(Vector3(0, 1.1, s * 0.95)), Kit.GLOW)
 		kit.box(Vector3(0.03, 0.03, 1.9), edge, f.translated_local(Vector3(s * 1.6, 1.1, 0)), Kit.GLOW)
@@ -1116,16 +1121,17 @@ func _wire_table(x: float, z: float, city) -> void:
 	_solid_at(f, 3.2, 1.9, 1.2)
 	var skin := ShaderMaterial.new()
 	skin.shader = preload("res://shaders/wire.gdshader")
-	for e in [["color", Color("35f2e0")], ["width", 0.22], ["power", 1.3]]:
+	for e in [["color", hue], ["width", 0.22], ["power", 1.3 if on else 0.07]]:
 		skin.set_shader_parameter(e[0], e[1])
-	var small := M.add(self, WireMap.mesh(WireMap.boxes(city)), skin, Vector3.ZERO, false)
+	var small := M.add(self, WireMap.mesh(WireMap.boxes(city, d)), skin, Vector3.ZERO, false)
 	small.transform = f.translated_local(Vector3(0, 1.12, 0)) * Transform3D(Basis().scaled(Vector3.ONE / 55.0), Vector3.ZERO)
-	for id in ["exit"] + WireMap.NODES.keys(): # a pin for every node
-		var at: Vector3 = (WireMap.spot(city, id) - WireMap.middle()) / 55.0
-		var c := Color("40e8ff") if id == "exit" else Color(WireMap.NODES[id].c)
+	for id in WireMap.places(d) if on else []: # a pin for every node
+		var at: Vector3 = (WireMap.spot(city, d, id) - WireMap.middle(d)) / 55.0
+		var c := Color(WireMap.DISTRICTS[d].nodes[id].c) if WireMap.DISTRICTS[d].nodes.has(id) else Color("40e8ff")
 		kit.bar(f * (at + Vector3(0, 1.1, 0)), f * (at + Vector3(0, 1.85, 0)), 0.008, kit.glow(c, 2.0), Kit.GLOW, 6)
 		kit.put(M.sphere(0.045), kit.glow(c, 3.0), f.translated_local(at + Vector3(0, 1.88, 0)), Kit.GLOW)
-	_lamp(x, 2.6, z, Color("35f2e0"), 1.1, 5.0)
+	if on:
+		_lamp(x, 2.6, z, hue, 1.1, 5.0)
 
 func _courier() -> void:
 	_counter(2.0, -1.0, 7.0, kit.steel, _paint("a05420"))
@@ -1151,7 +1157,8 @@ func _courier() -> void:
 		kit.put(M.rounded_box(1.1, 0.4, 0.34, 0.14, 0.1), [kit.tarp, kit.green, kit.steel][k], _at(-6.9, 0.62, z), Kit.STRUCTURE)
 		kit.box(Vector3(0.05, 0.06, 0.3), kit.glow(Color("ff3030"), 3), _at(-7.48, 0.85, z), Kit.GLOW)
 	_solid(-6.9, 3.3, 2.4, 3.8, 1.2)
-	_bench(7.6, 3.4, -PI / 2, 3.4, kit.dark)
+	_wire_table(6.9, 3.5, _city, "Q")
+	_station(4.95, 3.5, "Look into the Chromewire", ["Break into the Chromewire"])
 	kit.boxes(6.6, -3.6, 4)
 	_tube(-3.0, 0.6, 3.0, Color("ffe2b8"))
 	_tube(4.0, 0.6, 3.0, Color("ffe2b8"))
