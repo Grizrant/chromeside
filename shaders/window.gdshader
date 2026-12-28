@@ -2,6 +2,7 @@
 shader_type spatial;
 global uniform float night_amount;
 global uniform float rain_amount;
+uniform float sky = 1.0; // how bright the smog is; big windows need less
 uniform float height = 10.0; // floor of the room above the street, in storeys
 
 varying vec3 wpos;
@@ -26,6 +27,8 @@ void fragment() {
 	float drop = step(0.72, hash(vec2(cell.x, 4.0))) * smoothstep(0.35, 0.0, abs(fract(g.x * 9.0) - 0.5)) * smoothstep(0.75, 1.0, slide) * rain_amount;
 	vec3 smog = mix(vec3(0.42, 0.38, 0.34), vec3(0.075, 0.03, 0.07), night_amount);
 	vec3 glow = mix(vec3(0.5, 0.45, 0.4), vec3(0.24, 0.07, 0.09), night_amount);
+	smog *= mix(1.0, sky, night_amount);
+	glow *= mix(1.0, sky, night_amount);
 	vec2 dir = vec2(dot(ray, t), ray.y) / out_ + drop * 0.12;
 	vec3 col = mix(glow, smog * 0.6, smoothstep(-0.1, 1.2, dir.y));
 	for (int i = 5; i >= 0; i--) {

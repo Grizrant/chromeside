@@ -1,6 +1,7 @@
 """Smooths the chest of women's clothes, so that they lie over the body like cloth and show no relief of it.
 Last step after an export, split.py and share.py, on the finished files (needs numpy), from assets/characters:
-python3 source/smooth.py player/female_top_*.glb, and the same for every other woman (once per export; twice does no harm).
+python3 source/smooth.py full player/female_top_*.glb, and without the word full for every other woman (once per export; twice does no harm).
+The word full is for the player, whose chest is fuller: a wider and lower place is smoothed.
 The front of each surface is replaced by one even curve (a polynomial in x and y) that keeps the size and the outline."""
 import sys, json, struct, numpy as np
 # lies on top of the cloth, and keeps its shape
@@ -8,7 +9,8 @@ LOOSE = ("Neon", "Crossed straps", "Pearls", "Jersey number", "Uniform chest poc
 # worn under something open, which hides the middle: stays as it is
 UNDER = ("Tank top", "Silk blouse")
 OVER = ("jacket", "coat", "Overcoat")
-INNER, OUTER, DEGREE, MOST = .085, .12, 4, .035
+FULL = "full" in sys.argv
+INNER, OUTER, DEGREE, MOST = (.09, .135, 4, .04) if FULL else (.085, .12, 4, .035)
 
 def terms(x, y):
     return np.stack([x ** i * y ** k for i in range(DEGREE + 1) for k in range(DEGREE + 1 - i)], 1)
@@ -33,7 +35,46 @@ def chest(j):
             i = parent.get(i)
         return at[1]
     low, high = up('Spine2'), up('Neck')
-    return .275 * (high - low), low + .255 * (high - low)
+    return .275 * (high - low), low + .255 * (high - low) - (.018 if FULL else 0)
+
+def rim(X, f):
+    """How far each point is from an open edge of the cloth."""
+    e, count = np.unique(np.sort(np.vstack([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), 1), axis=0, return_counts=True)
+    edge = X[np.unique(e[count == 1])]
+    return np.array([np.sqrt(((edge - x) ** 2).sum(1).min()) for x in X]) if len(edge) else np.ones(len(X))
+
+def tuck(P, cloth, normal, AT):
+    """Skin that comes through the cloth goes behind it, further under the chest, where its triangles are large."""
+    for i in np.where((np.abs(P[:, 0]) < .2) & (np.abs(P[:, 1] - AT[1]) < .2) & (P[:, 2] > 0))[0]:
+        d = P[i] - cloth
+        near = np.argsort((d ** 2).sum(1))[:4]
+        out = (d[near] * normal[near]).sum(1)
+        aside = np.linalg.norm(d[near] - out[:, None] * normal[near], axis=1)
+        if aside.min() < .03 and -.02 < out.mean() < .04:
+            deep = .02 if P[i, 1] < AT[1] + .05 else .005
+            P[i] -= normal[near].mean(0) * (out.mean() + deep)
+
+def settle(P, F, cloth, normal):
+    """Each bead on its own down, or up, to the cloth under it."""
+    q, same = np.unique(np.round(P, 5), axis=0, return_inverse=True)
+    F = same.ravel()[F]
+    group = np.arange(len(q))
+    while True:
+        low = np.minimum.reduce([group[F[:, k]] for k in range(3)])
+        was = group.copy()
+        for k in range(3):
+            np.minimum.at(group, F[:, k], low)
+        if (was == group).all():
+            break
+    front = cloth[normal[:, 2] > .2]
+    of = group[same.ravel()]
+    for g in np.unique(of):
+        me = of == g
+        at = P[me].mean(0)
+        d = np.linalg.norm(front[:, :2] - at[:2], axis=1)
+        k = np.argsort(d)[:6]
+        if d[k[0]] < .03:
+            P[me, 2] += np.sort(front[k, 2])[-3] + .003 - at[2]
 
 def run(path):
     b = bytearray(open(path, 'rb').read())
@@ -51,6 +92,7 @@ def run(path):
 
     AT = chest(j)
     names = [m['name'] for m in j['materials']]
+    clothes = []
     layers = any(n.endswith(OVER) for n in names)
     for m in j['meshes']:
         for p in m['primitives']:
@@ -77,6 +119,7 @@ def run(path):
             nn = on.copy()
             uv = allU[used].astype(float) if allU is not None else None
             moved = 0.0
+            hold = np.clip((rim(X, f) - .012) / .03, 0, 1) if FULL and name == "Tank top" else 1.0 # the armholes stay on the skin
             for side in (-1, 1):
                 x, y = X[:, 0] * side - AT[0], X[:, 1] - AT[1]
                 r = np.hypot(x, y)
@@ -90,9 +133,17 @@ def run(path):
                     c = np.linalg.lstsq(T[fit] * a[fit, None], X[fit, 2] * a[fit], rcond=None)[0]
                     off = np.clip(T @ c - X[:, 2], -MOST, MOST)
                     a = np.sqrt(av) / (1 + (off / .004) ** 2)
-                facing = np.maximum(np.clip((on[:, 2] + .1) / .4, 0, 1), np.clip((INNER - r) / .02, 0, 1)) # folds in the middle too
+                facing = np.maximum(np.clip((on[:, 2] + .1) / .4, 0, 1), np.clip(((.055 if FULL else INNER) - r) / .02, 0, 1)) # folds in the middle too
                 s = np.clip((OUTER - r) / (OUTER - INNER), 0, 1) * near * facing
                 s = s * s * (3 - 2 * s)
+                if FULL: # no sudden change between neighbours, which would pinch the cloth
+                    e = np.vstack([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]])
+                    e = np.unique(np.vstack([e, e[:, ::-1]]), axis=0)
+                    many = np.maximum(np.bincount(e[:, 0], minlength=len(s)), 1)
+                    for _ in range(12):
+                        s = .5 * s + .5 * np.bincount(e[:, 0], s[e[:, 1]], len(s)) / many
+                    s *= near
+                s = s * hold
                 if layers: # the edges of the opening stay with what is under them
                     s = s * np.clip((X[:, 0] * side - .035) / .03, 0, 1)
                 X[:, 2] += (off + (.004 if layers else .001)) * s
@@ -118,13 +169,29 @@ def run(path):
             if w.max() <= 0:
                 continue
             nn /= np.linalg.norm(nn, axis=1, keepdims=True) + 1e-12
+            clothes.append((q, X, nn))
             hit = w[inv] > 0
             allP[used[hit]] = X[inv][hit]
             allN[used[hit]] = nn[inv][hit]
             if uv is not None:
                 allU[used[hit]] = uv[hit]
             print("%s: %s, %d points, up to %.1f mm" % (path.split('/')[-1], name, (w > 0).sum(), moved * 1000))
+    if FULL and clothes:
+        new, normal = (np.vstack([c[k] for c in clothes]) for k in (1, 2))
+        for m in j['meshes']:
+            for p in m['primitives']:
+                name = j['materials'][p['material']]['name']
+                P = view(p['attributes']['POSITION'])
+                if name.startswith("Skin") and not layers:
+                    tuck(P, new, normal, AT)
+                elif any(w in name.lower() for w in ("pearl", "bead")): # they go with the cloth under them
+                    F = view(p['indices']).ravel()
+                    used, F = np.unique(F, return_inverse=True)
+                    Q = P[used].copy()
+                    settle(Q, F.reshape(-1, 3), new, normal)
+                    P[used] = Q
     open(path, 'wb').write(b)
 
 for path in sys.argv[1:]:
-    run(path)
+    if path != "full":
+        run(path)

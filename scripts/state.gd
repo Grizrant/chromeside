@@ -4,6 +4,7 @@ extends RefCounted
 signal notice(text: String)
 
 static var save_path := "user://neon_lease.json"
+const MORNING := 420.0 # 7:00
 const RENT := 150
 ## The layout of the city, by the build that last moved the venues. A save with a lower number is told about it once.
 const CITY := 16
@@ -142,6 +143,10 @@ func pass_time(mins: float, sleeping := false) -> void:
 			if (int(s.day) - 1) % 3 == 0 and not s.loft:
 				s.debt = int(s.debt) + RENT
 				notice.emit("Rent is due: %d credits. Pay at your Home Pod." % int(s.debt))
+
+## Minutes until the next morning.
+func till_morning() -> float:
+	return fposmod(MORNING - s.min, 1440.0)
 
 ## Returns a sentence when the skill reaches a new level, otherwise "".
 func train(k: String, amt: float) -> String:

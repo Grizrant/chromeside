@@ -14,6 +14,7 @@ const Person = preload("res://scripts/character.gd")
 const Scenes = preload("res://scripts/scenes.gd")
 const Interior = preload("res://scripts/interior.gd")
 const Games = preload("res://scripts/minigames.gd")
+const Dance = preload("res://scripts/dance.gd")
 
 var city: City
 var weather: Weather
@@ -26,6 +27,7 @@ var scenes: Scenes
 var cam: Camera3D
 var player: Person
 var contacts: Array = []
+var clock := Dance.Beat.new() # of the music
 var beacon: MeshInstance3D
 
 ## The room the player is in, or null outside. `_street` is where they come back out.
@@ -52,6 +54,12 @@ var _hud_t := 0.0
 var _save_t := 0.0
 var _t := 0.0
 var _drag := false
+## Keys turn the player and walk forward and back; the camera comes round behind. A look around holds it off until the next step.
+const TURN := 2.9 # radians a second
+const BACKWARD := 3.0 # metres a second
+const FOLLOW := 7.0
+var _turning := 0.0 # radians a second, up to TURN
+var _follow := 1.0
 
 func _ready() -> void:
 	_limit_frames(true)
@@ -562,6 +570,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			dist = clampf(dist + 1.0, 5.0, 26.0)
 	elif e is InputEventMouseMotion and _drag and playing and not ui.sheet_open():
 		yaw -= e.relative.x * 0.005
+		_follow = 0.0
 		pitch = clampf(pitch + e.relative.y * 0.0035, 0.06, 1.25)
 	elif e is InputEventKey and e.pressed:
 		if e.keycode == KEY_F11:
@@ -596,7 +605,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif e.button_index == JOY_BUTTON_B:
 			ui.close_sheet()
 
-func _input_axis() -> Vector2:
+## The keys: y is forward and back, x is how far to turn, to the right.
+func _key_axis() -> Vector2:
 	var v := Vector2.ZERO
 	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
 		v.y += 1
@@ -606,6 +616,11 @@ func _input_axis() -> Vector2:
 		v.x += 1
 	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
 		v.x -= 1
+	return v
+
+## The left stick, which points where to go on the screen.
+func _stick_axis() -> Vector2:
+	var v := Vector2.ZERO
 	for pad in Input.get_connected_joypads():
 		var stick := Vector2(Input.get_joy_axis(pad, JOY_AXIS_LEFT_X), -Input.get_joy_axis(pad, JOY_AXIS_LEFT_Y))
 		if stick.length() > 0.2:
@@ -617,11 +632,13 @@ func _process(dt: float) -> void:
 	dt = minf(dt, 0.05)
 	_t += dt
 	ui.update(dt)
+	clock.step(dt, audio.beats())
 	scenes.update(dt)
 	traffic.player = player if playing else null
 	if room:
 		if room.show:
 			room.show.music = audio.beats()
+		room.beat = clock.beat
 		room.update(dt, player, scenes.other)
 	else:
 		city.animate(_t)
@@ -695,6 +712,8 @@ func _update_contacts(dt: float) -> void:
 			c.wait -= dt
 			if n.doing() == "" and c.wait > 2.0:
 				n.act(d.does)
+				if d.does in Dance.MOVES:
+					n.in_time(clock.beat / Dance.TEMPO)
 		else:
 			var to: Vector3 = c.target - n.position
 			if to.length() < 0.3:
@@ -719,16 +738,29 @@ func _update_player(dt: float) -> void:
 		var look := Vector2(Input.get_joy_axis(pad, JOY_AXIS_RIGHT_X), Input.get_joy_axis(pad, JOY_AXIS_RIGHT_Y))
 		if look.length() > 0.2 and not menu:
 			yaw -= look.x * dt * 2.6
+			_follow = 0.0
 			pitch = clampf(pitch + look.y * dt * 1.8, 0.06, 1.25)
 	if not menu:
-		var i := _input_axis()
+		var i := _stick_axis()
+		var keys := _key_axis()
 		var want := Vector3.ZERO
+		_turning = move_toward(_turning, -keys.x * TURN, dt * (16.0 if keys.x else 24.0))
+		player.rotation.y = wrapf(player.rotation.y + _turning * dt, -PI, PI)
+		if keys != Vector2.ZERO and not _drag:
+			_follow = move_toward(_follow, 1.0, dt * 1.5)
+			yaw = lerp_angle(yaw, player.rotation.y + PI, 1.0 - exp(-dt * FOLLOW * _follow))
+		elif absf(angle_difference(yaw, player.rotation.y + PI)) < 0.6 and _follow >= 1.0 and i.length() <= 0.12:
+			yaw = lerp_angle(yaw, player.rotation.y + PI, 1.0 - exp(-dt * FOLLOW)) # the last of a turn
 		var sprint := Input.is_key_pressed(KEY_SHIFT)
-		if i.length() > 0.12:
+		if keys.y or i.length() > 0.12:
 			var top: float = (15.0 if sprint else 8.5) * (1.35 if s.ware.has("legs") else 1.0) * (1.0 + s.sk.body * 0.02) * (0.6 if s.energy < 12 else 1.0)
 			if room:
 				top = minf(top * 0.7, 8.0)
-			want = Vector3(-sin(yaw) * i.y + cos(yaw) * i.x, 0, -cos(yaw) * i.y - sin(yaw) * i.x) * top
+			if keys.y:
+				var ahead := Vector3(sin(player.rotation.y), 0, cos(player.rotation.y))
+				want = ahead * top if keys.y > 0.0 else -ahead * minf(top, BACKWARD)
+			else:
+				want = Vector3(-sin(yaw) * i.y + cos(yaw) * i.x, 0, -cos(yaw) * i.y - sin(yaw) * i.x) * top
 		# a short run-up and a quicker stop, instead of switching speed on and off
 		_vel = _vel.move_toward(want, dt * (55.0 if want != Vector3.ZERO else 75.0))
 		if _vel.length() > 0.05:
@@ -744,9 +776,11 @@ func _update_player(dt: float) -> void:
 				_vel.z = 0.0
 			player.position = p
 			speed = _vel.length()
-			if want != Vector3.ZERO:
+			if keys.y < 0.0:
+				speed = -speed
+			elif want != Vector3.ZERO and not keys.y:
 				player.rotation.y = lerp_angle(player.rotation.y, atan2(want.x, want.z), 1.0 - exp(-dt * 14.0))
-			if sprint and want != Vector3.ZERO:
+			if sprint and want != Vector3.ZERO and keys.y >= 0.0:
 				st.add_need("energy", -dt * 0.12)
 		st.pass_time(dt * 1.5)
 		if not s.job.is_empty():
@@ -767,9 +801,16 @@ func _update_player(dt: float) -> void:
 			scenes.deliver(delivered[0], delivered[1], func():
 				if playing:
 					ui.toast(delivered[2]))
+	if ui.game is Games.Dance:
+		player.dance(clock.beat, [ui.game.move])
+		player.rotation.y = lerp_angle(player.rotation.y, 0.0, 1.0 - exp(-dt * 6.0))
+		yaw = lerp_angle(yaw, 0.45, 1.0 - exp(-dt * 2.5)) # seen from the front
+		pitch = lerpf(pitch, 0.12, 1.0 - exp(-dt * 2.5))
+	elif player.doing() in Dance.MOVES and not scenes.active:
+		player.rest()
 	if scenes.other or scenes.stage:
 		speed = player.walk_on(dt)
-	_fidget(dt, speed > 0.0 or menu or scenes.other != null or not scenes.stage.is_empty())
+	_fidget(dt, speed != 0.0 or _turning != 0.0 or menu or scenes.other != null or not scenes.stage.is_empty())
 	player.animate(dt, speed)
 	if player.stepped:
 		var surface := "stone" if room or city.on_pavement(player.position) else "road"
@@ -777,6 +818,7 @@ func _update_player(dt: float) -> void:
 
 	if menu:
 		_vel = Vector3.ZERO
+		_turning = 0.0
 	near = {}
 	var best := 4.0
 	var label := ""
@@ -873,6 +915,8 @@ func _update_camera(dt: float) -> void:
 	var end := look + dir * dist
 	if room:
 		want = room.clear_distance(look, dir, minf(dist, 7.5))
+	if ui.game is Games.Dance:
+		want = minf(want, 5.2)
 	var close := city.around(look)
 	for b in close.solids + close.overhead if room == null else []:
 		var hit = b.intersects_segment(look, end)

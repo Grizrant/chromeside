@@ -12,7 +12,8 @@ A cyberpunk life simulator. Pay rent, work, hack, cook, dance, lift, make friend
 If it runs slowly, choose Medium or Low on the title screen or under Settings.
 
 ## Controls
-WASD or arrows move, Shift sprints, drag to look, scroll to zoom, E interacts,
+W and S walk forward and back, A and D turn (or the arrow keys), Shift sprints. The camera follows behind;
+drag to look around, scroll to zoom. E interacts,
 Tab shows goals, N opens the city map, Esc opens settings or closes a menu, M mutes, F11 fullscreen.
 Every building can be entered: stand at a lit doorway and press E, then use the marked spots inside.
 Metro stations (M on the map) link the eight districts.

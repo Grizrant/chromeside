@@ -8,6 +8,7 @@ const Kit = preload("res://scripts/city_kit.gd")
 const Person = preload("res://scripts/character.gd")
 const State = preload("res://scripts/state.gd")
 const Revue = preload("res://scripts/revue.gd")
+const Dance = preload("res://scripts/dance.gd")
 const ROOM = preload("res://shaders/room.gdshader")
 const WINDOW = preload("res://shaders/window.gdshader")
 ## Rooms stand here, far outside the city, so neither can be seen from the other.
@@ -23,7 +24,7 @@ const PLANS := {
 	"den": [14.0, 13.0, 4.8, 3, 3, "262c2a", "2e3432", "3a3e40", "2a2e30", 0.5, "5dff8a", 0.35],
 	"courier": [17.0, 13.0, 5.6, 2, 2, "6a4a30", "5c5a58", "4a4846", "3a3836", 0.6, "ffc890", 0.6],
 	"gym": [19.0, 15.0, 5.8, 3, 2, "5a2626", "55524e", "343236", "28262a", 0.6, "ffd8b0", 0.6],
-	"loft": [21.0, 17.0, 6.0, 4, 1, "4a3a30", "6e675e", "5a4232", "47331f", 0.0, "ffcf98", 0.6],
+	"loft": [36.0, 30.0, 8.0, 4, 1, "4a3a30", "6e675e", "5a4232", "47331f", 0.0, "ffcf98", 0.6],
 	"store": [14.0, 12.0, 4.8, 1, 0, "8a8f8a", "b0b0a4", "8c8c84", "74746c", 0.5, "e8fff0", 0.75],
 	"pawn": [12.0, 11.0, 4.8, 4, 1, "4a3626", "5e5040", "4a3a2c", "382a20", 0.7, "ffb060", 0.45],
 	"pharmacy": [12.0, 11.0, 4.8, 1, 0, "a4b4b0", "c0c6c0", "98a09c", "848c88", 0.35, "e0fff8", 0.8],
@@ -70,6 +71,7 @@ var booth := {}
 var _shadows := 0
 ## The show on the stage, in the room that has one.
 var show: Revue
+var beat := 0.0 # of the music, set from outside
 ## Free chairs, in pairs at one table, for the player and company. Described like the stage of a bed: `at` is the
 ## chair on the floor with +z the way it faces, `top` the height of the seat, `cam` where the camera stands and looks.
 var seats: Array = []
@@ -165,6 +167,17 @@ func space_of(who: Node3D):
 			return p.get("space")
 	return null
 
+## People on a dance floor change to another move every 8 beats, each with their own order. Now and then somebody spins.
+func _dance(p: Dictionary, n: Node3D) -> void:
+	var own: float = beat + p.turn * 8.0
+	var q := fposmod(own, 8.0)
+	if q < 2.0 and posmod(floori(own / 8.0), 4) == 0 and not p.get("booth", false):
+		n.rotation.y = p.yaw + TAU * smoothstep(0.0, 2.0, q)
+		n.dance(own, ["Spin steps"])
+		return
+	n.rotation.y = p.yaw
+	n.dance(own, ["Groove", "Hands up"] if p.get("booth", false) else Dance.FLOOR, p.ahead)
+
 func update(dt: float, player: Node3D, busy: Node3D = null) -> void:
 	_t += dt
 	for p in _people:
@@ -184,7 +197,7 @@ func update(dt: float, player: Node3D, busy: Node3D = null) -> void:
 			n.animate(dt, n.walk_on(dt))
 			continue
 		if p.dance:
-			n.rotation.y = p.yaw + sin(_t * 0.8 + p.phase) * 0.5
+			_dance(p, n)
 			n.animate(dt, 0.0)
 			continue
 		var home: Vector3 = SPOT + p.home
@@ -361,7 +374,8 @@ func _person(model: String, x: float, z: float, yaw: float, coat: Color, dance :
 	var one := {"node": p, "yaw": yaw, "dance": dance, "phase": _rng.randf() * TAU, "home": p.position, "met": false, "wave": 0.0, "doing": doing}
 	_people.append(one)
 	if dance:
-		p.act("Dance (groove)" if _people.size() % 2 else "Dance (party bounce)", _rng.randf_range(0.9, 1.1))
+		one.turn = _people.size() * 3
+		one.ahead = 0.0
 	else:
 		p.act(doing)
 		_solid(x, z, 0.8, 0.8, 2.9)
@@ -556,13 +570,14 @@ func _wall(side: int) -> Transform3D:
 func _sign(side: int, lx: float, y: float, s: String, h: float, c: Color) -> void:
 	kit.text(s, h, kit.glow(c, 2.0), _wall(side).translated_local(Vector3(lx, y, 0.1)))
 
-func _window(side: int, lx: float, y: float, w: float, h: float, storeys := 4.0) -> void:
+func _window(side: int, lx: float, y: float, w: float, h: float, storeys := 4.0, sky := 1.0) -> void:
 	var f := _wall(side).translated_local(Vector3(lx, y, 0.03))
 	var q := QuadMesh.new()
 	q.size = Vector2(w, h)
 	var m := ShaderMaterial.new()
 	m.shader = WINDOW
 	m.set_shader_parameter("height", storeys * 3.0)
+	m.set_shader_parameter("sky", sky)
 	var pane := M.add(self, q, m, f.origin, false)
 	pane.basis = f.basis
 	for e in [-0.5, 0.5]:
@@ -768,8 +783,15 @@ func _club(night: bool) -> void:
 	_station(5.4, 4.0, "Work the room", ["Work the room"])
 	if night:
 		_person("crowd_a", 0, -7.7, 0.0, Color("202028"), true)
-		for k in 7:
-			_person(_anyone(), [-3.4, -1.9, 1.8, 3.3, -2.8, 2.6, -0.6][k], [-2.6, -0.6, -2.3, -0.4, 1.6, 1.9, -2.6][k], _rng.randf() * TAU, _coat(), true)
+		_people[-1].booth = true
+		# three pairs face to face, and one more with their back to the booth
+		for pair in [[Vector2(-3.5, -2.3), Vector2(-2.0, -1.3)], [Vector2(1.9, -2.5), Vector2(3.4, -1.4)], [Vector2(-3.1, 1.3), Vector2(-1.9, 2.6)]]:
+			for k in 2:
+				var to: Vector2 = pair[1 - k] - pair[k]
+				_person(_anyone(), pair[k].x, pair[k].y, atan2(to.x, to.y), _coat(), true)
+				_people[-1].turn = _people.size() / 2 * 3 # both dance the same
+				_people[-1].ahead = 2.0 * k
+		_person(_anyone(), 3.9, 0.7, -2.0, _coat(), true)
 		_person("crowd_f", 8.9, 0.5, -PI / 2, Color("8e3a6c"))
 		_person(_anyone(), 4.6, 6.2, -2.5, _coat())
 		for p in [Vector3(-4, 5, -3), Vector3(4, 5, -3), Vector3(0, 5, 2)]:
@@ -941,55 +963,263 @@ func _gym() -> void:
 	kit.graffiti(_wall(3).translated_local(Vector3(2.0, 1.4, 0)))
 	_duct(0)
 
+## A whole floor at the top: the living room in the middle, bed and bath to the left, kitchen, garden and games to the right.
 func _loft(owned: bool) -> void:
-	# the whole back wall is glass
-	_window(0, 0, 3.0, 20.0, 5.2, 24.0)
-	_window(3, -4.0, 3.0, 7.0, 5.2, 24.0)
-	_bed(-7.0, -4.8, 0, 2.8, _paint(SHEET if owned else "39465e", 0.9))
-	_b(-9.2, 0, -6.2, 0.9, 0.9, 0.9, kit.dark)
-	kit.put(M.sphere(0.24), kit.glow(Color("ffc080"), 2.4), _at(-9.2, 1.2, -6.2), Kit.GLOW)
-	_lamp(-8.6, 1.9, -5.6, Color("ffb878"), 1.0, 6.0)
-	_rug(2.0, -3.4, 7.0, 4.6, "4a4038")
-	_bench(2.0, -1.2, PI, 4.6, _paint("6a5a48", 0.9))
-	_bench(5.6, -3.6, -PI / 2, 2.8, _paint("6a5a48", 0.9))
-	kit.put(M.rounded_box(2.4, 0.5, 1.1, 0.2, 0.06), kit.glass, _at(2.0, 0.0, -3.6), Kit.STRUCTURE)
-	_solid(2.0, -3.6, 2.4, 1.1, 0.6)
-	# kitchen island
-	_counter(6.4, 4.0, 4.6, _paint("c8c4bc", 0.12), _paint("40352c", 0.5))
-	for k in 3:
-		_stool(5.0 + k * 1.4, 5.5, _paint("6a5a48", 0.8))
-		_pendant(5.0 + k * 1.4, 3.7, 4.0, Color("ffc890"), 0.7, 5.0)
-	_b(10.0, 0, 3.0, 0.9, 3.4, 4.6, _paint("4a3c30", 0.4))
-	_solid(10.0, 3.0, 1.0, 4.6, 3.4)
-	# glass shower
-	_b(-9.0, 0, 1.6, 2.6, 0.12, 2.6, kit.steel)
-	kit.box(Vector3(2.6, 3.6, 0.05), kit.glass, _at(-9.0, 1.9, 0.3), Kit.STRUCTURE)
-	kit.put(M.cylinder(0.4, 0.4, 0.06, 20), kit.steel, _at(-9.2, 3.9, 1.6), Kit.STRUCTURE)
-	kit.steam(Vector3(-9.2, 0.2, 1.6), 3.0)
-	_lamp(-8.8, 3.6, 1.8, Color("b0e8ff"), 0.7, 4.0)
-	_solid(-9.0, 0.3, 2.6, 0.2, 3.6)
-	_plant(-4.6, -7.2, 2.6)
-	_plant(9.4, -7.4, 2.6)
-	_plant(-3.6, 7.2, 2.2)
-	kit.box(Vector3(20.0, 0.06, 0.08), kit.glow(Color("ffc890"), 1.6), _at(0, size.y - 0.35, -8.2), Kit.GLOW)
-	_lamp(0, 4.6, 0.5, Color("ffd8a8"), 1.4, 13.0)
+	var wood := _paint("5a4330", 0.45)
+	var dark_wood := _paint("3a2a1f", 0.5)
+	var stone := _paint("c8c4bc", 0.12)
+	var fabric := _paint("6a5a48", 0.9)
+	# glass from wall to wall at the back, and round both corners
+	_window(0, 0, 3.9, 34.6, 7.0, 13.0, 0.3)
+	_window(1, 8.6, 3.9, 11.4, 7.0, 13.0, 0.3)
+	_window(3, -7.4, 3.9, 13.8, 7.0, 13.0, 0.3)
+	_beams(dark_wood)
+	_loft_bedroom(owned, wood)
+	_loft_bath(stone, wood)
+	_loft_living(wood, stone, fabric)
+	_loft_kitchen(wood, dark_wood, stone, fabric)
+	_loft_garden(stone, wood)
+	_loft_games(wood, dark_wood, fabric)
+	# the hall by the door
+	_rug(0, 10.2, 3.4, 7.0, "3c3430")
+	for s in [-1.0, 1.0]:
+		_b(s * 3.4, 0, 13.9, 2.2, 1.1, 0.8, dark_wood)
+		_solid(s * 3.4, 13.9, 2.2, 0.8, 1.1)
+		kit.put(M.cylinder(0.2, 0.14, 0.5, 16), stone, _at(s * 3.4, 1.35, 13.9), Kit.STRUCTURE)
+		_leaves(Vector3(s * 3.4, 1.5, 13.9), 1.1, 9, _paint("4a7a4a", 0.7))
+		_picture(_wall(2).translated_local(Vector3(-s * 3.4, 3.3, 0.06)), 2.2, 2.0, int(s + 1))
 	if owned:
-		_station(-4.6, -4.4, "Go to bed", ["Sleep"])
-		stations[-1].stage = _sleeper(_at(-7.0, 0, -4.8), 0.9, -1.25, 1.475, 2.98, "39465e", [Vector3(3.6, 2.9, 3.4), Vector3(0.2, 1.1, -0.2)], 0.45)
-		_wardrobe(-7.0, 8.0, PI, 3.2)
-		_station(-7.0, 2.2, "Take a rain shower", ["Rain shower"])
-		stations[-1].stage = _shower(Vector3(-9.0, 0.12, 1.6), Vector3(-9.2, 3.9, 1.6), Vector3(-5.0, 2.4, 3.0))
-		_station(3.2, 5.8, "Order dinner", ["Order dinner"])
-		stations[-1].stage = {"kind": "solo", "look": SPOT + Vector3(3.2, 0, -4.0)}
-		_station(-1.2, -6.4, "Watch the skyline", ["Watch"])
-		stations[-1].stage = {"kind": "solo", "look": SPOT + Vector3(-1.2, 0, -20.0)}
+		_wardrobe(-13.0, 14.2, PI, 6.4)
+		_station(-9.6, -10.4, "Go to bed", ["Sleep"])
+		stations[-1].stage = _sleeper(_at(-12.4, 0, -10.8), 0.9, -1.25, 1.675, 3.38, "39465e", [Vector3(3.9, 2.9, 3.4), Vector3(0.2, 1.1, -0.2)], 0.45)
+		_station(-13.6, 3.2, "Take a rain shower", ["Rain shower"])
+		stations[-1].stage = _shower(Vector3(-16.2, 0.12, 2.6), Vector3(-16.4, 3.9, 2.6), Vector3(-12.2, 2.4, 4.0))
+		_station(8.4, 6.3, "Order dinner", ["Order dinner"])
+		stations[-1].stage = {"kind": "solo", "look": SPOT + Vector3(8.4, 0, -3.5)}
+		_station(0.6, -13.0, "Watch the skyline", ["Watch"])
+		stations[-1].stage = {"kind": "solo", "look": SPOT + Vector3(0.6, 0, -26.0)}
 	else:
-		_person("crowd_c", 1.4, 3.2, 0.2, Color("303844"))
-		_station(-0.6, 3.6, "Talk to the agent", ["Buy the loft"])
-		kit.box(Vector3(2.4, 1.4, 0.08), kit.dark, _at(-2.6, 2.0, 1.2), Kit.STRUCTURE)
-		kit.text("FOR SALE\n2500", 0.42, kit.glow(accent, 1.8), _at(-2.6, 2.0, 1.27))
+		_person("crowd_c", 1.6, 5.2, 0.2, Color("303844"))
+		_station(-0.4, 5.6, "Talk to the agent", ["Buy the loft"])
+		kit.box(Vector3(2.4, 1.4, 0.08), kit.dark, _at(-3.0, 2.0, 3.4), Kit.STRUCTURE)
+		kit.text("FOR SALE\n2500", 0.42, kit.glow(accent, 1.8), _at(-3.0, 2.0, 3.47))
 		for s in [-1.0, 1.0]:
-			kit.bar(Vector3(-2.6 + s, 0, 1.2), Vector3(-2.6 + s, 2.6, 1.2), 0.04, kit.steel)
+			kit.bar(Vector3(-3.0 + s, 0, 3.4), Vector3(-3.0 + s, 2.6, 3.4), 0.04, kit.steel)
+
+## Wooden beams across the ceiling with a warm line of light along each, and the pillars that carry them.
+func _beams(wood: Dictionary) -> void:
+	for x in [-6.6, 6.6]:
+		_b(x, size.y - 0.75, 0, 0.6, 0.7, size.z, wood)
+		kit.box(Vector3(0.12, 0.05, size.z - 1.0), kit.glow(Color("ffc890"), 2.0), _at(x, size.y - 0.78, 0), Kit.GLOW)
+	for z in [-9.0, -1.5, 6.0]:
+		_b(0, size.y - 0.5, z, size.x, 0.45, 0.4, wood)
+	for x in [-6.6, 6.6]:
+		_b(x, 0, 6.0, 0.7, size.y - 0.7, 0.7, _paint("6e675e", 0.8))
+		_solid(x, 6.0, 0.7, 0.7, size.y)
+	kit.box(Vector3(34.4, 0.06, 0.08), kit.glow(Color("ffc890"), 1.6), _at(0, size.y - 0.3, -size.z * 0.5 + 0.3), Kit.GLOW)
+	_lamp(0, 6.4, 1.0, Color("ffd8a8"), 1.7, 16.0)
+
+## An open wall of wooden slats.
+func _slats(x: float, z: float, yaw: float, w: float, h: float, wood: Dictionary) -> void:
+	var f := _at(x, 0, z, yaw)
+	for k in int(w / 0.34):
+		kit.box(Vector3(0.1, h, 0.26), wood, f.translated_local(Vector3((k + 0.5) * 0.34 - w * 0.5, h * 0.5, 0)), Kit.STRUCTURE)
+	for y in [0.06, h - 0.06]:
+		kit.box(Vector3(w, 0.12, 0.3), kit.dark, f.translated_local(Vector3(0, y, 0)), Kit.STRUCTURE)
+	_solid_at(f, w, 0.35, h)
+
+## A framed picture: bands of colour that glow a little.
+func _picture(f: Transform3D, w: float, h: float, which: int) -> void:
+	kit.box(Vector3(w + 0.16, h + 0.16, 0.06), kit.dark, f, Kit.STRUCTURE)
+	var hues: Array = [["2a3a6a", "d8603a", "f0b860", "f4e0b8"], ["3a1a4a", "b03a7a", "f08a5a", "35c8d0"], ["143a3a", "2a7a6a", "8ac0a0", "f0e0a0"]][which % 3]
+	kit.box(Vector3(w, h, 0.02), kit.glow(Color(hues[0]), 0.35), f.translated_local(Vector3(0, 0, 0.04)), Kit.GLOW)
+	kit.put(M.cylinder(h * 0.27, h * 0.27, 0.01, 32), kit.glow(Color(hues[1]), 0.7), f.translated_local(Vector3(w * 0.12, h * 0.1, 0.055)) * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3.ZERO), Kit.GLOW)
+	for k in 5:
+		kit.box(Vector3(w, h * (0.035 + 0.02 * k), 0.012), kit.glow(Color(hues[2 + k % 2]), 0.45), f.translated_local(Vector3(0, -h * (0.06 + 0.085 * k), 0.06)), Kit.GLOW)
+
+func _loft_bedroom(owned: bool, wood: Dictionary) -> void:
+	# the head of the bed is towards the glass, slats keep the living room out
+	_rug(-12.4, -9.8, 7.6, 6.6, "4a4654")
+	_bed(-12.4, -10.8, 0, 3.2, _paint(SHEET if owned else "39465e", 0.9))
+	kit.put(M.rounded_box(5.6, 1.7, 0.22, 0.1, 0.08), _paint("4a4048", 0.9), _at(-12.4, 0.85, -12.75), Kit.STRUCTURE)
+	_solid(-12.4, -12.75, 5.6, 0.3, 1.7)
+	for s in [-1.0, 1.0]:
+		var x: float = -12.4 + s * 2.35
+		_b(x, 0, -12.15, 0.9, 0.85, 0.8, wood)
+		_solid(x, -12.15, 0.9, 0.8, 0.85)
+		kit.put(M.sphere(0.22), kit.glow(Color("ffc080"), 2.4), _at(x, 1.12, -12.15), Kit.GLOW)
+	_lamp(-15.0, 2.2, -11.6, Color("ffb878"), 1.1, 7.0)
+	_lamp(-9.8, 2.2, -11.6, Color("ffb878"), 0.9, 6.0)
+	_slats(-6.6, -8.6, PI / 2, 6.0, 4.4, wood)
+	# a chaise by the corner window and a low chest at the foot
+	_bench(-16.4, -6.6, PI / 2, 2.6, _paint("5a6a78", 0.9))
+	_plant(-17.0, -13.8, 2.6)
+	_plant(-7.6, -13.9, 2.2)
+
+func _loft_bath(stone: Dictionary, wood: Dictionary) -> void:
+	# a stone wall between bath and bedroom
+	_b(-14.0, 0, -3.4, 8.0, 4.4, 0.4, _paint("5c5a58", 0.7))
+	_solid(-14.0, -3.4, 8.0, 0.4, 4.4)
+	_b(-14.0, 0.0, 0.6, 8.0, 0.03, 7.6, _paint("8a8e90", 0.3))
+	# the tub, with the water in it
+	kit.put(M.rounded_box(3.4, 1.05, 1.7, 0.7, 0.12), stone, _at(-12.4, 0.0, -1.9), Kit.STRUCTURE)
+	kit.put(M.rounded_box(2.9, 0.03, 1.25, 0.55, 0.01), kit.glow(Color("5ab8d0"), 0.35), _at(-12.4, 1.04, -1.9), Kit.GLOW)
+	kit.bar(Vector3(-14.3, 0, -1.9), Vector3(-14.3, 1.7, -1.9), 0.05, kit.steel)
+	kit.bar(Vector3(-14.3, 1.7, -1.9), Vector3(-13.7, 1.6, -1.9), 0.04, kit.steel)
+	_solid(-12.4, -1.9, 3.4, 1.7, 1.1)
+	# basins under a long mirror
+	_b(-17.45, 0.75, -0.6, 1.0, 0.75, 3.6, wood)
+	_b(-17.4, 1.5, -0.6, 1.15, 0.1, 3.8, stone)
+	_solid(-17.45, -0.6, 1.1, 3.8, 1.6)
+	for z in [-1.5, 0.3]:
+		kit.put(M.cylinder(0.36, 0.26, 0.2, 24), _paint("e8e6e0", 0.1), _at(-17.35, 1.7, z), Kit.STRUCTURE)
+	kit.box(Vector3(0.05, 1.7, 3.4), kit.glass, _at(-17.9, 2.9, -0.6), Kit.STRUCTURE)
+	kit.box(Vector3(0.05, 0.06, 3.5), kit.glow(Color("fff0d8"), 2.6), _at(-17.86, 3.8, -0.6), Kit.GLOW)
+	# the glass shower
+	_b(-16.2, 0, 2.6, 2.6, 0.12, 2.6, kit.steel)
+	kit.box(Vector3(2.6, 3.6, 0.05), kit.glass, _at(-16.2, 1.9, 1.3), Kit.STRUCTURE)
+	kit.put(M.cylinder(0.4, 0.4, 0.06, 20), kit.steel, _at(-16.4, 3.9, 2.6), Kit.STRUCTURE)
+	kit.bar(Vector3(-16.4, 3.95, 2.6), Vector3(-18.0, 3.95, 2.6), 0.04, kit.steel)
+	kit.steam(Vector3(-16.4, 0.2, 2.6), 3.0)
+	_solid(-16.2, 1.3, 2.6, 0.2, 3.6)
+	_lamp(-15.0, 4.2, 1.2, Color("c8ecff"), 1.0, 7.0)
+	# a second wall of slats towards the dressing corner
+	_slats(-13.6, 7.4, 0.0, 6.0, 3.6, wood)
+	_rug(-13.0, 11.2, 6.4, 3.6, "4a3844")
+	kit.put(M.rounded_box(2.2, 0.6, 1.0, 0.25, 0.1), _paint("7a4a5a", 0.9), _at(-9.4, 0.0, 9.6), Kit.STRUCTURE)
+	_solid(-9.4, 9.6, 2.2, 1.0, 0.7)
+	_picture(_wall(1).translated_local(Vector3(-11.0, 2.8, 0.06)), 2.6, 3.0, 1)
+	_lamp(-12.6, 4.6, 10.6, Color("ffd8b0"), 0.9, 7.0)
+
+func _loft_living(wood: Dictionary, stone: Dictionary, fabric: Dictionary) -> void:
+	_rug(0.2, -6.2, 9.6, 7.0, "4a4038")
+	_bench(0.2, -3.0, PI, 6.6, fabric)
+	_bench(-3.9, -6.2, PI / 2, 3.4, fabric)
+	_bench(4.3, -6.2, -PI / 2, 3.4, fabric)
+	for k in 4: # cushions
+		kit.put(M.rounded_box(0.62, 0.62, 0.2, 0.12, 0.08), _paint(["c8703a", "3a6a78", "d8b060", "7a4a6a"][k], 0.95), _at(-2.2 + k * 1.6, 0.85, -3.05) * Transform3D(Basis(Vector3.RIGHT, 0.25), Vector3.ZERO), Kit.STRUCTURE)
+	kit.put(M.rounded_box(3.4, 0.5, 1.5, 0.3, 0.06), kit.glass, _at(0.2, 0.0, -6.2), Kit.STRUCTURE)
+	kit.put(M.rounded_box(3.0, 0.02, 1.1, 0.25, 0.01), kit.glow(Color("ff9a50"), 0.5), _at(0.2, 0.5, -6.2), Kit.GLOW)
+	_solid(0.2, -6.2, 3.4, 1.5, 0.6)
+	for e in [[-0.6, -6.0], [1.0, -6.5]]:
+		kit.put(M.cylinder(0.16, 0.12, 0.24, 14), stone, _at(e[0], 0.64, e[1]))
+	_lamp(0.2, 2.4, -6.0, Color("ffb070"), 1.3, 8.0)
+	# a fire in a stone trough behind the sofa, open to the hall as well
+	_b(0.2, 0, -1.2, 5.0, 0.75, 0.9, _paint("4c4a48", 0.75))
+	_solid(0.2, -1.2, 5.0, 0.9, 1.2)
+	for k in 44: # thin tongues of every height, red outside and yellow within
+		var inner := k % 3 == 0
+		var high := (0.16 if inner else 0.22) + 0.34 * absf(sin(k * 2.3) * sin(k * 0.7 + 0.5))
+		kit.put(M.capsule(0.035 if inner else 0.05, high + 0.1), kit.glow(Color("ffc060") if inner else Color("ff5a18"), 1.8 if inner else 1.0), _at(-2.0 + k * 0.1, 0.72 + high * 0.4, -1.2 + 0.16 * sin(k * 4.0)) * Transform3D(Basis(Vector3.BACK, 0.22 * sin(k * 1.7)), Vector3.ZERO), Kit.GLOW)
+	_lamp(0.2, 1.9, -0.4, Color("ff8a40"), 1.1, 6.0)
+	# a cluster of lamps over the sofas
+	for k in 7:
+		var a := TAU * k / 7.0
+		var y := 4.6 + 0.35 * sin(k * 2.6)
+		var x := 0.2 + cos(a) * 1.1
+		var z := -6.2 + sin(a) * 1.1
+		kit.bar(Vector3(x, y, z), Vector3(x, size.y, z), 0.012, kit.cable_mat)
+		kit.put(M.sphere(0.2), kit.glow(Color("ffc890"), 0.9), _at(x, y, z), Kit.GLOW)
+	# a telescope at the glass
+	for k in 3:
+		var a := TAU * k / 3.0 + 0.4
+		kit.bar(Vector3(-4.2, 1.5, -13.2), Vector3(-4.2 + cos(a) * 0.6, 0, -13.2 + sin(a) * 0.6), 0.035, wood)
+	kit.bar(Vector3(-4.3, 1.4, -12.6), Vector3(-4.0, 2.05, -14.1), 0.11, _paint("b89050", 0.25, 0.9), Kit.STRUCTURE, 14)
+	_solid(-4.2, -13.2, 1.1, 1.4, 1.6)
+
+func _loft_kitchen(wood: Dictionary, dark_wood: Dictionary, stone: Dictionary, fabric: Dictionary) -> void:
+	# a long island, with the cupboards on the wall behind it
+	_counter(12.4, 4.4, 6.4, stone, _paint("40352c", 0.5))
+	for k in 4:
+		_stool(10.1 + k * 1.5, 5.9, fabric)
+	for k in 3:
+		_pendant(10.6 + k * 1.8, 4.0, 4.4, Color("ffc890"), 0.7, 5.5)
+	kit.put(M.cylinder(0.42, 0.22, 0.2, 24), dark_wood, _at(13.6, 1.76, 4.3), Kit.STRUCTURE)
+	for k in 5:
+		kit.put(M.sphere(0.12), _paint(["d8602a", "e0a030", "9ab040"][k % 3], 0.4), _at(13.6 + cos(k * 1.3) * 0.18, 1.9 + 0.02 * k, 4.3 + sin(k * 1.3) * 0.18))
+	_b(17.45, 0, 4.0, 1.0, 1.55, 7.4, dark_wood)
+	_b(17.4, 1.55, 4.0, 1.1, 0.1, 7.5, stone)
+	_b(17.6, 2.9, 4.0, 0.75, 1.5, 7.4, dark_wood)
+	kit.box(Vector3(0.05, 0.04, 7.0), kit.glow(Color("ffe0b8"), 2.2), _at(17.3, 2.86, 4.0), Kit.GLOW)
+	for k in 8:
+		kit.box(Vector3(0.03, 1.3, 0.03), kit.steel, _at(16.93, 0.78, 0.8 + k * 0.92))
+		kit.box(Vector3(0.03, 1.3, 0.03), kit.steel, _at(17.2, 3.65, 0.8 + k * 0.92))
+	kit.box(Vector3(0.04, 0.6, 1.0), kit.glow(Color("ff9a40"), 0.9), _at(16.93, 0.85, 5.4), Kit.GLOW)
+	_b(17.4, 0, 8.5, 1.1, 4.4, 1.5, kit.steel)
+	_solid(17.45, 4.6, 1.1, 9.2, 4.4)
+	_lamp(15.4, 4.4, 4.4, Color("ffe0c0"), 0.9, 7.0)
+	# a dinner table for eight
+	_rug(11.4, -1.0, 7.4, 4.2, "3a3a40")
+	kit.put(M.rounded_box(5.4, 0.12, 1.7, 0.2, 0.05), wood, _at(11.4, 1.24, -1.0), Kit.STRUCTURE)
+	for s in [-1.0, 1.0]:
+		_b(11.4 + s * 1.8, 0, -1.0, 0.16, 1.24, 1.2, kit.dark)
+		for k in 4:
+			_chair(9.45 + k * 1.3, -1.0 + s * 1.35, PI if s > 0.0 else 0.0, fabric)
+	_solid(11.4, -1.0, 5.4, 3.6, 1.4)
+	for k in 4:
+		for s in [-1.0, 1.0]:
+			kit.put(M.cylinder(0.27, 0.2, 0.03, 20), stone, _at(9.45 + k * 1.3, 1.38, -1.0 + s * 0.5), Kit.LITTER)
+	for k in 3:
+		kit.put(M.cylinder(0.035, 0.035, 0.34, 8), _paint("efe2c4", 0.6), _at(10.9 + k * 0.5, 1.53, -1.0))
+		kit.put(M.sphere(0.035), kit.glow(Color("ffb050"), 5), _at(10.9 + k * 0.5, 1.75, -1.0), Kit.GLOW)
+	_lamp(11.4, 3.4, -1.0, Color("ffc080"), 1.0, 7.0)
+
+## A pool with stepping stones and a small tree, where the two walls of glass meet.
+func _loft_garden(stone: Dictionary, wood: Dictionary) -> void:
+	var x := 13.0
+	var z := -10.4
+	kit.put(M.rounded_box(8.0, 0.4, 5.6, 0.5, 0.08), _paint("55565a", 0.7), _at(x, 0.0, z), Kit.STRUCTURE)
+	kit.put(M.rounded_box(7.4, 0.03, 5.0, 0.4, 0.01), kit.glow(Color("1a6a78"), 0.4), _at(x, 0.39, z), Kit.GLOW)
+	_solid(x, z, 8.0, 5.6, 0.45)
+	for e in [[-2.6, 1.5, 0.5], [-1.5, 0.9, 0.6], [-0.4, 1.6, 0.45]]:
+		kit.put(M.cylinder(e[2], e[2] * 1.05, 0.12, 14), stone, _at(x + e[0], 0.45, z + e[1]), Kit.STRUCTURE)
+	for e in [[-2.4, -1.2, 0.5], [-0.9, -0.6, 2.1], [1.3, 1.7, 4.0], [-1.8, 0.0, 3.4]]: # koi
+		var fish := _at(x + e[0], 0.43, z + e[1], e[2])
+		kit.put(M.sphere(1.0), kit.glow(Color("ff7a30"), 0.9), fish * Transform3D(Basis.from_scale(Vector3(0.09, 0.02, 0.28)), Vector3.ZERO), Kit.GLOW)
+		kit.put(M.sphere(1.0), kit.glow(Color("ffe8d8"), 0.8), fish.translated_local(Vector3(0, 0.004, -0.3)) * Transform3D(Basis.from_scale(Vector3(0.1, 0.012, 0.1)), Vector3.ZERO), Kit.GLOW)
+	# the island with the tree
+	kit.put(M.cylinder(1.35, 1.6, 0.5, 24), _paint("3a4a30", 0.95), _at(x + 2.0, 0.55, z - 0.8), Kit.STRUCTURE)
+	var trunk := [Vector3(x + 2.0, 0.7, z - 0.8), Vector3(x + 1.7, 1.9, z - 0.7), Vector3(x + 2.2, 3.0, z - 1.0), Vector3(x + 1.9, 4.0, z - 0.8)]
+	for k in 3:
+		kit.bar(trunk[k], trunk[k + 1], 0.17 - k * 0.04, _paint("4a3426", 0.9), Kit.STRUCTURE, 10)
+	for e in [[1, -1.2, 0.9, 0.5], [2, 1.2, 0.7, -0.3], [2, -0.9, 0.8, -0.8], [3, 0.5, 0.5, 0.7], [3, 0.0, 0.7, 0.0]]:
+		var from: Vector3 = trunk[e[0]]
+		var tip := from + Vector3(e[1], e[2], e[3])
+		kit.bar(from, tip, 0.05, _paint("4a3426", 0.9), Kit.STRUCTURE, 7)
+		for k in 3:
+			_leaves(tip + Vector3(0.25 * cos(k * 2.1), 0.0, 0.25 * sin(k * 2.1)), 1.0, 16, _paint(["d87a9a", "e8a0b4", "c85a80"][k], 0.8))
+	_lamp(x + 0.6, 2.2, z + 0.8, Color("ffb8c8"), 1.0, 7.0)
+	_lamp(x - 1.0, 0.9, z, Color("50c8d8"), 0.7, 5.0)
+	_plant(17.0, -5.6, 2.8)
+	_plant(8.0, -13.9, 2.4)
+	_bench(13.0, -5.9, PI, 3.0, wood)
+
+func _loft_games(wood: Dictionary, dark_wood: Dictionary, fabric: Dictionary) -> void:
+	# a pool table under its own lamp
+	_rug(12.2, 11.0, 7.4, 5.0, "2c3a44")
+	kit.put(M.rounded_box(4.6, 0.36, 2.5, 0.18, 0.06), dark_wood, _at(12.2, 1.0, 11.0), Kit.STRUCTURE)
+	_b(12.2, 1.35, 11.0, 4.1, 0.025, 2.0, _paint("1f6a5a", 0.95))
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			_b(12.2 + sx * 1.95, 0, 11.0 + sz * 0.95, 0.24, 1.0, 0.24, dark_wood)
+		for k in 3:
+			kit.put(M.cylinder(0.11, 0.11, 0.03, 14), kit.plastic, _at(12.2 + (k - 1) * 2.02, 1.37, 11.0 + sx * 0.98))
+	for k in 8:
+		var row: int = [0, 1, 1, 2, 2, 2, 3, 3][k]
+		var nth: int = [0, 0, 1, 0, 1, 2, 0, 1][k]
+		kit.put(M.sphere(0.065), _paint(["e0b030", "2a4ab0", "c83a2a", "5a2a7a", "e0702a", "1a6a3a", "7a2020", "151515"][k], 0.1), _at(13.2 + row * 0.12, 1.44, 11.0 + (nth - row * 0.5) * 0.135))
+	kit.put(M.sphere(0.065), _paint("f4f0e8", 0.1), _at(11.0, 1.44, 10.8))
+	kit.bar(Vector3(8.9, 1.62, 10.3), Vector3(10.8, 1.47, 10.75), 0.022, wood)
+	_solid(12.2, 11.0, 4.7, 2.6, 1.4)
+	_b(12.2, 3.6, 11.0, 2.8, 0.22, 0.6, kit.dark)
+	kit.box(Vector3(2.6, 0.04, 0.4), kit.glow(Color("ffe0b0"), 2.8), _at(12.2, 3.58, 11.0), Kit.GLOW)
+	for s in [-1.0, 1.0]:
+		kit.bar(Vector3(12.2 + s, 3.8, 11.0), Vector3(12.2 + s, size.y, 11.0), 0.015, kit.cable_mat)
+	_lamp(12.2, 3.3, 11.0, Color("ffe0b8"), 1.1, 6.0)
+	# books and records along the front wall
+	_shelf(9.0, 14.4, PI, 4.0, 4.2, 3)
+	_picture(_wall(2).translated_local(Vector3(-14.2, 3.0, 0.06)), 3.6, 2.2, 2)
+	_bench(17.2, 12.0, -PI / 2, 2.6, fabric)
 
 # ---------- everyone else's buildings ----------
 func _store() -> void:

@@ -4,8 +4,7 @@ extends Node3D
 
 const M = preload("res://scripts/mesh_lib.gd")
 const Person = preload("res://scripts/character.gd")
-## Beats per second, the tempo of the club music in audio.gd.
-const TEMPO := 2.0
+const Dance = preload("res://scripts/dance.gd")
 const PARTS := 8
 const LONG := 8.0
 const DANCERS := ["revue_a", "revue_c", "revue_b"]
@@ -25,9 +24,8 @@ const MARKS := [
 ]
 ## In this part they change places: each moves one to the right, and the last goes round behind the others.
 const CHANGE := 3
-## For each part: the clip, and its speed so that it falls on the beat.
-const STEPS := [["Dance (groove)", 1.0], ["Dance (party bounce)", 1.0], ["Dance (groove)", 1.0], ["Dance (groove)", 1.0],
-	["High knees", 0.7], ["Dance (party bounce)", 1.0], ["Dance (groove)", 1.0], ["Dance (party bounce)", 1.0]]
+## The move of each part, see dance.gd.
+const STEPS := ["Point and roll", "Step touch", "Groove", "Twist", "Kicks", "Grapevine", "Hands up", "Step touch"]
 const HUES := ["ff3d6a", "8d5bff", "ffb04a", "ff4ac8", "ffd070", "35d8f2", "c83cff", "ffe0b0"]
 
 var beat := 0.0
@@ -36,7 +34,7 @@ var music := -1.0
 var dancers: Array = [] # from left to right
 var singer: Node3D
 var part := -1
-var _heard := -1.0
+var _clock := Dance.Beat.new()
 var _thanks := 0.0
 var _star: Node3D # who takes the bow
 var _beams: Array = []
@@ -88,10 +86,8 @@ func thank() -> void:
 	_star.act("")
 
 func update(dt: float) -> void:
-	beat += dt * TEMPO
-	if music >= 0.0 and music != _heard: # drift towards the music without a jump
-		_heard = music
-		beat += wrapf(music - fposmod(beat, 16.0), -8.0, 8.0) * minf(1.0, dt * 2.0)
+	_clock.step(dt, music)
+	beat = _clock.beat
 	var now := fposmod(beat, PARTS * LONG)
 	var at := now / LONG
 	var q := fmod(now, LONG)
@@ -125,13 +121,15 @@ func _dance(p: Node3D, i: int, q: float, dt: float) -> void:
 		if p.doing() != "Bow" and q < 5.0:
 			p.act("Bow", 1.2)
 	elif speed == 0.0:
-		p.act(STEPS[part][0], STEPS[part][1], 0.3)
-		p.in_time(beat / TEMPO * STEPS[part][1])
-	if part == 2 or part == 6: # a full turn, one after the other, then all together
-		var start: float = [0.0, 1.0, 2.0][i] + 1.0 if q < 5.0 else 5.5
-		var t := clampf((q - start) / 2.0, 0.0, 1.0)
-		if t > 0.0 and t < 1.0:
-			p.rotation.y = TAU * smoothstep(0.0, 1.0, t)
+		var move: String = STEPS[part]
+		if part == 2 or part == 6: # a full turn, one after the other, then all together
+			var start: float = i + 1.0 if q < 5.0 else 5.5
+			var t := clampf((q - start) / 2.0, 0.0, 1.0)
+			if t > 0.0 and t < 1.0:
+				p.rotation.y = TAU * smoothstep(0.0, 1.0, t)
+				move = "Spin steps"
+		p.act(move, 1.0, 0.25)
+		p.in_time(beat / Dance.TEMPO)
 	_move_hands(p, [null, null] if bowing or speed > 0.0 else _arms(p, i, q), dt)
 	p.animate(dt, speed)
 
@@ -141,16 +139,11 @@ func _arms(p: Node3D, i: int, q: float) -> Array:
 	var up := func(x: float) -> Vector3: return Vector3(x, h * 1.16, 0.15)
 	var out := func(x: float) -> Vector3: return Vector3(x, h * 0.83, 0.2)
 	match part:
-		1: # up and out, passed along the line
-			var high := fposmod(q - i * 0.5, 4.0) < 2.0
+		2: # arms up and out, passed along the line, and open for the turn
+			var high := q < 5.0 and fposmod(q - i * 0.5, 4.0) < 2.0
 			return [up.call(0.75) if high else out.call(1.2), up.call(-0.75) if high else out.call(-1.2)]
-		2, 6: # arms open for the turn
-			return [out.call(1.2), out.call(-1.2)]
 		4: # hands on the waist for the kick line
 			return [Vector3(0.42, h * 0.6, 0.12), Vector3(-0.42, h * 0.6, 0.12)]
-		5: # both arms sway overhead
-			var x := 0.6 * sin(beat * PI / 2.0)
-			return [up.call(0.35 + x), up.call(-0.35 + x)]
 		7:
 			return [up.call(0.8), up.call(-0.8)]
 	return [null, null]

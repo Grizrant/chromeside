@@ -69,6 +69,8 @@ func _run() -> void:
 			DirAccess.make_dir_recursive_absolute(out)
 		elif a.begins_with("q="):
 			quality = int(a.substr(2))
+		elif a == "mine": # the loft as its owner sees it
+			pass
 		else:
 			pick = a.split(",")
 	await wait(4)
@@ -135,7 +137,7 @@ func _run() -> void:
 			int(1000.0 * main.get_process_delta_time())])
 	OS.kill(OS.get_process_id()) # quitting normally is very slow on software Vulkan
 
-## Room, optionally with how far in and where to look: in-club:yaw:depth
+## Room, optionally with how far in and where to look: in-club:yaw:depth:to the right
 func _inside(n: String) -> void:
 	var a := n.split(":")
 	var id := a[0]
@@ -145,6 +147,7 @@ func _inside(n: String) -> void:
 				id = d
 				break
 	main.st.s.min = 22 * 60.0
+	main.st.s.loft = "mine" in OS.get_cmdline_user_args()
 	main.enter_room(id)
 	main.dist = 7.5
 	main.pitch = 0.22
@@ -152,4 +155,5 @@ func _inside(n: String) -> void:
 		main.yaw = float(a[1])
 	if a.size() > 2:
 		main.player.position.z -= float(a[2])
+		main.player.position.x += float(a[3]) if a.size() > 3 else 0.0
 		main._focus = main.player.position

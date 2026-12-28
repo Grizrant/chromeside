@@ -74,6 +74,8 @@ The screenshot path `/tmp/shots` is set at the top of `tests/tour.gd`; change it
 
     godot --headless --path . --script res://tests/walk.gd    # every venue and contact reachable, no place to get stuck
     godot --headless --fixed-fps 30 --path . --script res://tests/steps.gd    # feet stay put, and glasses reach the lips
+    godot --headless --path . --script res://tests/dance.gd                 # every dance: no sliding feet, no jumps
+    godot --headless --fixed-fps 60 --path . res://tests/controls.tscn     # real key presses: turning, walking, the camera; -- film=DIR saves pictures
     godot --headless --path . --script res://tests/tips.gd    # stat tooltips agree with the rules
     godot --headless --path . --script res://tests/saves.gd   # round trip, damaged file, old save (prints two expected JSON errors)
     godot --headless --fixed-fps 20 --path . res://tests/scenes.tscn   # acts out every scene: menu hidden, hands meet, nobody stuck. Pictures: see its first lines

@@ -129,6 +129,7 @@ func _run() -> void:
 		await stand(main.city.free_spot(Vector3(x, 0, 98)))
 		check(main.district != "K", "the slums begin too early")
 		main.yaw = PI
+		main.player.rotation.y = 0.0
 		var w := InputEventKey.new()
 		w.keycode = KEY_W
 		w.physical_keycode = KEY_W

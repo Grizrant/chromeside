@@ -17,9 +17,9 @@ const ABOUT := {
 const NPCS := [
 	{"id": "jinx", "does": "Look around", "n": "Jinx", "role": "noodle cook", "j": "e08a1f", "h": "d92b77", "x": -76, "z": -108, "perk": "Noodles cost half.", "lines": ["Real pork? In this economy? Sit down.", "My broth is older than your implants.", "You look thin. Eat something, then talk."]},
 	{"id": "dex", "does": "Phone call", "n": "Dex", "role": "courier", "j": "b83a28", "h": "1f9a90", "x": 76, "z": 132, "perk": "Deliveries pay 30% more.", "lines": ["Never take the north road in the rain.", "Fastest legs in the sector. Ask anyone.", "I once delivered a live eel. Do not ask."]},
-	{"id": "mara", "does": "Texting", "n": "Mara", "role": "ripperdoc", "j": "5a3fc4", "h": "d8d4f0", "x": 48, "z": -28, "perk": "Cyberware is 25% off.", "lines": ["Chrome is easy. Keeping yourself is the trick.", "Hold still. Old habit, sorry.", "I fix people. Some of them even pay."]},
+	{"id": "mara", "does": "Texting", "n": "Mara", "role": "ripperdoc", "j": "5a3fc4", "h": "b01a16", "x": 48, "z": -28, "perk": "Cyberware is 25% off.", "lines": ["Chrome is easy. Keeping yourself is the trick.", "Hold still. Old habit, sorry.", "I fix people. Some of them even pay."]},
 	{"id": "kaz", "does": "Texting", "n": "Kaz", "role": "netrunner", "j": "1c8a4a", "h": "3fd070", "x": -76, "z": 134, "perk": "One free mistake on each netrun.", "lines": ["Corp firewalls hum. You can hear it.", "Trust the pattern, not your gut.", "I have not seen daylight since Tuesday."]},
-	{"id": "vee", "does": "Dance (groove)", "n": "Vee", "role": "singer", "j": "a01f68", "h": "e0a030", "x": -125, "z": 52, "perk": "Afterglow drinks are free.", "lines": ["I wrote a song about rent. It is very sad.", "Come to the late set. It is better.", "This city eats quiet people. Be loud."]},
+	{"id": "vee", "does": "Groove", "n": "Vee", "role": "singer", "j": "a01f68", "h": "e0a030", "x": -125, "z": 52, "perk": "Afterglow drinks are free.", "lines": ["I wrote a song about rent. It is very sad.", "Come to the late set. It is better.", "This city eats quiet people. Be loud."]},
 	{"id": "bruno", "d": "R", "does": "Look around", "n": "Bruno", "role": "doorman", "j": "6a1430", "h": "17131a", "x": -106, "z": 10, "perk": "Bars, lounges, karaoke and hotels cost half.", "hang": "You walk the red arches, and nobody makes either of you queue.", "lines": ["I do not throw people out. I help them leave.", "You are on the list. I just wrote it.", "Everyone is polite to a door that can talk."]},
 	{"id": "nan", "d": "K", "does": "Look around", "n": "Nan", "role": "soup cook", "j": "b06a24", "h": "d8d4d0", "x": -160, "z": 122, "perk": "Soup in the slums is a full meal.", "hang": "You peel turnips on an upturned crate and hear who married whom.", "lines": ["You are thin. Do not argue, sit.", "I had a flat with a lift once. The lift was the best part.", "They cut the water, so we learned to catch rain."]},
 	{"id": "sora", "d": "L", "does": "Look around", "n": "Sora", "role": "shrine keeper", "j": "c8641e", "h": "1a1618", "x": -168, "z": -70, "perk": "Candles and incense are free and calm you twice as much.", "hang": "You relight the candles that the rain put out, all four hundred.", "lines": ["It served noodles for forty years. I have managed three.", "People pray for money. The Machine only ever took coins.", "Listen. Under the rain. It is still humming."]},
@@ -85,7 +85,8 @@ func room(key: String) -> Dictionary:
 				_act("Tip the dancers", "Social", 10, 5, {"social": 8, "fun": 3}, "A bow, just for you. The band plays you back to your table.")]}
 		"hotel":
 			return {"title": "Hotel by the hour", "text": "Themed rooms, clean sheets. The clerk never looks up.", "acts": [
-				_act("Rent a quiet room for 3 hours", "Sleep, a shower and no questions", int(38 * half), 180, {"energy": 38, "clean": 30}, "You had the Deep Sea room. The ceiling had whales on it.", "", true)]}
+				_act("Rent a quiet room for 3 hours", "Sleep, a shower and no questions", int(38 * half), 180, {"energy": 38, "clean": 30}, "You had the Deep Sea room. The ceiling had whales on it.", "", true),
+				_till_morning("Rent the room till morning", "rent", 11.0 * half, 12.5, 0.0, 30.0, "The whales swam until seven. Then the lights came on.")]}
 		"karaoke":
 			return {"title": "Karaoke", "text": "Six songs in the machine. Five are about rain.", "acts": [
 				_act("Sing with strangers", "Social and fun", int(16 * half), 50, {"social": 16, "fun": 12}, "You were terrible. They want an encore.")]}
@@ -97,7 +98,8 @@ func room(key: String) -> Dictionary:
 				_act("Have a drink", "Social and fun", int(15 * half), 45, {"social": 14, "fun": 9}, "The stranger beside you has a theory about the rain.")]}
 		"capsules":
 			return {"title": "Capsule hotel", "text": "One metre by two, and a curtain.", "acts": [
-				_act("Sleep 3 hours", "Some energy", 22, 180, {"energy": 34}, "Someone snored in stereo.", "", true)]}
+				_act("Sleep 3 hours", "Some energy", 22, 180, {"energy": 34}, "Someone snored in stereo.", "", true),
+				_till_morning("Sleep till morning", "rent", 6.0, 11.25, 0.0, 0.0, "Seven o'clock. All the pods hiss open at once.")]}
 		"arcade":
 			return {"title": "Arcade", "text": "Forty cabinets, thirty-one of them working.", "acts": [
 				_act("Play for a while", "Fun", 10, 45, {"fun": 20}, "New high score. The old one was also yours.")]}
@@ -227,6 +229,19 @@ func _act(label: String, info: String, cost: int, mins: float, fx: Dictionary, m
 	var l := label + ("  ·  %d¢" % cost if cost else "")
 	return _a(l, info, _do.bind(cost, mins, fx, msg, sleeping), why if why else _need(cost))
 
+## A night that ends at 7:00, however late it starts. Rest and mood grow with the hours; `price` is for one hour.
+func _till_morning(label: String, scene: String, price: float, energy: float, fun: float, clean: float, msg: String, why := "") -> Dictionary:
+	var mins := st.till_morning()
+	var hours := mins / 60.0
+	var fx := {"energy": energy * hours, "fun": minf(fun, fun * hours / 8.0), "clean": clean}
+	if hours > 13.0:
+		why = why if why else "From 18:00 on, to wake up at 7:00"
+	elif hours < 0.5:
+		why = why if why else "It is morning"
+	var long := "%d h" % int(hours) + (" %d min" % int(fmod(mins, 60.0)) if int(fmod(mins, 60.0)) else "")
+	var a := _act(label, "%s, up at 7:00. Energy +%d" % [long, mini(int(fx.energy), 100)], ceili(price * hours), mins, fx, msg, why, true)
+	return a.merged({"scene": [scene, str(int(mins))]})
+
 func _do(cost: int, mins: float, fx: Dictionary, msg: String, sleeping: bool) -> String:
 	st.s.cr -= cost
 	st.pass_time(mins, sleeping)
@@ -240,6 +255,7 @@ func _home() -> Dictionary:
 	if st.s.debt > 0:
 		acts.append(_a("Pay rent  ·  %d¢" % int(st.s.debt), "Keeps the door unlocked", _pay_rent, _need(int(st.s.debt))))
 	acts.append(_act("Sleep 8 hours", "Restores energy", 0, 480, {"energy": 90}, "You wake to rain on the window.", locked, true))
+	acts.append(_till_morning("Sleep till morning", "sleep", 0.0, 11.25, 0.0, 0.0, "Seven o'clock. The city never stopped, but you did.", locked))
 	acts.append(_act("Power nap, 2 hours", "Some energy", 0, 120, {"energy": 25}, "Better.", locked, true))
 	acts.append(_act("Vapor shower", "Restores hygiene", 0, 30, {"clean": 80}, "Fresh. Smells faintly of ozone.", locked))
 	acts.append(_act("Eat nutrient paste", "Cheap, joyless", 8, 20, {"food": 30, "fun": -6}, "It is technically food.", locked))
@@ -507,6 +523,7 @@ func _loft() -> Dictionary:
 	if st.s.loft:
 		return {"title": "Skyline Loft", "text": "Your place above the smog. No rent, ever.", "acts": [
 			_act("Sleep in a real bed", "Restores everything that matters", 0, 480, {"energy": 100, "fun": 20}, "You slept without earplugs.", "", true),
+			_till_morning("Sleep till morning", "sleep", 0.0, 12.5, 20.0, 0.0, "The sun comes up behind the smog, and for a minute it is almost gold."),
 			_act("Rain shower", "Hygiene and mood", 0, 30, {"clean": 100, "fun": 8}, "Luxury."),
 			_act("Order dinner", "Full meal", 30, 30, {"food": 90, "fun": 10}, "Delivered by drone."),
 			_act("Watch the skyline", "Fun", 0, 60, {"fun": 30}, "From up here the city looks kind.")]}

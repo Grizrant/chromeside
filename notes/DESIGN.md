@@ -157,6 +157,21 @@ Both sit at a table. The first round is 24¢, 38¢ or 46¢ for two (half with Br
 13 tops and 12 bottoms, six of them skirts, for both looks. Any top goes with any bottom, each with its own colour. All free.
 Eight whole outfits on the title screen and in the wardrobe. Skirts come with tights. Four more passers-by, 16 in all.
 
+## Dancing (build 19)
+Nine moves, made in `scripts/dance.gd` for each body the first time they are needed: groove, step touch, hands up, twist, point and roll,
+grapevine, kicks, a slow sway for two and quick steps for turning round. Feet that stand do not slide. Everybody follows one clock on
+the club music (`Dance.Beat`, `main.clock`), and a move lasts 8 beats.
+
+- Club floor: three pairs face to face who dance the same, one alone, and the DJ. Each pair has its own order, and now and then they spin.
+- Dance minigame: the panel stands on the right and the player dances on the floor beside it. Hits bring on a new move for that arrow, a
+  miss drops back to the groove. The notes land on the beat.
+- Evenings out: dancing face to face, a turn under the arm, then hands up with a friend, or a slow sway hand in hand with a partner.
+- Velvet Circuit: point and roll, step touch, turns one after another, changing places, a kick line, a grapevine, turns together, a bow.
+
+## The controls (build 19)
+A and D (or left and right) turn the player, W and S walk ahead and back, slower backwards. The camera comes round behind while they walk
+or turn. Looking around with the mouse holds it off until the next step. A gamepad's left stick still walks where it points on the screen.
+
 ## How people move (build 14)
 `scripts/character.gd` lays these over the clips, for everybody within 22 m of the camera:
 
@@ -217,6 +232,14 @@ Table: `RUNS` in `venues.gd`.
 33 pairs, one machine for food and one for drinks: a pair to the right of every venue's entrance and three more by the doors of each
 district, as far from the others as they fit. Prices and effects are in `vending` in `venues.gd`: 3¢ to 16¢, five minutes, always a little
 worse value than noodles, a proper drink or sleep. What you buy is eaten on the spot (`_vend` in `scenes.gd`). Blue squares on the maps.
+
+## Sleep till morning (build 19)
+Next to the fixed hours in every bed (home, loft, sleep pods, hotel), from 18:00 to 6:30: `_till_morning` in `venues.gd`, up at
+`State.MORNING`, 7:00. Rest grows with the hours at the rate of the normal sleep in that bed. Pods take 6¢ an hour, the hotel 11¢.
+
+## The Skyline Loft (build 19)
+36 by 30 metres, three times the floor of before: living room with a fire, bedroom behind slats, bath, dressing corner, kitchen with an
+island, a table for eight, a pool with a tree, and a pool table. `_loft` and the `_loft_` functions after it in `interior.gd`.
 
 ## The Last Order (build 15)
 A job as leader of the people who believe in the Last Machine, the noodle robot. The hall is in the Lantern Quarter, across the road from

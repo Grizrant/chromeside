@@ -372,10 +372,17 @@ func _build_title() -> void:
 	title_screen.add_child(v)
 	v.position = Vector2(90, 60)
 	v.custom_minimum_size = Vector2(440, 0)
-	var head := _label("CHROMESIDE", 92, Color("f2efff"), v, bold)
-	head.add_theme_color_override("font_shadow_color", PINK)
-	head.add_theme_constant_override("shadow_offset_x", 5)
-	head.add_theme_constant_override("shadow_offset_y", 0)
+	var head := Control.new() # the letters line up with the text below, the glow around them may stick out
+	head.custom_minimum_size = Vector2(640, 89)
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(head)
+	var logo := TextureRect.new()
+	logo.texture = preload("res://assets/brand/title.png") # drawn at twice this size, for large screens
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_child(logo)
+	logo.position = Vector2(-28, -20)
+	logo.size = Vector2(696, 129)
 	var intro := _label("Lumina Nova charges rent every third day. Eat, sleep, hustle, make friends, and buy your way up to the Skyline Loft.", 17, Color("ece9ff"), v)
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_label("Your handle", 14, DIM, v)
@@ -517,8 +524,8 @@ func show_game(g) -> void:
 	builder = Callable()
 	_clear()
 	main.scenes.part(false)
-	_center.anchor_left = 0.0
-	veil.color.a = 0.55
+	_center.anchor_left = 0.5 if g.aside else 0.0
+	veil.color.a = 0.1 if g.aside else 0.55
 	veil.visible = true
 	toast_panel.visible = false
 	game = g
@@ -559,7 +566,7 @@ func _settings() -> Dictionary:
 	acts.append({"label": "Sound on or off  [M]", "info": "", "why": "", "run": func(): main.audio.toggle_mute()})
 	acts.append({"label": "Save and return to title", "info": "", "why": "", "run": func(): main.to_title()})
 	acts.append({"label": "Save and quit the game", "info": "", "why": "", "run": func(): main.quit_game()})
-	return {"title": "Settings", "text": "WASD or arrows to move, Shift to sprint. Drag with the mouse to look, scroll to zoom. E to interact, N for the city map. Gamepad: left stick move, right stick look, A interact, B back. Rest the mouse on a meter or skill to see what it does. Time stops while a menu is open.", "acts": acts}
+	return {"title": "Settings", "text": "W and S to walk forward and back, A and D to turn, or the arrow keys. Shift to sprint. The camera follows; drag with the mouse to look around, scroll to zoom. E to interact, N for the city map. Gamepad: left stick move, right stick look, A interact, B back. Rest the mouse on a meter or skill to see what it does. Time stops while a menu is open.", "acts": acts}
 
 ## Hides the menu and the meters while people act something out.
 func scene_mode(on: bool) -> void:

@@ -31,7 +31,7 @@
   "outfitPattern": "solid",
   "outfitTint": "#f2f2f2",
   "shoes": "sneakers",
-  "breastSize": 0.76,
+  "breastSize": 1.0,
   "breastFirmness": 0.6,
   "modifiers": {
    "breast/breast-point": -1,

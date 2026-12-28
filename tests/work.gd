@@ -25,6 +25,7 @@ func _run() -> void:
 	await _parcels()
 	await _runs()
 	await _machines()
+	_nights()
 	await _cult()
 	await _old()
 	await _moved()
@@ -215,6 +216,33 @@ func _machines() -> void:
 			check(int(main.st.s.cr) < 100, a.label + " costs nothing")
 			check(main.st.s["food" if kind == "food" else ("fun" if "soda" in a.label else "energy")] > 41.0, a.label + " does nothing")
 			check(a.has("scene"), a.label + " has no scene")
+
+## Sleeping till morning ends at 7:00 from any evening or night, and longer nights rest more.
+func _nights() -> void:
+	main.st.s.loft = true
+	for key in ["home", "loft", "capsules", "hotel"]:
+		var rest := []
+		for start in [18.0, 20.5, 22.0, 23.99, 0.0, 2.25, 5.0, 6.5]:
+			fresh()
+			main.st.s.debt = 0
+			main.st.s.energy = 0.0
+			main.st.s.min = start * 60.0
+			var day: int = main.st.s.day
+			var night: Array = main.venues.station(key, []).acts.filter(func(a): return "till morning" in a.label)
+			check(night.size() == 1 and night[0].why == "" and night[0].has("scene"), "%s at %s: no night on offer" % [key, start])
+			night[0].run.call()
+			check(absf(main.st.s.min - 420.0) < 0.01, "%s at %s: up at %.1f" % [key, start, main.st.s.min / 60.0])
+			check(int(main.st.s.day) == day + (1 if start > 12.0 else 0), "%s at %s: wrong day" % [key, start])
+			check(rest.is_empty() or main.st.s.energy <= rest[-1], "%s at %s: a shorter night rests more" % [key, start])
+			rest.append(snappedf(main.st.s.energy, 0.1))
+			if start == 22.0:
+				print("  %s, 22:00: %s, %s" % [key, night[0].label, night[0].info])
+		check(rest[0] == 100.0 and rest[-1] < 10.0, "%s: %s" % [key, rest])
+		for start in [7.0, 12.0, 17.5]:
+			main.st.s.min = start * 60.0
+			check(main.venues.station(key, []).acts.any(func(a): return "till morning" in a.label and a.why != ""), "%s at %s: a night by day" % [key, start])
+	main.st.s.loft = false
+	fresh()
 
 func _cult() -> void:
 	var st = main.st

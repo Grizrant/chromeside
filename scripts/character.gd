@@ -3,6 +3,7 @@ extends Node3D
 
 const M := preload("res://scripts/mesh_lib.gd")
 const Gait := preload("res://scripts/gait.gd")
+const Dance := preload("res://scripts/dance.gd")
 const DIR := "res://assets/characters/"
 const CROWD := ["crowd_a", "crowd_b", "crowd_c", "crowd_d", "crowd_e", "crowd_f", "crowd_g", "crowd_h", "crowd_i", "crowd_j", "crowd_k", "crowd_l",
 	"crowd_m", "crowd_n", "crowd_o", "crowd_p"]
@@ -274,9 +275,9 @@ func _lands(clip: String) -> float:
 		return WALK_LAND
 	return 0.0 if clip in ["Jog", "Stride", "Sprint"] else -1.0
 
-func _move(bodies: float) -> void:
+func _move(bodies: float, back := false) -> void:
 	if bodies < 1.3:
-		_play("Walk", clampf(bodies / WALK_PACE, 0.6, 1.6))
+		_play("Walk", clampf(bodies / WALK_PACE, 0.6, 1.6) * (-1.0 if back else 1.0))
 	elif _runner:
 		for g in GAITS:
 			if bodies < g[2]:
@@ -285,8 +286,10 @@ func _move(bodies: float) -> void:
 	else:
 		_play("Run", clampf(bodies / RUN_PACE, 0.7, 2.6))
 
-## speed is the ground speed in m/s; 0 means idle.
+## speed is the ground speed in m/s; 0 means idle, below 0 is walking backwards.
 func animate(dt: float, speed: float, talking := false) -> void:
+	var back := speed < 0.0
+	speed = absf(speed)
 	stepped = false
 	# distant people update less often, and people out of range not at all
 	_owed += dt
@@ -306,7 +309,7 @@ func animate(dt: float, speed: float, talking := false) -> void:
 		_owed = 0.0
 		return
 	if speed >= 0.1:
-		_move(speed / _height)
+		_move(speed / _height, back)
 	elif _doing:
 		_play(_doing, _pace, _ease)
 		if doing() in ONCE and _anim.current_animation == "":
@@ -446,6 +449,14 @@ func in_time(at: float) -> void:
 	if long > 0.0 and absf(wrapf(fposmod(at, long) - _anim.current_animation_position, -long * 0.5, long * 0.5)) > 0.06:
 		_anim.seek(fposmod(at, long))
 
+## Dances to the music, called for every frame: a new move from the list every 8 beats. Two dancers face to face go the same way
+## when one of them is half a move ahead.
+func dance(beat: float, moves: Array, ahead := 0.0) -> void:
+	var move: String = moves[posmod(floori(beat / 8.0), moves.size())]
+	if doing() != move:
+		act(move, 1.0, 0.45)
+	in_time((beat + ahead) / Dance.TEMPO)
+
 ## Ends a clip, unless something else has started since.
 func stop(clip: String) -> void:
 	if doing() == clip:
@@ -482,6 +493,9 @@ func drop() -> Vector3:
 ## Fits a shared clip to this body: the hips move in proportion, and bones the clip leaves out stand at rest,
 ## so that nothing is left over from the clip before.
 func _learn(clip: String) -> void:
+	if Dance.MOVES.has(clip):
+		_anim.get_animation_library("").add_animation(clip, Dance.build(_skeleton, _anim.get_animation("Idle"), clip))
+		return
 	var thumb := _skeleton.get_bone_rest(_skeleton.find_bone("LeftHandThumb2")).basis.get_rotation_quaternion()
 	var kind := 1 if thumb.y > 0.35 else 0
 	var a: Animation = (MOVES if MOVES[0].has_animation(clip) else SHOW)[kind].get_animation(clip).duplicate(true)
@@ -880,6 +894,8 @@ const PLANTED := ["Idle", "Talk with gestures", "Talk", "Wave", "Point", "Thumbs
 const STEP := 0.3 # seconds
 var _feet := {}
 var _stepping := ""
+var _pivot := 0.0 # how fast they turn, in radians a second
+var _stood := 0.0
 
 ## Feet stay where they are while somebody turns, shifts or comes to a stop, and follow in steps instead of sliding.
 func _stand(dt: float, speed: float, close: bool) -> void:
@@ -888,11 +904,18 @@ func _stand(dt: float, speed: float, close: bool) -> void:
 		_feet.clear()
 		return
 	var scale_ := _skeleton.global_basis.get_scale().x
+	# somebody who keeps turning steps quicker, and puts the foot where they will face
+	if dt > 0.0:
+		_pivot = lerpf(_pivot, clampf(angle_difference(_stood, global_rotation.y) / dt, -4.0, 4.0), 1.0 - exp(-dt * 14.0))
+	_stood = global_rotation.y
+	var ahead := _pivot * 0.13 if speed < 0.1 else 0.0
+	var pace := lerpf(STEP, 0.19, minf(1.0, absf(ahead) / 0.35))
 	var worst := ""
 	var most := 0.17
 	for side in ["Left", "Right"]:
 		var clip: Vector3 = _skeleton.global_transform * _skeleton.get_bone_global_pose(_skeleton.find_bone(side + "Foot")).origin
-		var yaw := global_rotation.y
+		var yaw := global_rotation.y + ahead
+		clip = global_position + (clip - global_position).rotated(Vector3.UP, ahead)
 		if not _feet.has(side):
 			_feet[side] = {"at": clip, "yaw": yaw, "t": 1.0, "from": clip, "turn": yaw, "w": 0.0}
 		var f: Dictionary = _feet[side]
@@ -909,7 +932,7 @@ func _stand(dt: float, speed: float, close: bool) -> void:
 			continue
 		f.w = 1.0
 		if f.t < 1.0:
-			f.t = minf(1.0, f.t + dt / STEP)
+			f.t = minf(1.0, f.t + dt / pace)
 			var k := smoothstep(0.0, 1.0, f.t)
 			f.at = f.from.lerp(clip, k)
 			f.yaw = lerp_angle(f.turn, yaw, k)

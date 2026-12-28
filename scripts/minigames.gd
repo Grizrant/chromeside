@@ -9,6 +9,7 @@ class Game extends VBoxContainer:
 	var how := ""
 	var back := ""
 	var over := false
+	var aside := false # the panel leaves the left half free
 	var status: Label
 
 	func _init(m) -> void:
@@ -571,8 +572,16 @@ class Floor extends Control:
 				draw_string(font, c + Vector2(-16, 11), ARROWS[n.l], HORIZONTAL_ALIGNMENT_CENTER, 32, 30, Color("0b0a1a"))
 
 
+## The player dances along on the floor behind the panel; every arrow has its own move.
 class Dance extends Game:
+	const MOVES := ["Step touch", "Twist", "Hands up", "Point and roll"]
+	var move := "Groove"
 	var floor_view: Floor
+
+	func _init(m) -> void:
+		super(m)
+		aside = true
+
 	var hits := 0
 	var combo := 0
 	var best := 0
@@ -585,8 +594,10 @@ class Dance extends Game:
 		st.add_need("clean", -10)
 		floor_view = Floor.new()
 		floor_view.custom_minimum_size = Vector2(0, 340)
+		# the notes land on the beat of the music
+		var first: float = 2.0 + (ceilf(main.clock.beat) - main.clock.beat) * 0.5
 		for i in 28:
-			floor_view.notes.append({"l": randi() % 4, "t": 2.0 + i * 0.5, "s": 0})
+			floor_view.notes.append({"l": randi() % 4, "t": first + i * 0.5, "s": 0})
 		add_child(floor_view)
 		var g := grid(4)
 		for l in 4:
@@ -616,6 +627,8 @@ class Dance extends Game:
 				hits += 1
 				combo += 1
 				best = maxi(best, combo)
+				if combo % 4 == 1: # not a new move for every note
+					move = MOVES[l]
 				main.audio.beep([262, 330, 392, 494][l], 0.18)
 				return
 		combo = 0
@@ -630,6 +643,7 @@ class Dance extends Game:
 			if n.s == 0 and floor_view.time - n.t > 0.2:
 				n.s = 2
 				combo = 0
+				move = "Groove"
 		status.text = "Hits %d · combo %d" % [hits, combo]
 		floor_view.queue_redraw()
 		if floor_view.time > floor_view.notes[-1].t + 0.6:

@@ -236,6 +236,7 @@ func _cut_home() -> void:
 
 func _ready_up() -> void:
 	main.st.s.cr = 9000
+	main.st.s.min = 22 * 60.0 # beds are let till morning from the evening on
 	for k in ["energy", "food", "fun", "social", "clean"]:
 		main.st.s[k] = 90.0
 	main.st.s.talked = {}

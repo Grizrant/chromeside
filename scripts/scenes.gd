@@ -9,6 +9,7 @@ const Romance := preload("res://scripts/romance.gd")
 const Vending := preload("res://scripts/vending.gd")
 const Talk := preload("res://scripts/smalltalk.gd")
 const Gifts := preload("res://scripts/gifts.gd")
+const Dance := preload("res://scripts/dance.gd")
 
 ## Which scene goes with a menu entry, by how its label starts, and what is handed over in it.
 const FOR := {
@@ -16,7 +17,7 @@ const FOR := {
 	"Hot snack": ["meal", "snack"], "Canned coffee": ["drink", "can"], "Browse and haggle": ["haggle"],
 	"Stim patch": ["buy", "packet"], "Cleansing wipes": ["buy", "packet"], "Have a drink": ["drink", "glass"],
 	"Sleep 8 hours": ["sleep", "480"], "Power nap": ["sleep", "120"], "Sleep in a real bed": ["sleep", "480"],
-	"Sleep 3 hours": ["rent", "180"], "Share a pot of tea": ["tea", "cup"], "Sit in the clean air": ["ask"],
+	"Sleep 3 hours": ["rent", "180"], "Sleep till morning": ["sleep", "480"], "Rent the room till morning": ["rent", "480"], "Share a pot of tea": ["tea", "cup"], "Sit in the clean air": ["ask"],
 	"Lend a hand": ["work"], "Shift crates": ["crates"], "Eat a real tomato": ["meal", "tomato"],
 	"Light incense": ["incense"], "Work the room": ["mingle"], "Take a night course": ["ask"],
 	"Order a cocktail": ["drink", "glass"], "Rent a quiet room": ["rent", "180"], "Sing with strangers": ["mingle"], "Share a pot of soup": ["tea", "cup"],
@@ -812,6 +813,10 @@ func _hand_over(door: Vector3, step: Vector3, left: float) -> void:
 	await _fade(1.0)
 	_say("", "")
 	_client.visible = false
+	me.face(null)
+	me.watch(null)
+	me.rotation.y = atan2(out.x, out.z) # ready to walk on, with the door behind
+	main.yaw = me.rotation.y + PI
 	_side = Vector3.ZERO
 	_mix = 0.0
 	_last = []
@@ -1042,9 +1047,7 @@ func _mingle(_thing_: String, line: String) -> void:
 	main.player.act("Laugh")
 	other.act("Laugh")
 	await _for(1.3)
-	main.player.act("Dance (groove)")
-	other.act("Dance (groove)")
-	await _for(2.4)
+	await _both(7.0, "Groove", 1.0)
 
 func _deal(thing: String, _line: String) -> void:
 	await _shake()
@@ -1721,24 +1724,117 @@ func _round(_thing_: String, line: String) -> void:
 		other.act("Laugh")
 	await _for(1.2)
 
+## Both dance the same for some beats, face to face. ahead: how many beats the other one is ahead, so that they go the same way.
+func _both(beats: float, move: String, ahead: float, holding := false) -> void:
+	var me: Node3D = main.player
+	var left := beats
+	while left > 0.0 and not _skip and is_instance_valid(other):
+		me.dance(main.clock.beat, [move])
+		other.dance(main.clock.beat, [move], ahead)
+		if holding: # hand in hand, a little up and down with the steps
+			var gap: float = me.global_position.distance_to(other.global_position)
+			var over := sin(PI * 0.5 * (main.clock.beat + 0.3))
+			for side in ["Left", "Right"]:
+				var s := 1.0 if side == "Left" else -1.0
+				var at: Vector3 = me.to_global(Vector3(0.44 * s + 0.1 * over, 1.62 + 0.07 * over * s, gap * 0.5))
+				me.reach(me.to_local(at), side)
+				other.reach(other.to_local(at), "Right" if side == "Left" else "Left")
+		left -= (await _tick) * Dance.TEMPO
+	if holding:
+		_let_go()
+
+## The nearest place with room for two to dance.
+func _dance_floor(near: Vector3) -> Vector3:
+	if main.room:
+		for ring in 9:
+			for k in 12:
+				var at := near + Vector3(sin(TAU * k / 12), 0, cos(TAU * k / 12)) * ring * 0.4
+				if not main.room.blocked(at, 1.9):
+					return at
+	return near
+
+## The way from which nothing stands in front of somebody at this place, not even a table.
+func _open_side(at: Vector3) -> Vector3:
+	var best := Vector3.BACK
+	var most := -INF
+	for k in 16:
+		var way := Vector3(sin(TAU * k / 16), 0, cos(TAU * k / 16))
+		var free: float = minf(main.clear_view(at + Vector3(0, 2.0, 0), way, 5.4), 5.4)
+		if main.room:
+			for step in range(4, 20):
+				if main.room.blocked(at + way * step * 0.25, 0.7):
+					free -= 0.4
+		if free > most:
+			most = free
+			best = way
+	return best
+
+## The other one turns once under the player's arm.
+func _twirl(beats: float) -> void:
+	var me: Node3D = main.player
+	if not is_instance_valid(other):
+		return
+	other.face(null)
+	var from: float = other.rotation.y
+	var t := 0.0
+	var middle: Vector3 = (me.global_position + other.global_position) * 0.5
+	var apart: Vector3 = (other.global_position - me.global_position) * 0.5
+	while t < beats and not _skip and is_instance_valid(other):
+		var turn := smoothstep(0.8, beats - 0.6, t)
+		var raised := smoothstep(0.0, 0.9, t) * (1.0 - smoothstep(beats - 0.6, beats, t))
+		other.rotation.y = from + TAU * turn
+		var gap := apart.normalized() * lerpf(apart.length(), 0.56, smoothstep(0.0, 1.0, t)) # closer
+		me.global_position = middle - gap
+		other.global_position = middle + gap
+		me.dance(main.clock.beat, ["Groove"])
+		other.dance(main.clock.beat, ["Spin steps" if turn > 0.0 and turn < 1.0 else "Groove"], 1.0)
+		var high: Vector3 = other.global_position + Vector3(0, other.height() * 1.05, 0) - apart.normalized() * 0.42
+		var low: Vector3 = me.to_global(Vector3(-0.4, 1.7, me.global_position.distance_to(other.global_position) * 0.5))
+		var at := low.lerp(high, raised)
+		me.reach(me.to_local(at), "Right")
+		other.reach(other.to_local(at), "Left")
+		t += (await _tick) * Dance.TEMPO
+	if is_instance_valid(other):
+		other.rotation.y = from
+		other.face(me.global_position)
+	_let_go()
+
 func _dance(_thing_: String, _line: String) -> void:
 	await _fade(1.0)
 	if not is_instance_valid(other):
 		return
 	_get_up()
+	# close enough to take each other's hands
+	var middle: Vector3 = (main.player.global_position + other.global_position) * 0.5
+	middle = _dance_floor(middle)
+	var from := _open_side(middle)
+	var way := Vector3.UP.cross(from) # seen from the side
+	main.player.global_position = middle - way * 0.68
+	other.global_position = middle + way * 0.68
 	main.player.face(other.global_position)
 	other.face(main.player.global_position)
 	_shot = []
-	_side = Vector3.ZERO
+	_side = (from + Vector3(0, 0.16, 0)).normalized()
 	_cut = true
-	main.player.act("Dance (groove)")
-	other.act("Dance (party bounce)")
-	await _for(0.3)
-	await _fade(0.0)
-	await _for(4.2)
+	_zoom = 1.05
+	_fade(0.0)
+	await _both(6.0, "Groove", 1.0)
+	await _both(8.0, "Step touch", 2.0)
+	await _twirl(4.0)
+	if main.st.partner() == who.get("id", "-"):
+		_hearts(4)
+		await _both(10.0, "Slow sway", 2.0, true)
+	else:
+		await _both(8.0, "Hands up", 2.0)
+	if is_instance_valid(other):
+		main.player.act("Laugh")
+		other.act("Laugh")
+	await _for(0.8)
 	await _fade(1.0)
+	_zoom = 1.0
 	if not is_instance_valid(other):
 		return
+	_let_go()
 	_sit_down()
 	_shot = stage.cam
 	_cut = true
