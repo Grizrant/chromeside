@@ -9,6 +9,7 @@ const FLOOR := preload("res://shaders/wire_floor.gdshader")
 const LINE := preload("res://shaders/wire_line.gdshader")
 const RAIN := preload("res://shaders/wire_rain.gdshader")
 const BEAM := preload("res://shaders/wire_beam.gdshader")
+const WALL := preload("res://shaders/wire_wall.gdshader")
 const HOLO := preload("res://shaders/hologram.gdshader")
 
 const TRACE := 110.0 # seconds until they find you
@@ -26,6 +27,7 @@ var over := false
 var nodes := {} # id -> {pos, gem, beam, ring, label}
 var watchers: Array = [] # {node, path, along, way, wait}
 var wires: Array = [] # {ends, path, mat}
+var zones := {} # id -> {rect, wall, label, gates}: the parts behind a firewall, around the middle
 var _walls: ShaderMaterial
 var _ground: ShaderMaterial
 var _safe := 0.0 # seconds without watchers after a bite
@@ -64,6 +66,8 @@ func lay(m, misses: int) -> void:
 		var mat := _shade(LINE, {})
 		M.add(self, _ribbon(way), mat, Vector3(0, 0.07, 0), false)
 		wires.append({"ends": ends, "path": way, "mat": mat})
+	for id in WireMap.ZONES:
+		_zone(id)
 	if hunted:
 		for k in [1, 2, 4] + ([0, 3] if main.st.cracked() else []): # more of them once they know you
 			_watcher(wires[k].path)
@@ -120,6 +124,11 @@ func _node(id: String) -> void:
 	var cube := WireMap.mesh([AABB(Vector3.ONE * -0.55 * big, Vector3.ONE * 1.1 * big)] as Array[AABB])
 	n.gem = M.add(self, cube, _shade(SKIN, {"width": 0.07}), at + Vector3(0, 4.4 + big, 0), false)
 	n.beam = M.add(self, M.cylinder(0.5 * big, 0.9 * big, 46.0, 24), _shade(BEAM, {}), at + Vector3(0, 23, 0), false)
+	n.label = _words(at + Vector3(0, 7.6 + big, 0), self)
+	nodes[id] = n
+
+## Words that stay the same size and can be read through walls.
+func _words(at: Vector3, on: Node3D) -> Label3D:
 	var l := Label3D.new()
 	l.font = load("res://assets/fonts/ChakraPetch-Bold.ttf")
 	l.font_size = 96
@@ -128,10 +137,59 @@ func _node(id: String) -> void:
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.no_depth_test = true
 	l.outline_size = 22
-	l.position = at + Vector3(0, 7.6 + big, 0)
-	add_child(l)
-	n.label = l
-	nodes[id] = n
+	l.position = at
+	on.add_child(l)
+	return l
+
+## A firewall across the streets, with its level over every place where a wire goes through.
+func _zone(id: String) -> void:
+	var z: Dictionary = WireMap.ZONES[id]
+	var m := Vector2(WireMap.middle().x, WireMap.middle().z)
+	var a: Vector2 = z.wall[0] - m
+	var b: Vector2 = z.wall[1] - m
+	var rect := Rect2(z.rect.position - m, z.rect.size)
+	var out := (b - a).orthogonal().normalized() # to the side one comes from
+	if rect.has_point((a + b) * 0.5 + out):
+		out = -out
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for c in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
+		var p := a.lerp(b, c.x)
+		tool.set_uv(Vector2(c.x * a.distance_to(b), c.y * FIREWALL))
+		tool.set_uv2(Vector2(a.distance_to(b), FIREWALL))
+		tool.add_vertex(Vector3(p.x, c.y * FIREWALL, p.y))
+	var node := Node3D.new()
+	add_child(node)
+	M.add(node, tool.commit(), _shade(WALL, {}), Vector3.ZERO, false)
+	var gates := []
+	var signs := []
+	for w in wires:
+		for k in w.path.size() - 1:
+			var hit = Geometry2D.segment_intersects_segment(Vector2(w.path[k].x, w.path[k].z), Vector2(w.path[k + 1].x, w.path[k + 1].z), a, b)
+			if hit == null or gates.any(func(g): return g.distance_to(Vector3(hit.x, 0, hit.y)) < 6.0):
+				continue
+			gates.append(Vector3(hit.x, 0, hit.y))
+			var l := _words(Vector3(hit.x, 3.6, hit.y), node)
+			l.text = "FIREWALL\nTECH %d" % z.tech
+			l.modulate = Color("d890ff")
+			signs.append(l)
+	zones[id] = {"rect": rect, "node": node, "signs": signs, "gates": gates.map(func(g): return g + Vector3(out.x, 0, out.y) * 1.5)}
+
+const FIREWALL := 13.0 # how high they are
+
+func closed(id: String) -> bool:
+	return not main.st.gets_past(WireMap.ZONES[id].tech)
+
+## Whether a node lies behind a firewall that is still up.
+func behind(node: String) -> bool:
+	return not main.st.gets_past(WireMap.need(node))
+
+## The firewalls stop people, but neither the camera nor the watchers.
+func blocked(at: Vector3, r: float, but = null) -> bool:
+	for id in zones:
+		if closed(id) and zones[id].rect.grow(r).has_point(Vector2(at.x - SPOT.x, at.z - SPOT.z)):
+			return true
+	return super(at, r, but)
 
 func _watcher(way: PackedVector3Array) -> void:
 	var body := Node3D.new()
@@ -215,7 +273,7 @@ func is_open(id: String) -> bool:
 
 ## The Root listens only when the other three are open.
 func shut_out(id: String) -> bool:
-	return id == "root" and not ["metro", "vend", "vault"].all(is_open)
+	return behind(id) or (id == "root" and not ["metro", "vend", "vault"].all(is_open))
 
 func _paint_all() -> void:
 	stations.clear()
@@ -232,10 +290,18 @@ func _paint_all() -> void:
 		n.label.modulate = c.lerp(Color.WHITE, 0.35)
 		if id == "exit":
 			stations.append({"pos": SPOT + n.pos, "label": "Jack out" + (" with the data" if carrying else ""), "picks": [], "wire": id})
+		elif behind(id):
+			pass # nobody gets near it
 		elif shut_out(id):
 			stations.append({"pos": SPOT + n.pos, "label": "The Root is locked. Open the other nodes first", "picks": [], "wire": ""})
 		elif not is_open(id):
 			stations.append({"pos": SPOT + n.pos, "label": "Break into: " + info.n.capitalize(), "picks": [], "wire": id})
+	for id in zones:
+		zones[id].node.visible = closed(id)
+		for k in zones[id].gates.size(): # no words at a gate that lies behind another firewall
+			zones[id].signs[k].visible = not zones.keys().any(func(o): return closed(o) and zones[o].rect.has_point(Vector2(zones[id].gates[k].x, zones[id].gates[k].z)))
+		for g in zones[id].gates if closed(id) else []:
+			stations.append({"pos": SPOT + g, "label": "Firewall: needs Tech %d, you have %d" % [WireMap.ZONES[id].tech, int(main.st.s.sk.tech)], "picks": [], "wire": "#" + id})
 	for w in wires:
 		w.mat.set_shader_parameter("color", OPEN if w.ends.all(is_open) else Color("ff9a2a"))
 	_todo.text = goal()
@@ -248,12 +314,22 @@ func goal() -> String:
 		return "The Root is listening. Break into it" + (", or leave with the data." if carrying else ".")
 	if rest.is_empty():
 		return "Nothing left to open today. Jack out at the exit."
+	if rest.all(shut_out): # as far as one gets with this much Tech
+		var next := 99
+		for id in rest:
+			if behind(id):
+				next = mini(next, WireMap.need(id))
+		return "The next firewall needs Tech %d. %s" % [next, "Bring the data to the exit." if carrying else "Jack out at the exit."]
 	return "%d of %d nodes open%s" % [WireMap.NODES.size() - rest.size(), WireMap.NODES.size(), "  ·  carrying data, bring it to the exit" if carrying else ""]
 
 ## E at a node.
 func use(id: String) -> void:
 	if over or id == "":
 		main.audio.beep(150, 0.12, true)
+		return
+	if id.begins_with("#"):
+		main.audio.beep(150, 0.12, true)
+		main.ui.toast("The firewall needs Tech %d. %s" % [WireMap.ZONES[id.substr(1)].tech, main.Venues.TRAIN])
 		return
 	if id == "exit":
 		over = true
@@ -371,6 +447,10 @@ func draw_map(on: Control) -> void:
 	var put := func(p: Vector3) -> Vector2: return Vector2(p.x, p.z) * per + on.size * 0.5
 	for b in solids:
 		on.draw_rect(Rect2(put.call(b.position), Vector2(b.size.x, b.size.z) * per), Color("167a78"), false, 1.0)
+	for id in zones:
+		if closed(id):
+			var r: Rect2 = zones[id].rect
+			on.draw_rect(Rect2(put.call(Vector3(r.position.x, 0, r.position.y)), r.size * per), Color(0.62, 0.2, 0.9, 0.22))
 	for w in wires:
 		var pts := PackedVector2Array()
 		for p in w.path:
@@ -385,6 +465,10 @@ func draw_map(on: Control) -> void:
 		var words: String = WireMap.NODES.get(id, {"n": "EXIT"}).n
 		var wide := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
 		on.draw_string(font, Vector2(clampf(p.x - wide * 0.5, 3, on.size.x - wide - 3), p.y - 10), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, c.lerp(Color.WHITE, 0.5))
+	for id in zones:
+		if closed(id):
+			var at: Vector2 = zones[id].rect.get_center()
+			on.draw_string(font, put.call(Vector3(at.x, 0, at.y)) + Vector2(-30, 14), "TECH %d" % WireMap.ZONES[id].tech, HORIZONTAL_ALIGNMENT_CENTER, 60, 12, Color("e0a8ff"))
 	for w in watchers:
 		on.draw_circle(put.call(w.node.position), 3.5, Color("ff2440"))
 	var me: Vector2 = put.call(main.player.position - SPOT)

@@ -497,6 +497,8 @@ func _den() -> Dictionary:
 	return {"title": "Data Den", "text": "Four kinds of netrun. The table beside the chairs leads to the Chromewire. Higher Tech raises every payout.", "acts": acts}
 
 # ---------- the Chromewire ----------
+const WireMap := preload("res://scripts/wire_map.gd")
+const TRAIN := "Raise it with night courses and shifts at Helix, won netruns in the Data Den, or by lending a hand in a workshop."
 const WIRE_PICK := ["Break into the Chromewire"]
 const LEDGER := 110 # what the data from the pawn shops pays, before Tech and implants
 
@@ -508,11 +510,14 @@ func chromewire() -> Dictionary:
 	if st.cracked():
 		lines.append("The Root is yours. Metro rides from the Slums and its vending machines are free for good, and the watchers know your face.")
 	else:
+		var level := func(node: String) -> String: return "" if st.gets_past(WireMap.need(node)) else "  (needs Tech %d)" % WireMap.need(node)
 		for e in [["metro", "Metro gate: free rides from the Slums until midnight"], ["vend", "Vending grid: free food and drinks in the Slums until midnight"]]:
-			lines.append(("✔ " if st.wired(e[0]) else "○ ") + e[1])
-	lines.append(("✔ Pawn ledger: sold, new data tomorrow" if st.wired("vault") else "○ Pawn ledger: data to carry out, worth %d¢" % ledger_pay()))
+			lines.append(("✔ " if st.wired(e[0]) else "○ ") + e[1] + level.call(e[0]))
+	lines.append(("✔ Pawn ledger: sold, new data tomorrow" if st.wired("vault") else "○ Pawn ledger: data to carry out, worth %d¢" % ledger_pay() + ("" if st.gets_past(WireMap.need("vault")) else "  (needs Tech %d)" % WireMap.need("vault"))))
 	if not st.cracked():
-		lines.append("○ The Root: listens once the other three are open")
+		lines.append("○ The Root: listens once the other three are open" + ("" if st.gets_past(WireMap.need("root")) else "  (needs Tech %d)" % WireMap.need("root")))
+		if not st.gets_past(WireMap.need("root")):
+			lines.append("\nYour Tech is %d. %s" % [int(st.s.sk.tech), TRAIN])
 	return {"title": "Chromewire", "text": "\n".join(lines), "acts": [
 		_a(WIRE_PICK[0], _game("Half an hour, costs energy. Beat the lock, then stay ahead of the trace", "Half an hour, costs energy. No locks and nobody after you, for three quarters of the pay"), _break_in, "Too tired" if st.s.energy < 15 else "")]}
 

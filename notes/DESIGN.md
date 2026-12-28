@@ -344,5 +344,9 @@ What it is for is still open. Everything below is Claude's choice and easy to ch
 - Inside: the real streets of the Slums as a wireframe. 110 s until the trace is complete (`wire.gd`). Watchers patrol the wires (3, or 5 once the Root is cracked); being seen costs 14 s.
 - Nodes: Metro gate (free rides from the Slums until midnight), Vending grid (free machines in the Slums until midnight), Pawn ledger (data to carry to the exit, 110¢ before Tech and
   implants, once a day), and the Root, which listens once the other three are open: 300¢ once, Tech +, and metro and vending in the Slums stay free for good.
+- Firewalls (owner, 2026-12-28: "some areas should be limited by your tech skill"). `ZONES` in `wire_map.gd`; levels are Claude's choice. The middle with the exit and the
+  Metro gate is open to everyone, the east side (Pawn ledger) needs Tech 2, the south side (Vending grid) Tech 4, the west side (the Root) Tech 6. A street kid with Tech 1 needs about
+  two night courses or three netruns for the first, five or eight for the second, nine or thirteen for the third. Whoever has cracked the Root passes all of them; opened nodes stay open.
+- The owner finds 110 s fair (2026-12-28).
 - Traced: thrown out, up to 20¢ and some fun lost, and the data with it. Opened nodes stay open for the day.
 - Minigames off: no locks, no trace, no watchers, three quarters of the pay for the data (all of it with Kaz as a friend). Kaz also absorbs one miss on each lock.

@@ -1,7 +1,7 @@
 extends "res://tests/tour.gd"
 ## The Chromewire: in from the Data Den, every node on foot, the way out, being traced, what it changes in the city, and old saves.
 ## godot --headless --fixed-fps 30 --path . res://tests/wire.tscn
-## Pictures: godot --path . res://tests/wire.tscn -- film out=/tmp/x
+## Pictures: godot --path . res://tests/wire.tscn -- film out=/tmp/x  (and `walls` for the firewalls only)
 const STEP := 0.5
 var ok := true
 
@@ -24,6 +24,8 @@ func _run() -> void:
 		await _film()
 		OS.kill(OS.get_process_id())
 		return
+	await _levels()
+	main.st.s.sk.tech = 6.0
 	await _table()
 	await _locks()
 	await _whole_run()
@@ -171,10 +173,14 @@ func _whole_run() -> void:
 
 ## Whether every node can be walked to from where one comes in.
 func _reach(room) -> void:
+	check(not room.blocked(room.SPOT + room.spawn, 0.55), "one comes in inside a wall")
+	var seen := _flood(room)
+	_nodes_near(room, seen)
+
+func _flood(room) -> Array:
 	var start := Vector2i(roundi(room.spawn.x / STEP), roundi(room.spawn.z / STEP))
 	var seen := {start: true}
 	var todo: Array[Vector2i] = [start]
-	check(not room.blocked(room.SPOT + room.spawn, 0.55), "one comes in inside a wall")
 	while todo:
 		var c: Vector2i = todo.pop_back()
 		for o in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
@@ -182,6 +188,9 @@ func _reach(room) -> void:
 			if not seen.has(q) and not room.blocked(room.SPOT + Vector3(q.x, 0, q.y) * STEP, 0.55):
 				seen[q] = true
 				todo.append(q)
+	return seen.keys()
+
+func _nodes_near(room, seen: Array) -> void:
 	for id in room.nodes:
 		var best := INF
 		for q in seen:
@@ -196,6 +205,52 @@ func _reach(room) -> void:
 				if k > 0 and k < w.path.size() - 2:
 					check(not room.blocked(room.SPOT + p, 0.5), "the wire %s goes through a wall at %s" % [w.ends, p])
 		print("wire %s: %d m" % [w.ends, long])
+
+## Which nodes a life with this much Tech can walk to.
+func _within(tech: float) -> Array:
+	main.st.s.sk.tech = tech
+	main.st.s.energy = 90.0
+	main.enter_room("den")
+	main.dive(0)
+	await settle()
+	var room = main.room
+	var seen := _flood(room)
+	var got := []
+	for id in room.WireMap.NODES:
+		if seen.any(func(q): return Vector2(q.x * STEP - room.nodes[id].pos.x, q.y * STEP - room.nodes[id].pos.z).length() < 1.2):
+			got.append(id)
+	return got
+
+func _levels() -> void:
+	check(main.State.BGS.street.s.tech == 1, "the lowest start is another one")
+	for e in [[1.0, ["metro"]], [1.99, ["metro"]], [2.0, ["metro", "vault"]], [4.0, ["metro", "vend", "vault"]], [6.0, ["metro", "vend", "vault", "root"]]]:
+		var got: Array = await _within(e[0])
+		check(got == e[1], "Tech %s reaches %s" % [e[0], got])
+	# a beginner: a line at the firewall, one node, and a hint about the next step
+	await _within(1.0)
+	var room = main.room
+	for id in room.zones:
+		check(room.zones[id].gates.size() > 0, "no gate in the firewall " + id)
+		for g in room.zones[id].gates:
+			check(not room.blocked(room.SPOT + g, 0.55) or id != "east" and id != "south", "nobody can stand at the gate of " + id)
+	check(room.zones.west.signs.map(func(l): return l.visible) == [true, false], "signs of the west side: " + str(room.zones.west.signs.map(func(l): return l.visible)))
+	main.player.position = room.SPOT + room.zones.east.gates[0]
+	await wait(2)
+	check(main.near.get("label", "").begins_with("Firewall: needs Tech 2, you have 1"), "the firewall says '%s'" % main.near.get("label", ""))
+	main.interact()
+	check(main.ui.toast_label.text.contains("night courses"), "no advice at the firewall")
+	room.opened("metro")
+	check(main.st.wired("metro") and room.goal().contains("Tech 2"), "a beginner reads: " + room.goal())
+	print(main.venues.chromewire().text)
+	check(main.venues.chromewire().text.count("needs Tech") == 3, "the table hides the levels")
+	# a life from build 25 that has cracked the Root, or opened a node, keeps it with any Tech
+	main.st.s["wire"] = {"day": int(main.st.s.day), "open": ["vend"], "root": false}
+	check(main.st.wired("vend"), "an open node is lost for want of Tech")
+	main.st.s["wire"] = {"day": 1, "open": [], "root": true}
+	check((await _within(1.0)).size() == 4 and not main.venues.chromewire().text.contains("needs Tech"), "whoever cracked the Root is shut out")
+	check(main.st.wired("metro") and main.st.wired("vend"), "the reward of the Root is gone")
+	main.st.s.erase("wire")
+	main.leave_room()
 
 func _traced() -> void:
 	main.enter_room("den")
@@ -249,20 +304,10 @@ func _old_save() -> void:
 func _film() -> void:
 	main.st.s.min = 22 * 60.0
 	main.set_quality(2)
-	main.enter_room("den")
-	main.player.position += Vector3(-1.6, 0, 1.4)
-	main.player.rotation.y = 2.3
-	main.yaw = 2.3 + PI
-	main.pitch = 0.3
 	main.ui.toast_panel.visible = false
-	await wait(14)
-	await shot("1-table")
-	main.ui.open_sheet(main.venues.chromewire)
-	press("Break into the Chromewire")
-	main.ui.game.stop()
-	await wait(4)
-	await shot("2-lock")
-	main.ui.close_sheet()
+	main.enter_room("den")
+	if not "walls" in OS.get_cmdline_user_args():
+		await _film_table()
 	main.dive(0)
 	await settle()
 	var room = main.room
@@ -273,6 +318,29 @@ func _film() -> void:
 	main.pitch = 0.25
 	await wait(8)
 	await shot("4-inside")
+	for z in ["east", "south"]: # the firewalls, for a life with Tech 1
+		var g: Vector3 = room.zones[z].gates[0]
+		var way := Vector3(1, 0, 0) if z == "east" else Vector3(0, 0, 1)
+		main.player.position = room.SPOT + g - way * (5.0 if z == "east" else 0.0) # the station stands in the way there
+		main._focus = main.player.position
+		main.player.rotation.y = atan2(way.x, way.z)
+		main.yaw = main.player.rotation.y + PI - 0.35
+		main.pitch = 0.2
+		await wait(8)
+		await shot("firewall-" + z)
+	main.player.position = room.SPOT + room.zones.east.gates[0]
+	await wait(6)
+	await shot("firewall-prompt")
+	main.set_process(false)
+	main.cam.position = room.SPOT + Vector3(20, 75, 85)
+	main.cam.look_at(room.SPOT + Vector3(0, 0, 8))
+	await wait(6)
+	await shot("firewalls-above")
+	main.set_process(true)
+	if "walls" in OS.get_cmdline_user_args(): # only these
+		return
+	main.st.s.sk.tech = 6.0
+	room._paint_all()
 	# a watcher on its wire, from behind the player
 	var w: Dictionary = room.watchers[1]
 	w.along = w.long * 0.5
@@ -305,3 +373,18 @@ func _film() -> void:
 	await wait(6)
 	await shot("7-above")
 	print("draws %d tris %dk" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000])
+
+func _film_table() -> void:
+	main.player.position += Vector3(-1.6, 0, 1.4)
+	main.player.rotation.y = 2.3
+	main.yaw = 2.3 + PI
+	main.pitch = 0.3
+	main.ui.toast_panel.visible = false
+	await wait(14)
+	await shot("1-table")
+	main.ui.open_sheet(main.venues.chromewire)
+	press("Break into the Chromewire")
+	main.ui.game.stop()
+	await wait(4)
+	await shot("2-lock")
+	main.ui.close_sheet()

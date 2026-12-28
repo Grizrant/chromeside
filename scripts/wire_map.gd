@@ -19,6 +19,22 @@ const NODES := {
 }
 const WIRES := [["exit", "metro"], ["exit", "vault"], ["metro", "vend"], ["metro", "root"], ["vend", "root"]]
 
+## Parts of the area behind a firewall, in city coordinates like AREA: how much Tech opens each (what is on none of them is open to everyone),
+## which node lies in it, and the firewall, from one end to the other. The firewalls run down the middle of streets.
+## Tech starts at 1, 2 or 4 and grows by 0.6 with a night course and 0.4 with a netrun.
+const ZONES := {
+	"east": {"n": "East side", "tech": 2, "node": "vault", "rect": Rect2(-60, 98, 42, 42), "wall": [Vector2(-60, 98), Vector2(-60, 140)]},
+	"south": {"n": "South side", "tech": 4, "node": "vend", "rect": Rect2(-140, 140, 122, 44), "wall": [Vector2(-140, 140), Vector2(-18, 140)]},
+	"west": {"n": "West side", "tech": 6, "node": "root", "rect": Rect2(-184, 98, 44, 86), "wall": [Vector2(-140, 98), Vector2(-140, 184)]},
+}
+
+## The Tech that a node needs, or 0.
+static func need(node: String) -> int:
+	for z in ZONES.values():
+		if z.node == node:
+			return z.tech
+	return 0
+
 static func middle() -> Vector3:
 	var m := AREA.get_center()
 	return Vector3(m.x, 0, m.y)

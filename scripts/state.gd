@@ -281,6 +281,10 @@ func wired(node: String) -> bool:
 	var w: Dictionary = s.get("wire", {})
 	return int(w.get("day", 0)) == int(s.day) and node in w.get("open", [])
 
+## Whether somebody with this much Tech gets through a firewall of the Chromewire. Whoever cracked the Root gets through all of them.
+func gets_past(level: int) -> bool:
+	return cracked() or int(floor(s.sk.tech)) >= level
+
 ## Opens a node. Returns what to say about the reward, or "".
 func open_wire(node: String) -> String:
 	var w: Dictionary = s.get("wire", {})
