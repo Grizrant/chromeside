@@ -297,6 +297,31 @@ a shift, rent is 50¢ a day, the loft costs 25,000¢. Buying needs the back rent
 The full list with what is owned is under Goals (Tab), "Businesses". On the map they are ¢, gold for sale and green when owned.
 Save key `biz`: kind -> `{day, got}`; lives from before do not have it and own nothing.
 
+## The Loaded Die (build 23)
+Asked for by the owner: "add gambling den to red light district". A back room without a licence, a street away from the Lucky Sevens casino, which
+is a business to buy. In-game credits only. Which games, the stakes and the odds are Claude's choice; they are at the top of `gambling.gd`.
+Every table takes 10¢, 50¢ or 200¢, a game lasts 15 minutes, and the measured part of all stakes that comes back is from `tests/odds.gd`:
+
+| Game | A win pays | Comes back |
+|---|---|---|
+| Twenty-one | twice the stake; ace and ten at once 2.5 times | 100% played well, 96% played simply |
+| Liar's dice against the twins | 1.9 times | 92% with sense |
+| Three cups, up to five rounds | 1.2, 1.5, 2, 3, 5 times, and go on or take it | depends on the player's eyes; 38% blind |
+| The rats | 2.5, 3.6, 5, 7 or 11 times; chances 36, 25, 18, 13, 8% | 87 to 91% |
+
+Payouts include the stake. The house shows the player out for the day once they are 500¢ ahead. With minigames off a game is settled at once with
+average luck. Leaving early costs the stake, except what was already decided. Save key `den`: `{day, ahead, all}`; older lives do not have it.
+
+## Beds (build 23)
+Asked for by the owner: "adjust beds to fit chars". Heads used to hover 8 to 20 cm above the pillow, feet passed the end of the mattress and the lower
+arm sank into it. All beds share one length (`MATTRESS`) and pillow place (`PILLOW`) in `interior.gd`; only the width differs. `tests/beds.gd`
+measures head, feet, hands and hair of both bodies in all five.
+
+## The view from the loft (build 23)
+Asked for by the owner: "improve the view from Skyline loft". `skyline.gd` builds a city of its own around the loft: towers with lit rooms, streets with
+traffic far below, flying cars, a train, searchlights, signs and a koi of light. The walls have real openings with rain on the glass. It follows the
+clock and the weather, and exists only while the player is in the loft. About 30 draw calls and 270,000 triangles.
+
 ## Hair (build 20)
 - 20 hairstyles (`HAIRS` in `state.gd`) in 12 colours (`DYES`), for both bodies, free like the clothes. Chosen on the title screen and at the wardrobe. Save keys `hair` and `hc`; a life without them keeps the hair it had: the teal bob for her, the short teal crop for him.
 - The title screen shows the character being made, turning on the right (`mirror.gd`). It is only there while the title is.

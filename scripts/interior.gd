@@ -44,6 +44,7 @@ const PLANS := {
 	"hotel": [14.0, 12.0, 5.0, 4, 4, "5a2438", "7a3a4c", "4a1c34", "3a1628", 0.1, "ff9ab0", 0.55],
 	"karaoke": [14.0, 12.0, 4.8, 3, 4, "2e1a48", "3a2258", "3a1a4c", "2a1840", 0.2, "d070ff", 0.45],
 	"revue": [21.0, 18.0, 6.8, 4, 1, "3a1430", "4a1c3a", "2e141c", "1c0c12", 0.1, "ff6a9a", 0.34],
+	"bones": [16.0, 14.0, 4.6, 3, 2, "3a2c28", "4a3a34", "38322e", "2a2624", 0.85, "ff9a58", 0.34],
 	"order": [18.0, 17.0, 6.8, 4, 1, "4a1c16", "6a3a22", "4a3020", "382218", 0.35, "ffa050", 0.42],
 	"shack": [9.5, 9.0, 4.0, 3, 1, "5a4c3a", "6a5642", "4a3c2e", "382c22", 0.95, "ffa858", 0.5],
 	"shrine": [13.0, 14.0, 5.6, 4, 1, "4a1c1a", "5e2a22", "3e281c", "2e1c14", 0.4, "ff9048", 0.4],
@@ -97,6 +98,8 @@ var beat := 0.0 # of the music, set from outside
 ## chair on the floor with +z the way it faces, `top` the height of the seat, `cam` where the camera stands and looks.
 var seats: Array = []
 var _guests: Array = []
+## The city outside, in a room that has real windows, or null.
+var view: Node3D
 ## How many people follow the player, for the hall of The Last Order. Set before build.
 var flock := 0
 ## Whether the people on the benches clap.
@@ -135,7 +138,8 @@ func build(what: String, accent_: Color, seed_: int, font: Font, city, night: bo
 func make_env(from: Environment) -> void:
 	var p: Array = PLANS[kind]
 	env = from.duplicate()
-	env.background_mode = Environment.BG_COLOR
+	if view == null: # otherwise the sky shows through the glass
+		env.background_mode = Environment.BG_COLOR
 	env.background_color = Color.BLACK
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(p[10]).lerp(Color.WHITE, 0.45)
@@ -306,13 +310,13 @@ func _station(x: float, z: float, label: String, picks: Array = []) -> void:
 		kit.bar(Vector3(x + cos(a) * 0.8, 0.03, z + sin(a) * 0.8), Vector3(x + cos(b) * 0.8, 0.03, z + sin(b) * 0.8), 0.03, tube, Kit.GLOW, 4)
 
 ## What a scene needs to know about a bed: at is its middle on the floor with z towards the feet, top the height to
-## lie on, pillow the z of the head end, edge how far the side is to sit on, wide and cover for the blanket, and cam
-## where the camera stands and looks.
-func _sleeper(at: Transform3D, top: float, pillow: float, edge: float, wide: float, cover: String, cam: Array, side := 0.0) -> Dictionary:
-	var quilt := Quilt.new(wide, pillow, Color(cover))
+## lie on, w how wide the mattress is, cover the colour of the quilt, cam where the camera stands and looks, and side
+## how far from the middle the sleeper lies.
+func _sleeper(at: Transform3D, top: float, w: float, cover: String, cam: Array, side := 0.0) -> Dictionary:
+	var quilt := Quilt.new(w + 0.16, MATTRESS + 0.1, PILLOW, Color(cover))
 	add_child(quilt)
 	quilt.transform = at.translated_local(Vector3(0, top, 0))
-	return {"kind": "bed", "at": Transform3D(at.basis, at.origin + SPOT), "top": top, "pillow": pillow, "edge": edge, "cam": cam, "side": side, "quilt": quilt}
+	return {"kind": "bed", "at": Transform3D(at.basis, at.origin + SPOT), "top": top, "pillow": PILLOW, "edge": w * 0.5, "cam": cam, "side": side, "quilt": quilt}
 
 ## Where the player showers: the spot under the water, the shower head and the camera. They face the camera first.
 ## `wide` is the radius of the head. `wet` are the tiles that glisten while the water runs.
@@ -470,7 +474,7 @@ func _cabin(theme: String) -> void:
 		kit.box(Vector3(0.2, tall, 4.4), walls, f.translated_local(Vector3(s * (wide * 0.5 + 0.1), tall * 0.5, 0)), Kit.STRUCTURE)
 		kit.box(Vector3(0.05, 0.05, 4.0), kit.glow(accent if theme == "pod" else Color("6ad0ff"), 1.6), f.translated_local(Vector3(s * (wide * 0.5 - 0.05), tall - 0.12, 0)), Kit.GLOW)
 	var cover := "3a5a78" if theme == "pod" else "1a4a6a"
-	_bed_on(f, 2.3, _paint(SHEET, 0.95))
+	_bed_on(f, 2.3)
 	if theme == "pod":
 		kit.box(Vector3(0.9, 0.5, 0.05), kit.glow(Color("80c8ff"), 0.8), f.translated_local(Vector3(0, 1.85, -1.96)), Kit.GLOW)
 		kit.text("QUIET PLEASE", 0.13, kit.glow(Color("203040"), 0.4), f.translated_local(Vector3(0, 1.85, -1.93)))
@@ -483,7 +487,7 @@ func _cabin(theme: String) -> void:
 			kit.put(M.sphere(1.0), hide, at.translated_local(Vector3(0.9, 0.12, 0) * w[2]) * Transform3D(Basis(Vector3.BACK, 0.5) * Basis.from_scale(Vector3(0.3, 0.08, 0.04) * w[2]), Vector3.ZERO), Kit.GLOW)
 			kit.put(M.sphere(1.0), hide, at.translated_local(Vector3(-0.15, -0.28, 0) * w[2]) * Transform3D(Basis(Vector3.BACK, 0.9) * Basis.from_scale(Vector3(0.22, 0.07, 0.04) * w[2]), Vector3.ZERO), Kit.GLOW)
 	_lamp(0, y + tall - 0.5, 0.6, Color("ffd8b0") if theme == "pod" else Color("a8d4ff"), 0.9 if theme == "pod" else 2.4, 8.0)
-	cabin = _sleeper(f, 0.9, -1.25, 1.2, 2.48, cover, [Vector3(0.75, 2.15, 3.3) if theme == "pod" else Vector3(2.5, 2.7, 3.4), Vector3(0, 0.8, -0.5)])
+	cabin = _sleeper(f, 0.9, 2.3, cover, [Vector3(0.75, 2.15, 3.3) if theme == "pod" else Vector3(2.5, 2.7, 3.4), Vector3(0, 0.8, -0.5)])
 
 func _lamp(x: float, y: float, z: float, c: Color, energy: float, reach: float) -> void:
 	var o := OmniLight3D.new()
@@ -668,17 +672,23 @@ func _rack(x: float, z: float, yaw: float) -> void:
 				kit.box(Vector3(0.05, 0.035, 0.02), kit.glow(accent if _rng.randf() < 0.75 else Color("ff9a30"), 3.5), f.translated_local(Vector3(-0.4 + d * 0.11 + _rng.randf() * 0.3, y, 0.585)), Kit.GLOW)
 	_solid_at(f, 1.1, 1.1, 3.6)
 
+## How long a mattress is. People here are 3 metres tall and lie with their hips a little above the middle, so that there is a
+## hand's width beyond the head and the feet. tests/beds.gd checks it for both bodies.
+const MATTRESS := 3.75
+const PILLOW := -1.235 # where a head comes to lie, z from the middle
+
 func _bed(x: float, z: float, yaw: float, w: float, cover: Dictionary) -> void:
 	var f := _at(x, 0, z, yaw)
-	_bed_on(f, w, cover)
-	_solid_at(f, w + 0.15, 3.5, 1.0)
+	_bed_on(f, w)
+	kit.put(M.cushion(w + 0.1, 0.36, 2.75, 0.2), cover, f.translated_local(Vector3(0, 0.62, 0.53)), Kit.STRUCTURE)
+	_solid_at(f, w + 0.15, MATTRESS + 0.2, 1.0)
 
-func _bed_on(f: Transform3D, w: float, cover: Dictionary) -> void:
-	kit.box(Vector3(w + 0.15, 0.5, 3.5), kit.dark, f.translated_local(Vector3(0, 0.25, 0)), Kit.STRUCTURE)
-	kit.put(M.rounded_box(w, 0.32, 3.35, 0.15, 0.1), _paint("b8b0a4", 0.9), f.translated_local(Vector3(0, 0.5, 0)), Kit.STRUCTURE)
-	kit.put(M.rounded_box(w + 0.08, 0.14, 2.2, 0.15, 0.06), cover, f.translated_local(Vector3(0, 0.76, 0.55)), Kit.STRUCTURE)
-	for k in maxi(1, int(w / 1.4)):
-		kit.put(M.rounded_box(1.1, 0.2, 0.6, 0.14, 0.09), _paint("cfc8bc", 0.95), f.translated_local(Vector3((k + 0.5) * w / maxi(1, int(w / 1.4)) - w * 0.5, 0.8, -1.25)), Kit.STRUCTURE)
+## A bed without its cover. top: the height somebody lies at. pillows: where along x.
+func _bed_on(f: Transform3D, w: float, top := 0.9, pillows := [0.0], sheet := SHEET) -> void:
+	kit.box(Vector3(w + 0.15, top - 0.37, MATTRESS + 0.2), kit.dark, f.translated_local(Vector3(0, (top - 0.37) * 0.5, 0)), Kit.STRUCTURE)
+	kit.put(M.cushion(w, 0.4, MATTRESS, 0.16), _paint(sheet, 0.95), f.translated_local(Vector3(0, top - 0.43, 0)), Kit.STRUCTURE)
+	for x in pillows:
+		kit.put(M.cushion(minf(1.6, w - 0.2) if pillows.size() == 1 else 1.55, 0.34, 0.95, 0.5, 0.1), _paint("cfc8bc", 0.95), f.translated_local(Vector3(x, top - 0.07, PILLOW - 0.06)), Kit.STRUCTURE)
 
 func _plant(x: float, z: float, h := 2.0) -> void:
 	kit.put(M.cylinder(0.4, 0.3, 0.7, 16), kit.dark, _at(x, 0.35, z), Kit.STRUCTURE)
@@ -722,6 +732,29 @@ func _wall(side: int) -> Transform3D:
 func _sign(side: int, lx: float, y: float, s: String, h: float, c: Color) -> void:
 	kit.text(s, h, kit.glow(c, 2.0), _wall(side).translated_local(Vector3(lx, y, 0.1)))
 
+## Real openings in the walls of a room, by side: middle along the wall, width, lower and upper edge. See _glazing.
+const GLASS := {"loft": {0: [0.0, 35.2, 0.14, 7.7], 1: [8.75, 11.1, 0.14, 7.7], 3: [-7.4, 14.4, 0.14, 7.7]}}
+
+## Tall panes in slim frames before an opening, with the real thing outside.
+func _glazing(side: int, panes: int) -> void:
+	var gap: Array = GLASS[kind][side]
+	var f := _wall(side).translated_local(Vector3(gap[0], (gap[2] + gap[3]) * 0.5, 0))
+	var w: float = gap[1]
+	var h: float = gap[3] - gap[2]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for c in [Vector2(-0.5, -0.5), Vector2(-0.5, 0.5), Vector2(0.5, -0.5), Vector2(0.5, 0.5)]:
+		st.set_normal(Vector3.BACK)
+		st.set_uv2(Vector2(c.x * w + side * 50.0, c.y * h)) # in metres, for the drops
+		st.add_vertex(Vector3(c.x * w, c.y * h, -0.05))
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/skyline_glass.gdshader")
+	M.add(self, st.commit(), m, f.origin, false).basis = f.basis
+	for y in [-0.5, 0.5]:
+		kit.box(Vector3(w + 0.1, 0.1, 0.22), kit.dark, f.translated_local(Vector3(0, y * h, 0)), Kit.STRUCTURE)
+	for k in panes + 1:
+		kit.box(Vector3(0.09, h, 0.2), kit.dark, f.translated_local(Vector3((float(k) / panes - 0.5) * w, 0, 0)), Kit.STRUCTURE)
+
 func _window(side: int, lx: float, y: float, w: float, h: float, storeys := 4.0, sky := 1.0) -> void:
 	var f := _wall(side).translated_local(Vector3(lx, y, 0.03))
 	var q := QuadMesh.new()
@@ -756,7 +789,17 @@ func _shell(p: Array, noise: Texture2D, normal: Texture2D) -> void:
 		var mi := M.add(self, q, m, xf.origin)
 		mi.basis = xf.basis
 	for side in 4:
-		plane.call(size.x if side % 2 == 0 else size.z, size.y, _wall(side).translated_local(Vector3(0, size.y * 0.5, 0)))
+		var long := size.x if side % 2 == 0 else size.z
+		var gap: Array = GLASS.get(kind, {}).get(side, []) # where one looks out: middle, width, from, to
+		if gap.is_empty():
+			plane.call(long, size.y, _wall(side).translated_local(Vector3(0, size.y * 0.5, 0)))
+			continue
+		var left: float = gap[0] - gap[1] * 0.5 + long * 0.5
+		var right: float = long * 0.5 - gap[0] - gap[1] * 0.5
+		plane.call(left, size.y, _wall(side).translated_local(Vector3((left - long) * 0.5, size.y * 0.5, 0)))
+		plane.call(right, size.y, _wall(side).translated_local(Vector3((long - right) * 0.5, size.y * 0.5, 0)))
+		plane.call(gap[1], gap[2], _wall(side).translated_local(Vector3(gap[0], gap[2] * 0.5, 0)))
+		plane.call(gap[1], size.y - gap[3], _wall(side).translated_local(Vector3(gap[0], (size.y + gap[3]) * 0.5, 0)))
 	plane.call(size.x, size.z, Transform3D(Basis(Vector3.RIGHT, -PI / 2), Vector3.ZERO))
 	plane.call(size.x, size.z, Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, size.y, 0)))
 	for side in 4: # skirting and a strip along the ceiling
@@ -791,17 +834,15 @@ func _reflect() -> void:
 func _home() -> void:
 	_tube(0.6, 0.5, 2.0, Color("ffd2a0"), 1.6)
 	# sleeping pod in the back corner
-	_b(-2.9, 0, -2.6, 3.4, 0.7, 3.6, kit.dark)
-	kit.put(M.rounded_box(3.0, 0.3, 3.2, 0.15, 0.1), _paint("8d8678", 0.95), _at(-2.9, 0.7, -2.6), Kit.STRUCTURE)
-	kit.put(M.rounded_box(3.05, 0.14, 1.9, 0.15, 0.06), _paint(SHEET, 0.95), _at(-2.9, 0.96, -1.95), Kit.STRUCTURE)
-	kit.put(M.rounded_box(1.4, 0.22, 0.7, 0.14, 0.09), _paint("c8c0b0", 0.95), _at(-2.9, 1.0, -3.75), Kit.STRUCTURE)
-	_b(-2.9, 2.7, -2.6, 3.5, 0.25, 3.7, kit.steel)
-	kit.box(Vector3(3.3, 0.05, 0.06), kit.glow(accent, 2.4), _at(-2.9, 2.66, -0.78), Kit.GLOW)
-	_b(-4.55, 0.7, -2.6, 0.1, 2.0, 3.6, kit.steel)
+	_b(-2.9, 0, -2.5, 3.4, 0.6, 3.96, kit.dark)
+	_bed_on(_at(-2.9, 0, -2.5), 3.0, 1.1)
+	_b(-2.9, 2.7, -2.5, 3.5, 0.25, 4.0, kit.steel)
+	kit.box(Vector3(3.3, 0.05, 0.06), kit.glow(accent, 2.4), _at(-2.9, 2.66, -0.53), Kit.GLOW)
+	_b(-4.55, 0.7, -2.5, 0.1, 2.0, 3.96, kit.steel)
 	_lamp(-2.9, 2.3, -2.6, accent, 0.8, 4.0)
-	_solid(-2.9, -2.6, 3.5, 3.7, 1.0)
+	_solid(-2.9, -2.5, 3.5, 4.0, 1.0)
 	_station(-0.3, -2.4, "Lie down", ["Sleep", "Power nap"])
-	stations[-1].stage = _sleeper(_at(-2.9, 0, -2.6), 1.1, -1.15, 1.7, 3.15, "6a2f48", [Vector3(3.4, 2.9, 3.2), Vector3(0.2, 1.3, -0.2)], 0.3)
+	stations[-1].stage = _sleeper(_at(-2.9, 0, -2.5), 1.1, 3.0, "6a2f48", [Vector3(3.4, 2.9, 3.1), Vector3(0.2, 1.3, -0.3)])
 	_wardrobe(3.25, 4.0, PI, 2.2)
 	# shower stall in the other back corner
 	var stall := _at(3.45, 0, -4.44)
@@ -1131,9 +1172,12 @@ func _loft(owned: bool) -> void:
 	var stone := _paint("c8c4bc", 0.12)
 	var fabric := _paint("6a5a48", 0.9)
 	# glass from wall to wall at the back, and round both corners
-	_window(0, 0, 3.9, 34.6, 7.0, 13.0, 0.3)
-	_window(1, 8.6, 3.9, 11.4, 7.0, 13.0, 0.3)
-	_window(3, -7.4, 3.9, 13.8, 7.0, 13.0, 0.3)
+	_glazing(0, 8)
+	_glazing(1, 3)
+	_glazing(3, 3)
+	view = preload("res://scripts/skyline.gd").new()
+	add_child(view)
+	view.build(kit.font)
 	_beams(dark_wood)
 	_loft_bedroom(owned, wood)
 	_loft_bath(stone, wood)
@@ -1153,7 +1197,7 @@ func _loft(owned: bool) -> void:
 	if owned:
 		_wardrobe(-13.0, 14.2, PI, 6.4)
 		_station(-9.6, -10.4, "Go to bed", ["Sleep"])
-		stations[-1].stage = _sleeper(_at(-12.4, 0, -10.8), 0.9, -1.25, 1.675, 3.38, "39465e", [Vector3(3.9, 2.9, 3.4), Vector3(0.2, 1.1, -0.2)], 0.45)
+		stations[-1].stage = _sleeper(_at(-12.4, 0, -10.65), 0.9, 3.4, "39465e", [Vector3(3.9, 2.9, 3.4), Vector3(0.3, 1.1, -0.2)], 0.8)
 		_station(-13.4, 4.4, "Take a rain shower", ["Rain shower"])
 		stations[-1].stage = _shower(Vector3(-16.54, 0.1, 3.5), Vector3(-16.56, 3.9, 3.5), Vector3(-12.3, 2.5, 1.9), 0.42, _wet)
 		_station(8.4, 6.3, "Order dinner", ["Order dinner"])
@@ -1239,7 +1283,10 @@ func _picture(f: Transform3D, w: float, h: float, which: int) -> void:
 func _loft_bedroom(owned: bool, wood: Dictionary) -> void:
 	# the head of the bed is towards the glass, slats keep the living room out
 	_rug(-12.4, -9.8, 7.6, 6.6, "4a4654")
-	_bed(-12.4, -10.8, 0, 3.2, _paint(SHEET if owned else "39465e", 0.9))
+	_bed_on(_at(-12.4, 0, -10.65), 3.4, 0.9, [-0.8, 0.8], "b8b2a8")
+	_solid(-12.4, -10.65, 3.55, MATTRESS + 0.2, 1.0)
+	if not owned: # whoever owns it has a quilt, see _sleeper
+		kit.put(M.cushion(3.5, 0.36, 2.75, 0.2), _paint("39465e", 0.9), _at(-12.4, 0.62, -10.12), Kit.STRUCTURE)
 	kit.put(M.rounded_box(5.6, 1.7, 0.22, 0.1, 0.08), _paint("4a4048", 0.9), _at(-12.4, 0.85, -12.75), Kit.STRUCTURE)
 	_solid(-12.4, -12.75, 5.6, 0.3, 1.7)
 	for s in [-1.0, 1.0]:
@@ -1746,7 +1793,7 @@ func _karaoke() -> void:
 
 ## One room, one family, one ring to cook on.
 func _shack() -> void:
-	_bed(-3.0, -2.6, 0, 2.2, kit.pick([kit.tarp, kit.green, kit.card]))
+	_bed(-3.0, -2.45, 0, 2.2, kit.pick([kit.tarp, kit.green, kit.card]))
 	_b(3.0, 0, -3.5, 2.6, 1.4, 0.9, kit.rusty)
 	_solid(3.0, -3.5, 2.6, 0.9, 1.5)
 	kit.put(M.cylinder(0.34, 0.3, 0.4, 16), kit.steel, _at(2.6, 1.62, -3.5), Kit.STRUCTURE)
@@ -2130,6 +2177,107 @@ func _order() -> void:
 	stations[-1].stage = {"kind": "pulpit", "at": Transform3D(Basis(), SPOT + Vector3(0, 0, -3.95)), "cam": [SPOT + Vector3(1.3, 2.5, 0.1), SPOT + Vector3(-0.1, 2.45, -4.0)],
 		"hall": [SPOT + Vector3(1.9, 3.3, -6.6), SPOT + Vector3(-0.4, 1.3, 2.4)]}
 
+## The Loaded Die: a cellar with four ways to lose money, and one lamp over each of them.
+func _bones() -> void:
+	var felt := _paint("1c5a40", 0.95)
+	var wood := _paint("4a2c1a", 0.4)
+	var red := _paint("6a1c22", 0.85)
+	# twenty-one, on half a moon of felt
+	var t := _at(-4.6, 0, -3.4)
+	kit.put(M.cylinder(1.75, 1.75, 0.16, 40), wood, t.translated_local(Vector3(0, 1.3, 0)), Kit.STRUCTURE)
+	kit.put(M.cylinder(1.58, 1.58, 0.02, 40), felt, t.translated_local(Vector3(0, 1.39, 0)), Kit.STRUCTURE)
+	kit.put(M.cylinder(0.3, 0.6, 1.25, 20), kit.dark, t.translated_local(Vector3(0, 0.62, 0)), Kit.STRUCTURE)
+	_solid(-4.6, -3.4, 3.2, 3.2, 1.4)
+	for k in 7:
+		var a := -0.9 + k * 0.3
+		var up := k % 3 != 1
+		kit.box(Vector3(0.3, 0.012, 0.42), _paint("b8b0a0", 0.8) if up else _paint("3a2a7a", 0.6), t * Transform3D(Basis(Vector3.UP, -a), Vector3(sin(a) * 1.05, 1.408 + 0.001 * k, cos(a) * 0.95)))
+		if up:
+			kit.box(Vector3(0.09, 0.004, 0.09), _paint("c4163a" if k % 2 else "1c1830", 0.7), t * Transform3D(Basis(Vector3.UP, -a + PI / 4), Vector3(sin(a) * 1.05, 1.418 + 0.001 * k, cos(a) * 0.95)))
+	for c in [[-0.9, -0.3, 6], [-0.6, -0.55, 4], [0.7, -0.4, 7], [0.95, 0.0, 3]]:
+		for n in c[2]:
+			kit.put(M.cylinder(0.09, 0.09, 0.03, 14), _paint(["d02034", "efe8d8", "2a6ac0"][(n + c[2]) % 3], 0.4), t.translated_local(Vector3(c[0], 1.42 + n * 0.032, c[1])), Kit.LITTER)
+	_person("crowd_c", -4.6, -5.8, 0.0, Color("241c28"))
+	_pendant(-4.6, 3.3, -3.4, Color("ffd8a0"), 1.15, 6.0)
+	_station(-4.6, -1.0, "Play twenty-one", ["Twenty-one"])
+	# liar's dice, with the twins
+	t = _at(4.8, 0, -3.6)
+	kit.put(M.cylinder(1.2, 1.2, 0.12, 8), wood, t.translated_local(Vector3(0, 1.3, 0)), Kit.STRUCTURE)
+	kit.put(M.cylinder(1.05, 1.05, 0.02, 8), red, t.translated_local(Vector3(0, 1.37, 0)), Kit.STRUCTURE)
+	kit.bar(Vector3(4.8, 0, -3.6), Vector3(4.8, 1.25, -3.6), 0.16, kit.dark, Kit.STRUCTURE, 10)
+	_solid(4.8, -3.6, 2.2, 2.2, 1.4)
+	for s in [-1.0, 1.0]:
+		kit.put(M.cylinder(0.2, 0.26, 0.42, 20), _paint("2a1a14", 0.6), t.translated_local(Vector3(s * 0.55, 1.6, -0.35)), Kit.STRUCTURE)
+		_person("crowd_g", 4.8 + s * 0.8, -5.6, -s * 0.12, Color("5a1a2a"))
+	for k in 5:
+		var die := t * Transform3D(Basis(Vector3.UP, k * 1.3), Vector3(-0.4 + k * 0.2, 1.385, 0.45 + 0.1 * (k % 2)))
+		kit.put(M.rounded_box(0.13, 0.13, 0.13, 0.03, 0.015), _paint("f0ebdf", 0.3), die, Kit.LITTER)
+		kit.put(M.sphere(0.018), _paint("c4163a"), die.translated_local(Vector3(0, 0.13, 0)), Kit.LITTER)
+	_pendant(4.8, 3.3, -3.6, Color("ffb070"), 1.1, 5.5)
+	_station(4.8, -1.4, "Play liar's dice", ["Liar"])
+	# three cups on a crate
+	_crate(-5.6, 2.2, 1.35)
+	for k in 3:
+		kit.put(M.cylinder(0.11, 0.15, 0.3, 18), kit.steel, _at(-5.6 + (k - 1) * 0.4, 1.5, 2.3), Kit.STRUCTURE)
+	kit.put(M.sphere(0.06), _paint("e02030", 0.3), _at(-5.25, 1.41, 2.65))
+	_person(_anyone(), -7.0, 2.2, PI / 2, Color("6e6a28"))
+	_pendant(-5.6, 3.2, 2.2, Color("ffe0b0"), 0.85, 5.0)
+	_station(-3.7, 2.2, "Watch the cups", ["Three cups"])
+	# the rats, in a ring of old boards
+	var mid := Vector3(4.6, 0, 3.0)
+	kit.put(M.cylinder(1.9, 1.9, 0.5, 36), _paint("5a4a34", 0.95), Transform3D(Basis.from_scale(Vector3(1.25, 1, 0.8)), mid + Vector3(0, 0.45, 0)), Kit.STRUCTURE)
+	kit.put(M.cylinder(0.95, 1.0, 0.36, 28), _paint("4a2c1a", 0.7), Transform3D(Basis.from_scale(Vector3(1.4, 1, 0.75)), mid + Vector3(0, 0.86, 0)), Kit.STRUCTURE)
+	for k in 28:
+		var a := TAU * k / 28.0
+		var at := mid + Vector3(cos(a) * 2.42, 0.5, sin(a) * 1.56)
+		kit.box(Vector3(0.08, 1.0, 0.46), wood if k % 3 else kit.rusty, Transform3D(Basis(Vector3.UP, -atan2(sin(a) * 2.42, cos(a) * 1.56)), at), Kit.STRUCTURE)
+	for k in 5:
+		_rat(["b0a89c", "c87a5a", "7a8ac0", "8ab07a", "c090b8"][k], mid + Vector3(0, 0.78, 0), Vector2(1.62 + 0.09 * k, 0.94 + 0.09 * k), 1.5 + 0.13 * ((k * 3) % 5), k * 1.1)
+	kit.box(Vector3(0.05, 0.02, 0.6), kit.glow(Color("f0ebdf"), 1.0), _at(mid.x, 0.71, mid.z + 1.15), Kit.LITTER)
+	_solid(mid.x, mid.z, 4.9, 3.2, 1.0)
+	_person("crowd_h", mid.x + 0.4, mid.z - 2.2, 0.0, Color("383c50"))
+	_person(_anyone(), mid.x + 1.6, mid.z + 2.3, PI, _coat())
+	_pendant(4.6, 3.2, 3.0, Color("ffc890"), 1.05, 5.5)
+	_station(1.4, 3.2, "Bet on the rats", ["Bet on"])
+	var board := _wall(3).translated_local(Vector3(3.0, 2.7, 0.06)) # today's odds in chalk
+	kit.box(Vector3(2.8, 1.7, 0.08), _paint("1a221e", 0.95), board, Kit.STRUCTURE)
+	for k in 5:
+		kit.text(["COLONEL  2.5", "FUSE  3.6", "BEANS  5", "STATIC  7", "GRAVY  11"][k], 0.2, _paint("d8d8c8", 1.0), board.translated_local(Vector3(0, 0.6 - k * 0.3, 0.05)), Kit.STRUCTURE, 0.01)
+	# whoever counts the money, behind a grille
+	_counter(0, -5.6, 3.0, kit.steel, kit.rusty)
+	for k in 9:
+		kit.bar(Vector3(-1.3 + k * 0.325, 1.65, -5.6), Vector3(-1.3 + k * 0.325, 3.3, -5.6), 0.025, kit.steel)
+	kit.box(Vector3(3.0, 0.1, 0.12), kit.steel, _at(0, 3.3, -5.6), Kit.STRUCTURE)
+	kit.text("CASH ONLY", 0.3, kit.glow(accent, 2.2), _at(0, 3.62, -5.55))
+	for k in 5:
+		kit.put(M.rounded_box(0.34, 0.1 + 0.05 * (k % 3), 0.18, 0.02, 0.01), _paint("6a8a60", 0.9), _at(-0.9 + k * 0.42, 1.65, -5.75), Kit.LITTER)
+	_bench(-7.3, -1.2, PI / 2, 2.4, red)
+	_crate(6.9, -0.2, 0.9)
+	_crate(7.0, -0.2, 0.7, 0.9)
+	kit.barrels(-6.9, 5.3, 2)
+	kit.boxes(6.6, 5.6, 3)
+	_pipes(-6.5)
+	_sign(1, 1.6, 3.3, "NO LUCK, NO REFUND", 0.3, Color("ffb050"))
+	kit.graffiti(_wall(1).translated_local(Vector3(-4.6, 1.4, 0)))
+	kit.posters(_wall(2).translated_local(Vector3(4.6, 0.3, 0)))
+	for x in [-4.6, 4.8]: # nobody has opened a window in here, because there is none
+		kit.steam(Vector3(x, 2.6, -3.5), 1.6)
+
+## One that runs round and round, for practice.
+func _rat(c: String, middle: Vector3, wide: Vector2, pace: float, late: float) -> void:
+	var rat := Node3D.new()
+	add_child(rat)
+	var coat := M.pbr(Color(c), 0.95)
+	M.add(rat, M.sphere(1.0), coat, Vector3.ZERO, false).scale = Vector3(0.085, 0.085, 0.17)
+	M.add(rat, M.sphere(1.0), coat, Vector3(0, 0.02, 0.18), false).scale = Vector3(0.055, 0.055, 0.09)
+	for s in [-1.0, 1.0]:
+		M.add(rat, M.sphere(0.028), M.pbr(Color(c).lightened(0.3), 0.9), Vector3(s * 0.045, 0.075, 0.14), false)
+	var tail := Node3D.new()
+	tail.position.z = -0.15
+	rat.add_child(tail)
+	M.add(tail, M.capsule(0.011, 0.3), M.pbr(Color("c88a88"), 0.8), Vector3(0, -0.03, -0.14), false).rotation.x = PI / 2
+	_koi.append({"node": rat, "middle": middle, "wide": wide, "pace": pace, "late": late, "food": Vector3.ZERO})
+
 # ---------- businesses to own (business.gd) ----------
 const BUY := ["Buy the place", "Go through"]
 ## Makes something that stands upright face the room.
@@ -2402,14 +2550,14 @@ func _dream() -> void:
 		_solid(at.x, at.z, 2.4, 2.2, 1.6)
 	# the free couch, under rings that hum
 	var bed := _at(-2.6, 0, -4.0)
-	_bed_on(bed, 2.3, _paint(SHEET, 0.95))
-	_solid(-2.6, -4.0, 2.5, 3.6, 1.0)
+	_bed_on(bed, 2.3)
+	_solid(-2.6, -4.0, 2.5, 3.95, 1.0)
 	for n in 4:
 		kit.put(M.torus(1.5 - n * 0.32, 1.56 - n * 0.32), kit.glow(accent.lerp(Color("5ae0ff"), n / 3.0), 2.8), _at(-2.6, 3.4 + n * 0.22, -4.6), Kit.GLOW)
 	kit.bar(Vector3(-2.6, 4.0, -4.6), Vector3(-2.6, size.y, -4.6), 0.05, kit.steel, Kit.STRUCTURE)
 	_lamp(-2.6, 3.0, -4.0, Color("c8b8ff"), 1.8, 7.0)
 	_station(-0.3, -3.4, "Lie down", ["Dream for an hour"])
-	stations[-1].stage = _sleeper(bed, 0.9, -1.25, 1.2, 2.48, "4a3a8a", [Vector3(2.9, 2.7, 3.0), Vector3(0, 0.9, -0.4)])
+	stations[-1].stage = _sleeper(bed, 0.9, 2.3, "4a3a8a", [Vector3(2.9, 2.7, 3.0), Vector3(0, 0.9, -0.4)])
 	_person("crowd_d", 0.9, -5.7, 0.0, Color("c8cce0"))
 	# reception
 	_counter(4.4, -3.4, 4.0, white, _paint("3a3468", 0.3))

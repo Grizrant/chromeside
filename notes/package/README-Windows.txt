@@ -25,6 +25,9 @@ Once the Skyline Loft is yours (25,000 credits), you can invite them there, or t
 Every district has one business you can buy (a gold ¢ on the map). It pays you every midnight from then on.
 Goals (Tab) has a list of all eight, with prices and income.
 
+The Loaded Die in the Red Light district (D on the map) is a gambling den with four games,
+for in-game credits only.
+
 Tired of minigames? Switch them off under Settings (Esc).
 The Last Order in the Lantern Quarter (O on the map) is looking for a leader.
 

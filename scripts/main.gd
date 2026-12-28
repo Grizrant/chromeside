@@ -687,6 +687,8 @@ func _process(dt: float) -> void:
 			room.show.music = audio.beats()
 		room.beat = clock.beat
 		room.update(dt, player, scenes.other)
+		if room.view:
+			room.view.update(dt, weather.sky_mat)
 	else:
 		city.animate(_t)
 		traffic.update(dt)

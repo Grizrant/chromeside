@@ -940,5 +940,7 @@ class Sermon extends Game:
 
 
 static func create(id: String, main) -> Game:
+	if ":" in id: # with a stake
+		return load("res://scripts/gambling.gd").create(id, main)
 	var types := {"sequence": Sequence, "circuit": Circuit, "cipher": Cipher, "ice": Ice, "lift": Lift, "dance": Dance, "cook": Cook, "sort": Sort, "sermon": Sermon}
 	return types[id].new(main)

@@ -63,6 +63,16 @@ func _switch() -> void:
 		check(main.ui.sheet_open() and main.ui.sheet_box.get_child_count() > 3, id + " does not lead back to its menu")
 		for b in main.ui.sheet_box.get_children():
 			check(not (b is Button and "minigame" in b.text.to_lower() and not "No minigame" in b.text), "the menu still promises a minigame: %s" % (b.text if b is Button else ""))
+	for id in ["cards:50", "liar:50", "cups:50", "rats:50"]:
+		fresh()
+		main.st.s.erase("den")
+		main.start_game(id)
+		print("  %s without playing: %+d¢" % [id, int(main.st.s.cr) - 1000])
+		check(main.ui.game == null and main.ui.sheet_open(), id + " is still played")
+		check(int(main.st.s.cr) - 1000 == main.st.ahead_today(), id + " is not in the book")
+		press_entry("Back")
+		await wait(1)
+		check(main.ui.sheet_open() and main.ui.sheet_box.get_child_count() > 3, id + " does not lead back to its menu")
 	# the pay a menu names is the pay that comes
 	fresh()
 	var said: int = main.venues.auto_hack(main.venues.hack_pay(95))
@@ -74,6 +84,23 @@ func _switch() -> void:
 	main.start_game("lift")
 	check(main.ui.game != null, "minigames do not come back")
 	main.ui.close_sheet()
+	# the den: too poor for a table, and too lucky for the house
+	fresh()
+	main.st.s.erase("den")
+	main.st.s.cr = 60
+	main.ui.open_sheet(main.venues.station.bind("bones", ["Liar"]))
+	var on := func(): return main.ui.sheet_box.get_children().filter(func(b): return b is Button and b.text.begins_with("Liar") and not b.disabled).size()
+	check(on.call() == 2, "a stake nobody can pay is on offer, or one that can be paid is not")
+	press_entry("Liar")
+	await wait(2)
+	check(main.ui.game != null and int(main.st.s.cr) == 50, "the first table does not open for 10¢")
+	main.ui.close_sheet()
+	main.st.s.cr = 5000
+	main.st.count_bet(600)
+	main.ui.open_sheet(main.venues.station.bind("bones", ["Liar"]))
+	check(on.call() == 0, "the house never has enough")
+	main.ui.close_sheet()
+	main.st.s.erase("den")
 
 ## Every address can be delivered to, on foot and in time.
 func _parcels() -> void:

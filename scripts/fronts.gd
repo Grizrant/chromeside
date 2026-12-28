@@ -26,6 +26,28 @@ func build() -> void:
 		call("_" + key, f, c)
 		city._light(f * Vector3(0, 7.0, 3.4), c.lerp(Color.WHITE, 0.25), 2.6, 11.0, 1.0)
 		_notices(key, f)
+	for id in city.LED:
+		if city.LED[id] == "bones":
+			var d: Dictionary = city.doors[id]
+			_bones(Transform3D(Basis(Vector3.UP, atan2(d.out.x, d.out.z)), Vector3(d.pos.x, 0, d.pos.z) - d.out * 1.15), d.color)
+
+## The den in Red Light does not advertise. It has one die that always shows the same face, and a lamp over a peephole.
+func _bones(f: Transform3D, c: Color) -> void:
+	kit.box(Vector3(4.4, 0.92, 0.14), kit.dark, f.translated_local(Vector3(0, 4.55, 1.02)), Kit.STRUCTURE)
+	kit.text("LOADED DIE", 0.58, kit.glow(c, 2.2), f.translated_local(Vector3(0, 4.53, 1.12)))
+	kit.bar(f * Vector3(0, 5.0, 0.1), f * Vector3(0, 5.35, 1.3), 0.08, kit.rusty)
+	var at := f.translated_local(Vector3(0, 6.9, 1.5)) * Transform3D(Basis.from_euler(Vector3(0.18, 0.5, 0.32)), Vector3.ZERO)
+	kit.put(M.rounded_box(2.0, 2.0, 2.0, 0.3, 0.2), _paint("a01c24", 0.3), at.translated_local(Vector3(0, -1.0, 0)), Kit.STRUCTURE)
+	for p in [Vector2(-0.52, 0.55), Vector2(-0.52, 0), Vector2(-0.52, -0.55), Vector2(0.52, 0.55), Vector2(0.52, 0), Vector2(0.52, -0.55)]:
+		for turn in [0.0, PI / 2, -PI / 2]:
+			var face := at * Transform3D(Basis(Vector3.UP, turn), Vector3.ZERO)
+			kit.put(M.cylinder(0.17, 0.17, 0.04, 20), kit.glow(Color("ffe8c8"), 1.8), face.translated_local(Vector3(p.x, p.y, 1.0)) * Transform3D(FLAT, Vector3.ZERO), Kit.GLOW)
+	_line(f, [Vector3(0, 7.9, 1.4), Vector3(0, 8.9, 1.2), Vector3(0, 9.1, 0.1)], 0.05, kit.steel)
+	# the peephole, and the lamp that says whether somebody is in
+	kit.box(Vector3(0.7, 0.24, 0.08), kit.dark, f.translated_local(Vector3(0, 2.55, 0.42)), Kit.STRUCTURE)
+	kit.box(Vector3(0.56, 0.1, 0.04), kit.glow(Color("ffd890"), 2.4), f.translated_local(Vector3(0, 2.55, 0.47)), Kit.GLOW)
+	kit.put(M.sphere(0.16), kit.glow(c, 4.0), f.translated_local(Vector3(1.55, 3.4, 0.5)), Kit.GLOW)
+	city._light(f * Vector3(0, 5.6, 3.0), c, 2.2, 9.0, 1.0)
 
 ## Two signs in one spot: FOR SALE, and OPEN once somebody has bought it. main.gd shows the one that is true.
 func _notices(key: String, f: Transform3D) -> void:

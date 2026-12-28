@@ -4,6 +4,7 @@ extends RefCounted
 const M := preload("res://scripts/mesh_lib.gd")
 const Person := preload("res://scripts/character.gd")
 const Pool := preload("res://scripts/pool.gd")
+const Skyline := preload("res://scripts/skyline.gd")
 
 var s # scenes.gd
 var main
@@ -458,20 +459,28 @@ func _scope(_thing: String, _line: String) -> void:
 		var look := ShaderMaterial.new()
 		look.shader = preload("res://shaders/scope.gdshader")
 		rim.material = look
-		main._shade.add_sibling(rim)
-		main._shade.get_parent().move_child(rim, main._shade.get_index())
+		main.ui.add_child(rim) # under the words
+		main.ui.move_child(rim, 0)
 		me.lean(tube.eye, 0.0)
-		main.cam.fov = 24.0
-		var glass: Vector3 = tube.eye + tube.way * 0.9 + Vector3(0, 1.0, 0)
-		var out := Vector3(tube.way.x, -0.06, tube.way.z) # over the roofs, not into the clouds
-		_film(glass, glass + out * 5.0)
-		s._fade(0.0)
-		t = 0.0
-		while t < 4.8 and not s._skip:
-			var pan := Vector3(1.6 * sin(t * 0.7 - 0.8), 0.6 * sin(t * 0.5), 0)
-			s._shot = [glass, glass + out * 5.0 + pan]
-			t += await s._tick
-		await s._fade(1.0)
+		var glass: Vector3 = tube.eye + tube.way * 2.4 + Vector3(0, 0.6, 0) # just outside the pane
+		var found: Array = Skyline.SIGHTS.duplicate()
+		found.shuffle()
+		main.room.view.pass_by()
+		for sight in found.slice(0, 2):
+			t = 0.0
+			while t < 4.4 and not s._skip and main.room:
+				var there: Vector3 = main.room.view.sight(sight)
+				var u := smoothstep(0.0, 1.6, t) # it swings over, and closes in
+				main.cam.fov = lerpf(27.0, 17.0, u)
+				var hand := Vector3(sin(t * 1.3), 0.7 * sin(t * 1.9), 0) * 2.0 + Vector3(-60, 10, 0) * (1.0 - u)
+				_film(glass, there + hand)
+				if t == 0.0:
+					s._fade(0.0)
+				if t > 1.2:
+					s._say("", sight[1])
+				t += await s._tick
+			s._say("", "")
+			await s._fade(1.0)
 		rim.queue_free()
 		main.cam.fov = main.FOV
 	me.lean(tube.eye, 0.0)

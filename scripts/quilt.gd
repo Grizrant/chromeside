@@ -6,15 +6,14 @@ const M := preload("res://scripts/mesh_lib.gd")
 ## Which parts of a body hold it up, and how thick they are.
 const LIMBS := [["Hips", "Spine1", 0.28], ["Spine1", "Neck", 0.23], ["LeftUpLeg", "LeftLeg", 0.22], ["LeftLeg", "LeftFoot", 0.12], ["LeftFoot", "LeftToe_End", 0.08],
 	["RightUpLeg", "RightLeg", 0.22], ["RightLeg", "RightFoot", 0.12], ["RightFoot", "RightToe_End", 0.08],
-	["LeftArm", "LeftForeArm", 0.16], ["LeftForeArm", "LeftHandMiddle1", 0.08], ["RightArm", "RightForeArm", 0.16], ["RightForeArm", "RightHandMiddle1", 0.08]]
-const FOOT := 1.78
+	["LeftArm", "LeftForeArm", 0.12], ["LeftForeArm", "LeftHandMiddle1", 0.08], ["RightArm", "RightForeArm", 0.12], ["RightForeArm", "RightHandMiddle1", 0.08]]
 static var _sheet: Mesh
 
 var _look: ShaderMaterial
 var _folded: float
 var _up := 0.0
 
-func _init(wide: float, pillow: float, colour: Color) -> void:
+func _init(wide: float, long: float, pillow: float, colour: Color) -> void:
 	if _sheet == null:
 		_sheet = _flat(44, 56)
 	mesh = _sheet
@@ -22,12 +21,12 @@ func _init(wide: float, pillow: float, colour: Color) -> void:
 	_look = ShaderMaterial.new()
 	_look.shader = preload("res://shaders/quilt.gdshader")
 	_look.set_shader_parameter("wide", wide)
-	_look.set_shader_parameter("foot", FOOT)
-	_look.set_shader_parameter("full", FOOT - pillow - 0.75)
+	_look.set_shader_parameter("foot", long * 0.5)
+	_look.set_shader_parameter("full", long * 0.5 - pillow - 0.75)
 	_look.set_shader_parameter("colour", colour)
 	_look.set_shader_parameter("hem", colour.lerp(Color("c8c0b0"), 0.55))
 	material_override = _look
-	custom_aabb = AABB(Vector3(-wide * 0.5, -0.2, -1.8), Vector3(wide, 1.4, 3.6))
+	custom_aabb = AABB(Vector3(-wide * 0.5, -0.3, -long * 0.5), Vector3(wide, 1.6, long))
 	fold()
 
 func fold() -> void:

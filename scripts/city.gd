@@ -27,14 +27,14 @@ const SHAPES := {
 	"flared": ["servers", "pharmacy", "lobby"], "silos": ["warehouse", "farm", "workshop"], "octagon": ["bar", "arcade", "pawn"],
 }
 ## Doors in ordinary blocks that always lead to the same place. This one faces the Last Machine.
-const LED := {"-3_-2_2": "order"}
+const LED := {"-3_-2_2": "order", "-4_1_1": "bones"}
 const ROOM_SIGNS := {
 	"store": ["MINIMART", "QUICK 9", "ALL NIGHT"], "laundry": ["WASH", "SUDS"], "flat": ["BLOCK 7", "BLOCK 12", "ROOMS"], "pawn": ["PAWN", "CASH NOW"],
 	"bar": ["LAST CALL", "THE DRIP", "RUST BAR"], "arcade": ["ARCADE", "HI-SCORE"], "lobby": ["ZENTEK", "ORBIS", "HALCYON"], "servers": ["COLDCORE", "HOSTING"],
 	"workshop": ["FIXIT", "GARAGE"], "warehouse": ["DEPOT 4", "STORAGE", "FREIGHT"], "capsules": ["SLEEP BOX", "CAPSULES"], "pharmacy": ["PHARMA", "MEDS"],
 	"shrine": ["SHRINE", "INCENSE"], "farm": ["GREENS", "HYDRO"],
 	"lounge": ["ROUGE", "SCARLET", "MOONLIGHT"], "hotel": ["HOTEL HEART", "HOTEL AMOUR", "HOTEL LUNA"], "karaoke": ["KARAOKE", "SING SING"],
-	"shack": ["NO. 14", "NO. 9B", "NO. 31"], "revue": ["VELVET CIRCUIT"], "order": ["THE LAST ORDER"],
+	"shack": ["NO. 14", "NO. 9B", "NO. 31"], "revue": ["VELVET CIRCUIT"], "order": ["THE LAST ORDER"], "bones": ["LOADED DIE"],
 }
 # advertising on walls that face a crossing: [block, tower side (x, z), wall side, picture, words]
 const ADS := [
@@ -637,6 +637,8 @@ func _way_in(t: Dictionary, lx: float, c: Color) -> void:
 	var name_: String = words[count % words.size()]
 	if LED.has(t.id):
 		t.room = LED[t.id]
+		if t.room == "bones":
+			c = Color("ff4a3a")
 	elif Business.behind(t.id):
 		t.room = Business.behind(t.id)
 		c = Color(Business.LIST[t.room].c)

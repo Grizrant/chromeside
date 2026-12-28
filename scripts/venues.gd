@@ -8,8 +8,9 @@ const Romance = preload("res://scripts/romance.gd")
 
 const Districts = preload("res://scripts/districts.gd")
 const Business = preload("res://scripts/business.gd")
+const Gambling = preload("res://scripts/gambling.gd")
 const ABOUT := {
-	"C": "The big square and the ripperdoc.", "R": "Afterglow, lounges and hotels under red neon.", "K": "Shacks, the Data Den and the best soup in the city.",
+	"C": "The big square and the ripperdoc.", "R": "Afterglow, lounges, hotels and a den with no licence.", "K": "Shacks, the Data Den and the best soup in the city.",
 	"L": "Noodles 24/7, shrines, market stalls and the Last Machine.", "H": "Helix Corp, clean pavements, many cameras.", "G": "Skyline Loft, greenhouses and the last real trees.",
 	"S": "Iron Grid Gym, furnaces and warm ash.", "Q": "Your Home Pod, Dash Couriers, cranes and black water.",
 }
@@ -81,6 +82,9 @@ func room(key: String) -> Dictionary:
 				_act("Order a cocktail", "Fun and social", int(22 * half), 45, {"fun": 16, "social": 12}, "The singer holds the last note until the ice melts.")]}
 		"order":
 			return _order()
+		"bones":
+			at_table = ""
+			return _bones()
 		"revue":
 			return {"title": "Velvet Circuit", "text": "A live show in evening dress: three dancers, one singer and far too many light bulbs.", "acts": [
 				_act("Watch the show", "A lot of fun and some company", int(26 * half), 45, {"fun": 26, "social": 8}, "The kick line lands on the last beat, and the whole room is on its feet."),
@@ -129,6 +133,28 @@ func room(key: String) -> Dictionary:
 				_act("Eat a real tomato", "Food and mood", 0 if st.friend("linden") else 20, 10, {"food": 18, "fun": 9}, "You close your eyes for that one.")]}
 	return {"title": "Shrine of the Last Machine", "text": "It served noodles for forty years and never lied.", "acts": [
 		_act("Light incense", "Calm", 0 if st.friend("sora") else 5, 20, {"fun": 20 if st.friend("sora") else 10, "social": 4}, "The smoke curls. The robot's eyes flicker, or it was the candles.")]}
+
+# ---------- the Loaded Die ----------
+const TABLES := {
+	"cards": ["Twenty-one", "Even money, or 3 to 2 for an ace and a ten"], "liar": ["Liar's dice", "A win pays 1.9 times the stake"],
+	"cups": ["Three cups", "1.2 to 5 times the stake, if your eyes are quick"], "rats": ["Bet on the rats", "2.5 to 11 times the stake"]}
+## The game that was played last, so that its own table comes up again afterwards.
+var at_table := ""
+
+func _bones() -> Dictionary:
+	var acts := []
+	var ahead := st.ahead_today()
+	var why := "They have seen enough of you for today" if ahead >= Gambling.ENOUGH else ("Too tired to count" if st.s.energy < 6 else "")
+	for k in TABLES:
+		if at_table in ["", k]:
+			for stake in Gambling.STAKES:
+				acts.append(_a("%s  ·  %d¢" % [TABLES[k][0], stake], TABLES[k][1], _sit_down.bind(k, stake), why if why else _need(stake)))
+	return {"title": "The Loaded Die", "text": "No licence, no windows, no receipts. The house keeps a little of everything, and shows you the door for the day once you are %d¢ ahead.%s" % [Gambling.ENOUGH,
+		" Today you are %d¢ %s." % [absi(ahead), "ahead" if ahead > 0 else "behind"] if ahead else ""], "acts": acts}
+
+func _sit_down(what: String, stake: int) -> void:
+	at_table = what
+	main.start_game("%s:%d" % [what, stake])
 
 # ---------- businesses ----------
 ## What each of them offers to whoever walks in: label, what it does, price, minutes, needs and the words after it.

@@ -97,6 +97,14 @@ The screenshot path `/tmp/shots` is set at the top of `tests/tour.gd`; change it
 are swapped in `_way_in`, so every other door stays where it was. `scripts/fronts.gd` hangs the large emblem over each, last of all and without the
 city's random numbers; its rooms are at the end of `interior.gd`; the rules are in `state.gd` (`buy`, `_pay_out`) and `venues.gd` (`_business`).
 Tests: `_businesses` in `tests/work.gd`, `tests/scenes.tscn -- part=own`. Pictures: `tests/views.tscn -- front-tea,front-tea-day,in-tea`.
+`scripts/gambling.gd` holds the four games of the Loaded Die (`City.LED` leads an ordinary door to it); `minigames.gd` hands every id with a ":" to it,
+such as `cards:50`. Run `tests/odds.gd` after changing a rule or a number: it plays thousands of games and checks what comes back.
+`scripts/skyline.gd` and the `skyline_*` shaders are the city outside the Skyline Loft; `GLASS` in `interior.gd` lists the openings. What the telescope finds
+is in `SIGHTS`.
+
+    godot --headless --path . --script res://tests/odds.gd                   # the four gambling games: odds, pay, the daily limit
+    godot --headless --fixed-fps 20 --path . res://tests/beds.tscn           # both bodies in every bed; pictures: see its first lines
+
 `scripts/vending.gd` places the vending machines after everything else, without the city's random numbers. `_fits` keeps them off the road
 and away from doors, contacts and other things to do; `city.vendors` lists them.
 

@@ -53,6 +53,7 @@ const LINES := {
 	"shack": ["Sit. There is always one more bowl.", "Roof leaks on the left. Sit on the right."],
 	"lounge": ["She sings that one for the dockers.", "First one is weak. Second one is not."],
 	"order": ["The queue outside is long. Bring them in.", "Every bowl is a promise, they say.", "It blinked last night. I swear it blinked."],
+	"bones": ["Money on the table, hands off the table.", "You were never here. Neither was I.", "Lucky night? They all say that."],
 	"revue": ["Second show is the good one. So is the first.", "On the house? No. But I respect the attempt."],
 	"radio": ["You are on in three. Two.", "Say hello. Do not mention the mayor.", "That was good. Say it again, slower."],
 	"casino": ["The house wishes you luck. The house does not mean it.", "Somebody won here once. Lovely person."],

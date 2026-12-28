@@ -226,6 +226,17 @@ func _miss_sermon() -> String:
 	add_flock(-gone)
 	return "No sermon yesterday. %d of your followers found another Machine." % gone
 
+# ---------- the Loaded Die ----------
+## Kept in the save as `den`: the day of the last game, how far ahead of the house the player is on it, and overall.
+func count_bet(won: int) -> void:
+	var d: Dictionary = s.get("den", {})
+	var fresh_day: bool = int(d.get("day", 0)) != int(s.day)
+	s["den"] = {"day": int(s.day), "ahead": won + (0 if fresh_day else int(d.get("ahead", 0))), "all": won + int(d.get("all", 0))}
+
+func ahead_today() -> int:
+	var d: Dictionary = s.get("den", {})
+	return int(d.get("ahead", 0)) if int(d.get("day", 0)) == int(s.day) else 0
+
 # ---------- businesses ----------
 ## Kept in the save as `biz`: the kind of business, the day it was bought and what it has brought in since.
 func owns(kind: String) -> bool:

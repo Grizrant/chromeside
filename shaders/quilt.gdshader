@@ -24,7 +24,7 @@ float drape(vec2 q, float v) {
 		float d = distance(q, a + way * u);
 		float r = from_[i].w;
 		float top = mix(from_[i].y, to_[i].y, u) + r + 0.035;
-		float h = top * (1.0 - smoothstep(r * 0.7, r * 0.7 + 0.42, d)) * to_[i].w * pocket;
+		float h = top * (1.0 - smoothstep(r * 0.4, r * 0.7 + 0.55, d)) * to_[i].w * pocket;
 		// a rounded maximum: cloth does not crease where two limbs meet
 		float k = 0.07;
 		float m = max(k - abs(y - h), 0.0) / k;
@@ -37,7 +37,7 @@ float drape(vec2 q, float v) {
 	y += 0.012 * sin(q.x * 9.0 + sin(q.y * 4.0) * 2.0) * smoothstep(0.1, 0.4, y);
 	// the upper edge is turned over
 	y += 0.05 * sqrt(max(0.0, 1.0 - pow((v * full - 0.13) / 0.13, 2.0)));
-	return mix(-0.16, y, smoothstep(0.0, 0.075, rim)); // tucked in
+	return mix(-0.24, y, smoothstep(0.0, 0.075, rim)); // tucked in
 }
 
 vec3 place(vec2 uv) {

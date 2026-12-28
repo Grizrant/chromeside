@@ -115,8 +115,8 @@ class Minimap extends Control:
 		for id in City.LED:
 			var p := _put(main.city.doors[id].pos)
 			if Rect2(Vector2.ZERO, size).grow(8).has_point(p):
-				draw_circle(p, 8.0, Color("ffb850"))
-				draw_string(font, p + Vector2(-8, 5), "O", HORIZONTAL_ALIGNMENT_CENTER, 16, 13, Color("0b0a1a"))
+				draw_circle(p, 8.0, Color({"order": "ffb850", "bones": "ff5a48"}[City.LED[id]]))
+				draw_string(font, p + Vector2(-8, 5), {"order": "O", "bones": "D"}[City.LED[id]], HORIZONTAL_ALIGNMENT_CENTER, 16, 13, Color("0b0a1a"))
 		for k in Business.LIST:
 			var p := _put(main.city.doors[Business.LIST[k].door].pos)
 			if Rect2(Vector2.ZERO, size).grow(8).has_point(p):
@@ -639,7 +639,7 @@ func _settings() -> Dictionary:
 		acts.append({"label": "Graphics: %s%s" % [names[i], "  ✔" if main.weather.quality == i else ""], "info": info[i], "why": "", "run": func(): main.set_quality(i)})
 	acts.append({"label": "Fullscreen on or off  [F11]", "info": "", "why": "", "run": func(): main.toggle_fullscreen()})
 	acts.append({"label": "Shake, rumble and lightning: %s" % ("on" if main.effects_on() else "off"), "info": "", "why": "", "run": func(): main.toggle_effects()})
-	acts.append({"label": "Minigames: %s" % ("on" if main.st.games_on() else "off"), "info": "Jobs, netruns, lifting and dancing are played." if main.st.games_on() else "Jobs, netruns, lifting and dancing give an ordinary result at once.", "why": "", "run": func(): main.toggle_games()})
+	acts.append({"label": "Minigames: %s" % ("on" if main.st.games_on() else "off"), "info": "Jobs, netruns, lifting, dancing and gambling are played." if main.st.games_on() else "Jobs, netruns, lifting, dancing and gambling give an ordinary result at once.", "why": "", "run": func(): main.toggle_games()})
 	acts.append({"label": "Sound on or off  [M]", "info": "", "why": "", "run": func(): main.audio.toggle_mute()})
 	acts.append({"label": "Save and return to title", "info": "", "why": "", "run": func(): main.to_title()})
 	acts.append({"label": "Save and quit the game", "info": "", "why": "", "run": func(): main.quit_game()})

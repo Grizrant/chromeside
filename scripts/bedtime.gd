@@ -51,15 +51,16 @@ const BACK := {
 	"hips": Vector3(0, 0.115, 0), "turn": Vector3(0, -90, 0), "curl": Vector3(7, 0, 0), "head": Vector3(6, 10, 0),
 	"foot_l": Vector3(0.13, 0.085, 0.82), "foot_r": Vector3(-0.12, 0.085, 0.83), "knee_l": Vector3(0.25, 1, 0), "knee_r": Vector3(-0.25, 1, 0),
 	"point": Vector3(28, 28, 0),
-	"hand_l": Vector3(0.3, 0.11, 0.0), "hand_r": Vector3(-0.02, 0.305, -0.17), "palm_l": Vector3(-0.2, -1, 0), "palm_r": Vector3(0, -1, 0.1),
-	"cover": Vector3(-0.35, 0, 0),
+	"hand_l": Vector3(0.3, 0.065, 0.0), "hand_r": Vector3(-0.02, 0.305, -0.17), "palm_l": Vector3(-0.2, -1, 0), "palm_r": Vector3(0, -1, 0.1),
+	"cover": Vector3(-0.35, 0, 0), "elbow": Vector3.ZERO,
 }
 const SIDE := {
-	"hips": Vector3(-0.12, 0.15, 0.0), "turn": Vector3(0, -90, 78), "curl": Vector3(20, 0, 0), "head": Vector3(14, 0, 0),
+	"hips": Vector3(-0.12, 0.165, 0.0), "turn": Vector3(0, -90, 78), "curl": Vector3(20, 0, 0), "head": Vector3(14, 0, 0),
 	"foot_l": Vector3(-0.08, 0.05, 0.72), "foot_r": Vector3(0.04, 0.09, 0.6), "knee_l": Vector3(1, 0.05, 0), "knee_r": Vector3(1, 0.25, 0),
 	"point": Vector3(25, 25, 0),
-	"hand_l": Vector3(0.2, 0.05, -0.6), "hand_r": Vector3(0.24, 0.05, -0.3), "palm_l": Vector3(-0.1, -1, 0), "palm_r": Vector3(0, -1, 0),
-	"cover": Vector3(-0.4, 0, 0),
+	"hand_l": Vector3(0.34, 0.17, -0.6), "hand_r": Vector3(0.26, 0.05, -0.3), "palm_l": Vector3(-0.1, -1, 0), "palm_r": Vector3(0, -1, 0),
+	"elbow": Vector3(1, 0, 0), # the arm one lies on stays on the mattress
+	"cover": Vector3(-0.32, 0, 0),
 }
 
 func _way_in() -> Dictionary:
@@ -210,7 +211,7 @@ func _pose(p: Dictionary) -> void:
 	for side in ["Left", "Right"]:
 		var k: String = "_l" if side == "Left" else "_r"
 		_leg(side, p["foot" + k], p["knee" + k], deg_to_rad(p.point.x if side == "Left" else p.point.y))
-		_arm(side, p["hand" + k], p["palm" + k])
+		_arm(side, p["hand" + k], p["palm" + k], p.get("elbow", Vector3.ZERO).x if side == "Left" else 0.0)
 	for i in _sk.get_bone_count():
 		var b := _sk.get_bone_name(i)
 		if _delta.has(b):
@@ -264,7 +265,7 @@ func _leg(side: String, ankle: Vector3, pole: Vector3, point: float) -> void:
 	_follow(foot, level * Basis(Vector3.RIGHT, point))
 	_follow(side + "ToeBase", _delta[foot] * Basis(Vector3.RIGHT, -point * 0.3))
 
-func _arm(side: String, palm_to: Vector3, faces: Vector3) -> void:
+func _arm(side: String, palm_to: Vector3, faces: Vector3, flat_out: float) -> void:
 	var out := 1.0 if side == "Left" else -1.0
 	var up := side + "Arm"
 	var fore := side + "ForeArm"
@@ -282,7 +283,7 @@ func _arm(side: String, palm_to: Vector3, faces: Vector3) -> void:
 	var fingers := _span(hand, hand + "Middle1")
 	var a := _span(up, fore).length()
 	var c := _span(fore, hand).length()
-	var pole: Vector3 = chest * Vector3(out * 0.75, -0.25, -0.65)
+	var pole: Vector3 = (chest * Vector3(out * 0.75, -0.25, -0.65)).lerp(Vector3(0.6, 0.0, 0.8), flat_out)
 	var wrist := palm_to
 	var b := []
 	var turned: Basis

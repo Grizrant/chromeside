@@ -131,6 +131,36 @@ static func rounded_box(w: float, h: float, d: float, r := 0.1, bevel := 0.05) -
 		_cache[key] = prism(outline(w, d, r, 4), h, true, min(bevel, h * 0.4))
 	return _cache[key]
 
+## Something stuffed, standing on y = 0: boxy with round edges the smaller `edge` is. dent: how deep a head has sunk into the top.
+static func cushion(w: float, h: float, d: float, edge := 0.5, dent := 0.0) -> ArrayMesh:
+	var key := "cu%.2f|%.2f|%.2f|%.2f|%.2f" % [w, h, d, edge, dent]
+	if _cache.has(key):
+		return _cache[key]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(0)
+	var round_ := func(v: float, e: float) -> float: return signf(v) * pow(absf(v), e)
+	var n := 48
+	var rows := 20
+	for j in rows + 1:
+		var b := PI * (float(j) / rows - 0.5)
+		for i in n + 1:
+			var a := TAU * i / n
+			var out: float = round_.call(cos(b), edge)
+			var p := Vector3(out * round_.call(cos(a), edge) * w * 0.5, (round_.call(sin(b), edge) + 1.0) * h * 0.5, out * round_.call(sin(a), edge) * d * 0.5)
+			if p.y > h * 0.5:
+				p.y -= dent * exp(-pow(p.x / 0.34, 2.0) - pow(p.z / 0.3, 2.0))
+			st.set_uv(Vector2(p.x, p.z + p.y))
+			st.add_vertex(p)
+	for j in rows:
+		for i in n:
+			var k := j * (n + 1) + i
+			for v in [k, k + 1, k + n + 1, k + 1, k + n + 2, k + n + 1]:
+				st.add_index(v)
+	st.generate_normals()
+	_cache[key] = st.commit()
+	return _cache[key]
+
 static func sphere(r: float) -> SphereMesh:
 	var key := "s%.3f" % r
 	if not _cache.has(key):
