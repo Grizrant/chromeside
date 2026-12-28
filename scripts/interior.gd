@@ -11,6 +11,7 @@ const Revue = preload("res://scripts/revue.gd")
 const Dance = preload("res://scripts/dance.gd")
 const ROOM = preload("res://shaders/room.gdshader")
 const WINDOW = preload("res://shaders/window.gdshader")
+const TILE = preload("res://shaders/tile.gdshader")
 ## Rooms stand here, far outside the city, so neither can be seen from the other.
 const SPOT := Vector3(1000, 0, 0)
 
@@ -64,11 +65,22 @@ var _t := 0.0
 ## What lies under the quilt of a bed that can be slept in.
 const SHEET := "9a9488"
 const Quilt := preload("res://scripts/quilt.gd")
+const Pool := preload("res://scripts/pool.gd")
 ## A bed that is not in the room itself, for places that rent them out. Described like the stage of a bed (see _sleeper).
 var cabin := {}
 ## Where the player and a friend sit on an evening out (see _booth), or empty.
 var booth := {}
 var _shadows := 0
+var _wet: Array = [] # the tiles of the shower in the loft
+## Where things stand in the loft, for the scenes in homelife.gd.
+var places := {}
+## Koi: {node, middle, wide, pace, late}. They come to `fed` while it is a place in the world.
+var _koi: Array = []
+var fed = null
+var _hungry := 0.0
+var music := false # a record is on
+var _platter: Node3D
+var _clear: StandardMaterial3D # glass one can see through
 ## The show on the stage, in the room that has one.
 var show: Revue
 var beat := 0.0 # of the music, set from outside
@@ -233,6 +245,21 @@ func update(dt: float, player: Node3D, busy: Node3D = null) -> void:
 		if kind == "order":
 			g.node.watch(player)
 		g.node.animate(dt, 0.0)
+	_hungry = move_toward(_hungry, 1.0 if fed != null else 0.0, dt * 0.7)
+	for k in _koi.size():
+		var f: Dictionary = _koi[k]
+		var a: float = _t * f.pace + f.late
+		var at: Vector3 = f.middle + Vector3(cos(a) * f.wide.x, 0, sin(a) * f.wide.y)
+		if fed != null:
+			f.food = fed - SPOT + Vector3(cos(k * 1.05 + _t * 0.4), 0.0, sin(k * 1.05 + _t * 0.4) * 0.7) * (0.5 + 0.16 * (k % 3)) + Vector3(0, f.middle.y - fed.y, 0)
+		at = at.lerp(f.food, smoothstep(0.0, 1.0, _hungry))
+		var way: Vector3 = at - f.node.position
+		if way.length() > 0.0005:
+			f.node.rotation.y = lerp_angle(f.node.rotation.y, atan2(way.x, way.z), 1.0 - exp(-dt * 6.0))
+		f.node.position = at
+		f.node.get_child(1).rotation.y = 0.5 * sin(_t * 7.0 + f.late)
+	if _platter and music:
+		_platter.rotate_y(dt * 3.5)
 	for s in _spin:
 		s.node.rotate_object_local(Vector3.UP, dt * s.speed)
 	if kind == "club":
@@ -277,8 +304,117 @@ func _sleeper(at: Transform3D, top: float, pillow: float, edge: float, wide: flo
 	return {"kind": "bed", "at": Transform3D(at.basis, at.origin + SPOT), "top": top, "pillow": pillow, "edge": edge, "cam": cam, "side": side, "quilt": quilt}
 
 ## Where the player showers: the spot under the water, the shower head and the camera. They face the camera first.
-func _shower(stand: Vector3, head: Vector3, cam: Vector3) -> Dictionary:
-	return {"kind": "shower", "stand": SPOT + stand, "head": SPOT + head, "view": SPOT + cam}
+## `wide` is the radius of the head. `wet` are the tiles that glisten while the water runs.
+func _shower(stand: Vector3, head: Vector3, cam: Vector3, wide := 0.2, wet := []) -> Dictionary:
+	return {"kind": "shower", "stand": SPOT + stand, "head": SPOT + head, "view": SPOT + cam, "wide": wide, "wet": wet}
+
+func _tiles(a: String, b: String, grout: String, tile: Vector2, bond := 0.5, veins := 0.0) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = TILE
+	for e in [["glaze_a", Color(a)], ["glaze_b", Color(b)], ["grout", Color(grout)], ["size", tile], ["bond", bond], ["veins", veins], ["noise", kit.noise]]:
+		m.set_shader_parameter(e[0], e[1])
+	return m
+
+## A sheet of clear glass in a slim metal frame, standing on height `y`, w along its local x.
+func _pane(f: Transform3D, w: float, h: float, y := 0.0) -> void:
+	if _clear == null:
+		_clear = StandardMaterial3D.new()
+		_clear.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_clear.albedo_color = Color(0.78, 0.93, 0.92, 0.09)
+		_clear.roughness = 0.2
+		_clear.metallic_specular = 0.25
+		_clear.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var q := QuadMesh.new()
+	q.size = Vector2(w, h)
+	var sheet := M.add(self, q, _clear, Vector3.ZERO, false)
+	sheet.transform = f.translated_local(Vector3(0, y + h * 0.5, 0))
+	for s in [-0.5, 0.5]: # the cut edges are greener than the sheet
+		kit.box(Vector3(0.025, h, 0.03), kit.glow(Color("8fd8cc"), 0.12), f.translated_local(Vector3(s * w, y + h * 0.5, 0)), Kit.STRUCTURE)
+	kit.box(Vector3(w + 0.04, 0.05, 0.05), kit.steel, f.translated_local(Vector3(0, y + h, 0)), Kit.STRUCTURE)
+	kit.box(Vector3(w + 0.04, 0.04, 0.05), kit.steel, f.translated_local(Vector3(0, y + 0.02, 0)), Kit.STRUCTURE)
+
+## Pipe, mixer with two taps, hand shower on a hose and the big head. `f` is on the wall at floor height, z into the room.
+func _fittings(f: Transform3D, high: float, out: float, wide: float, hand := true) -> void:
+	var chrome := kit.worn(Color("c4c9ce"), 0.16, 0.95, 0.0)
+	kit.bar(f * Vector3(0, 1.75, 0.09), f * Vector3(0, high + 0.14, 0.09), 0.032, chrome, Kit.STRUCTURE, 12)
+	kit.bar(f * Vector3(0, high + 0.14, 0.09), f * Vector3(0, high + 0.14, out), 0.032, chrome, Kit.STRUCTURE, 12)
+	kit.put(M.sphere(0.036), chrome, f.translated_local(Vector3(0, high + 0.14, 0.09)), Kit.STRUCTURE)
+	kit.bar(f * Vector3(0, high + 0.14, out), f * Vector3(0, high + 0.03, out), 0.04, chrome, Kit.STRUCTURE, 12)
+	var plate := f.translated_local(Vector3(0, high, out))
+	kit.put(M.cylinder(wide * 0.8, wide, 0.03, 32), chrome, plate.translated_local(Vector3(0, 0.02, 0)), Kit.STRUCTURE)
+	kit.put(M.cylinder(wide * 0.94, wide * 0.94, 0.012, 32), kit.dark, plate, Kit.STRUCTURE)
+	for ring in 3: # nozzles
+		for k in 6 + ring * 5:
+			var a := TAU * k / (6 + ring * 5)
+			kit.put(M.cylinder(0.008, 0.008, 0.012, 6), chrome, plate.translated_local(Vector3(cos(a), 0, sin(a)) * wide * (0.28 + ring * 0.27) + Vector3(0, -0.01, 0)), Kit.LITTER)
+	for y in [2.3, high - 0.35]: # clamps
+		kit.bar(f * Vector3(0, y, 0), f * Vector3(0, y, 0.1), 0.02, chrome, Kit.DETAIL, 8)
+	# the mixer
+	var side := Basis(Vector3.BACK, PI / 2)
+	kit.put(M.cylinder(0.055, 0.055, 0.5, 16), chrome, f.translated_local(Vector3(0, 1.7, 0.12)) * Transform3D(side, Vector3.ZERO), Kit.STRUCTURE)
+	for s in [-1.0, 1.0]:
+		kit.put(M.cylinder(0.075, 0.075, 0.09, 16), chrome, f.translated_local(Vector3(s * 0.29, 1.7, 0.12)) * Transform3D(side, Vector3.ZERO), Kit.STRUCTURE)
+		kit.put(M.cylinder(0.05, 0.05, 0.02, 16), kit.glow(Color("ff5a40") if s < 0.0 else Color("4aa0ff"), 0.9), f.translated_local(Vector3(s * 0.345, 1.7, 0.12)) * Transform3D(side, Vector3.ZERO), Kit.GLOW)
+		kit.bar(f * Vector3(s * 0.17, 1.7, 0), f * Vector3(s * 0.17, 1.7, 0.1), 0.028, chrome, Kit.DETAIL, 8)
+	if hand:
+		var hook := Vector3(0.0, 2.55, 0.15)
+		kit.box(Vector3(0.09, 0.08, 0.12), chrome, f.translated_local(hook))
+		kit.bar(f * (hook + Vector3(0, -0.16, 0.03)), f * (hook + Vector3(0, 0.12, 0.1)), 0.024, chrome, Kit.DETAIL, 8)
+		kit.put(M.cylinder(0.05, 0.085, 0.05, 16), chrome, f.translated_local(hook + Vector3(0, 0.15, 0.13)) * Transform3D(Basis(Vector3.RIGHT, 1.0), Vector3.ZERO))
+		var from := hook + Vector3(0, -0.16, 0.03)
+		var to := Vector3(0.1, 1.66, 0.14)
+		var last := from
+		for k in range(1, 13): # the hose hangs in a loop
+			var u := k / 12.0
+			var p := from.lerp(to, u) + Vector3(0.2 * sin(u * PI), -0.62 * sin(u * PI), 0.03 * sin(u * PI))
+			kit.bar(f * last, f * p, 0.016, chrome, Kit.DETAIL, 6)
+			last = p
+
+## A walk-in shower against a wall. `f` is on the wall in the middle of it, z into the room; w along the wall, d out of it.
+## glass: which sides have a pane, "l" and "r", and "f" for half a front on the left. Returns what glistens when wet.
+func _walk_in(f: Transform3D, w: float, d: float, high: float, wall: ShaderMaterial, floor_: ShaderMaterial, glass: String, step := 0.03) -> Array:
+	kit.box(Vector3(w, step, d), floor_, f.translated_local(Vector3(0, step * 0.5, d * 0.5)), Kit.STRUCTURE)
+	kit.box(Vector3(w, high, 0.08), wall, f.translated_local(Vector3(0, high * 0.5, 0.04)), Kit.STRUCTURE)
+	var trim := kit.worn(Color("b0b4b8"), 0.3, 0.9, 0.0)
+	kit.box(Vector3(w + 0.04, 0.05, 0.1), trim, f.translated_local(Vector3(0, high + 0.02, 0.05)), Kit.STRUCTURE)
+	for s in [-0.5, 0.5]:
+		kit.box(Vector3(0.03, high, 0.1), trim, f.translated_local(Vector3(s * w, high * 0.5, 0.05)), Kit.STRUCTURE)
+	# a long drain at the foot of the wall
+	kit.box(Vector3(w * 0.62, 0.012, 0.16), kit.steel, f.translated_local(Vector3(0, step + 0.004, 0.3)), Kit.STRUCTURE)
+	for k in int(w * 0.62 / 0.07):
+		kit.box(Vector3(0.022, 0.006, 0.11), kit.plastic, f.translated_local(Vector3((k + 0.5) * 0.07 - w * 0.31, step + 0.012, 0.3)), Kit.LITTER)
+	for s in [["l", -0.5], ["r", 0.5]]:
+		if s[0] in glass:
+			var p := f.translated_local(Vector3(s[1] * w, 0, d * 0.5)) * Transform3D(Basis(Vector3.UP, PI / 2), Vector3.ZERO)
+			_pane(p, d - 0.1, 3.5, step)
+			_solid_at(p, d, 0.14, 3.6)
+	if "f" in glass:
+		var p := f.translated_local(Vector3(-w * 0.27, 0, d))
+		_pane(p, w * 0.46, 3.5, step)
+		_solid_at(p, w * 0.46, 0.14, 3.6)
+	return [wall, floor_]
+
+## A lit shelf let into the tiles, with bottles on it.
+func _niche(f: Transform3D, x: float, y: float, w: float, light: Color) -> void:
+	kit.box(Vector3(w, 0.5, 0.03), kit.dark, f.translated_local(Vector3(x, y, 0.085)), Kit.STRUCTURE)
+	kit.box(Vector3(w - 0.08, 0.03, 0.02), kit.glow(light, 2.0), f.translated_local(Vector3(x, y + 0.21, 0.105)), Kit.GLOW)
+	kit.box(Vector3(w, 0.03, 0.16), kit.steel, f.translated_local(Vector3(x, y - 0.24, 0.15)), Kit.STRUCTURE)
+	var hues := ["e8e2d4", "2a8a80", "d8843a", "7a4a8a"]
+	for k in int(w / 0.2):
+		var tall := 0.2 + 0.07 * (k * 7 % 3)
+		var at := f.translated_local(Vector3(x - w * 0.5 + 0.14 + k * 0.19, y - 0.225 + tall * 0.5, 0.16))
+		kit.put(M.cylinder(0.045, 0.05, tall, 12), kit.worn(Color(hues[k % 4]), 0.25, 0.0, 0.0), at)
+		kit.put(M.cylinder(0.018, 0.022, 0.05, 8), kit.dark, at.translated_local(Vector3(0, tall * 0.5 + 0.025, 0)))
+
+## Towels on a rail.
+func _towels(f: Transform3D, w: float, hues: Array) -> void:
+	kit.bar(f * Vector3(-w * 0.5, 0, 0.14), f * Vector3(w * 0.5, 0, 0.14), 0.02, kit.steel, Kit.DETAIL, 8)
+	for s in [-0.5, 0.5]:
+		kit.bar(f * Vector3(s * w, 0, 0), f * Vector3(s * w, 0, 0.14), 0.02, kit.steel, Kit.DETAIL, 8)
+	for k in hues.size():
+		var each := w / hues.size()
+		var long := 0.95 - 0.12 * (k % 2)
+		kit.put(M.rounded_box(each * 0.8, long, 0.09, 0.04, 0.03), _paint(hues[k], 0.98), f.translated_local(Vector3((k + 0.5) * each - w * 0.5, 0.05 - long, 0.14)), Kit.STRUCTURE)
 
 ## A lit closet with clothes on a rail beside a mirror. The spot in front of it is where the player changes.
 func _wardrobe(x: float, z: float, yaw: float, w: float, lean := 1.0) -> void:
@@ -439,6 +575,11 @@ func _booth(x: float, z: float, yaw: float, table: float, lean := 1.0) -> void:
 func welcome(who: Node3D) -> void:
 	add_child(who)
 	_people.append({"node": who, "yaw": 0.0, "dance": false, "phase": 0.0, "home": Vector3.ZERO, "met": true, "wave": 0.0, "doing": "", "guest": true})
+
+## Somebody who came along is gone at once, in the dark.
+func dismiss(who: Node3D) -> void:
+	_people = _people.filter(func(p): return p.node != who)
+	who.queue_free()
 
 ## Lets a guest say goodbye and walk out of the door.
 func send_off(who: Node3D) -> void:
@@ -652,16 +793,18 @@ func _home() -> void:
 	stations[-1].stage = _sleeper(_at(-2.9, 0, -2.6), 1.1, -1.15, 1.7, 3.15, "6a2f48", [Vector3(3.4, 2.9, 3.2), Vector3(0.2, 1.3, -0.2)], 0.3)
 	_wardrobe(3.25, 4.0, PI, 2.2)
 	# shower stall in the other back corner
-	_b(3.4, 0, -3.3, 2.4, 0.15, 2.2, kit.steel)
-	kit.box(Vector3(0.06, 3.4, 2.2), kit.steel, _at(2.2, 1.8, -3.3), Kit.STRUCTURE)
-	kit.bar(Vector3(3.4, 0.2, -4.35), Vector3(3.4, 3.5, -4.35), 0.05, kit.steel)
-	kit.put(M.cylinder(0.08, 0.26, 0.12, 16), kit.steel, _at(3.4, 3.4, -4.0), Kit.STRUCTURE)
-	kit.box(Vector3(2.2, 0.05, 0.05), kit.glow(Color("9fe8ff"), 2.5), _at(3.4, 3.9, -4.4), Kit.GLOW)
-	_lamp(3.4, 3.2, -3.2, Color("a8e0ff"), 0.7, 4.0)
-	kit.steam(Vector3(3.5, 0.2, -3.6), 2.6)
-	_solid(3.4, -3.5, 2.5, 1.9, 1.0)
+	var stall := _at(3.45, 0, -4.44)
+	var small := _tiles("3f7f80", "336a70", "8a9494", Vector2(0.24, 0.24), 0.0)
+	var mosaic := _tiles("2c3a40", "3a4a50", "7a8484", Vector2(0.11, 0.11), 0.0)
+	var wet := _walk_in(stall, 2.5, 2.1, 3.7, small, mosaic, "l", 0.15)
+	kit.box(Vector3(0.08, 3.7, 2.1), small, _at(4.67, 1.85, -3.39), Kit.STRUCTURE)
+	_fittings(stall.translated_local(Vector3(0, 0, 0.08)), 3.35, 0.72, 0.2)
+	_niche(stall, 0.72, 2.1, 0.6, Color("9fe8ff"))
+	kit.box(Vector3(2.4, 0.05, 0.05), kit.glow(Color("9fe8ff"), 2.2), stall.translated_local(Vector3(0, 3.78, 0.12)), Kit.GLOW)
+	_lamp(3.4, 3.5, -3.1, Color("c0e8ff"), 0.9, 4.5)
+	_solid(3.4, -3.4, 2.5, 2.1, 1.0)
 	_station(3.2, -1.5, "Use the shower", ["Vapor shower"])
-	stations[-1].stage = _shower(Vector3(3.4, 0.15, -3.62), Vector3(3.4, 3.4, -3.85), Vector3(2.85, 2.3, 0.35))
+	stations[-1].stage = _shower(Vector3(3.45, 0.15, -3.62), Vector3(3.45, 3.35, -3.64), Vector3(3.3, 2.3, 0.35), 0.2, wet)
 	# kitchen strip
 	_counter(4.05, 0.45, 2.4, kit.steel, _paint("5a5f66"), -PI / 2)
 	_b(4.2, 1.65, 0.0, 0.7, 0.9, 0.8, kit.dark)
@@ -947,15 +1090,22 @@ func _gym() -> void:
 	_b(-5.0, 0, 6.95, 4.6, 0.85, 0.6, kit.dark)
 	_solid(-5.0, 6.95, 4.6, 0.8, 1.4)
 	_bench(4.6, 6.6, PI, 3.0, kit.dark)
-	# showers behind a tiled half wall
-	_b(-7.2, 0, 0.2, 4.4, 2.2, 0.25, _paint("7fa0a4", 0.25))
+	# three showers in a row, behind a tiled half wall
+	var white := _tiles("9ab4b4", "88a4a6", "56605e", Vector2(0.42, 0.21))
+	var grey := _tiles("4a5456", "586264", "2c3232", Vector2(0.16, 0.16), 0.0)
+	kit.box(Vector3(4.4, 2.2, 0.25), white, _at(-7.2, 1.1, 0.2), Kit.STRUCTURE)
+	_b(-7.2, 2.2, 0.2, 4.5, 0.06, 0.32, kit.steel)
 	_solid(-7.2, 0.2, 4.4, 0.35, 2.3)
+	var row := _at(-9.44, 0, 2.75, PI / 2)
+	var wet := _walk_in(row, 4.7, 2.0, 3.9, white, grey, "l")
 	for k in 3:
-		kit.bar(Vector3(-9.35, 1.0, 1.4 + k * 1.3), Vector3(-9.35, 3.6, 1.4 + k * 1.3), 0.05, kit.steel)
-		kit.put(M.cylinder(0.06, 0.22, 0.12, 14), kit.steel, _at(-9.1, 3.6, 1.4 + k * 1.3), Kit.STRUCTURE)
-	kit.steam(Vector3(-8.6, 0.1, 2.6), 3.2)
-	_station(-7.6, 2.4, "Take a shower", ["Shower"])
-	stations[-1].stage = _shower(Vector3(-8.75, 0.0, 2.7), Vector3(-9.1, 3.6, 2.7), Vector3(-5.1, 2.3, 3.4))
+		_fittings(row.translated_local(Vector3((k - 1) * 1.45, 0, 0.08)), 3.55, 0.62, 0.17, false)
+	for k in 2: # screens between them, short enough to walk round
+		_pane(row.translated_local(Vector3((k - 0.5) * 1.45, 0, 0.62)) * Transform3D(Basis(Vector3.UP, PI / 2), Vector3.ZERO), 1.0, 2.1, 0.6)
+	_towels(_at(-6.4, 1.75, 0.33), 1.5, ["8a3a34", "c8c0b0", "8a3a34"])
+	_lamp(-7.6, 4.3, 2.7, Color("dcf0ff"), 0.9, 6.0)
+	_station(-6.6, 2.4, "Take a shower", ["Shower"])
+	stations[-1].stage = _shower(Vector3(-8.72, 0.03, 2.75), Vector3(-8.74, 3.55, 2.75), Vector3(-4.9, 2.4, 3.3), 0.17, wet)
 	_tube(-4.5, -1.0, 3.2, Color("ffe8c8"))
 	_tube(4.0, -1.5, 3.2, Color("ffe8c8"))
 	_tube(0, 4.2, 3.0, Color("ffe8c8"), 1.2)
@@ -980,6 +1130,7 @@ func _loft(owned: bool) -> void:
 	_loft_kitchen(wood, dark_wood, stone, fabric)
 	_loft_garden(stone, wood)
 	_loft_games(wood, dark_wood, fabric)
+	_loft_places()
 	# the hall by the door
 	_rug(0, 10.2, 3.4, 7.0, "3c3430")
 	for s in [-1.0, 1.0]:
@@ -992,19 +1143,56 @@ func _loft(owned: bool) -> void:
 		_wardrobe(-13.0, 14.2, PI, 6.4)
 		_station(-9.6, -10.4, "Go to bed", ["Sleep"])
 		stations[-1].stage = _sleeper(_at(-12.4, 0, -10.8), 0.9, -1.25, 1.675, 3.38, "39465e", [Vector3(3.9, 2.9, 3.4), Vector3(0.2, 1.1, -0.2)], 0.45)
-		_station(-13.6, 3.2, "Take a rain shower", ["Rain shower"])
-		stations[-1].stage = _shower(Vector3(-16.2, 0.12, 2.6), Vector3(-16.4, 3.9, 2.6), Vector3(-12.2, 2.4, 4.0))
+		_station(-13.4, 4.4, "Take a rain shower", ["Rain shower"])
+		stations[-1].stage = _shower(Vector3(-16.54, 0.03, 3.5), Vector3(-16.56, 3.9, 3.5), Vector3(-12.3, 2.5, 1.9), 0.42, _wet)
 		_station(8.4, 6.3, "Order dinner", ["Order dinner"])
 		stations[-1].stage = {"kind": "solo", "look": SPOT + Vector3(8.4, 0, -3.5)}
+		_loft_uses()
 		_station(0.6, -13.0, "Watch the skyline", ["Watch"])
 		stations[-1].stage = {"kind": "solo", "look": SPOT + Vector3(0.6, 0, -26.0)}
 	else:
 		_person("crowd_c", 1.6, 5.2, 0.2, Color("303844"))
 		_station(-0.4, 5.6, "Talk to the agent", ["Buy the loft"])
 		kit.box(Vector3(2.4, 1.4, 0.08), kit.dark, _at(-3.0, 2.0, 3.4), Kit.STRUCTURE)
-		kit.text("FOR SALE\n2500", 0.42, kit.glow(accent, 1.8), _at(-3.0, 2.0, 3.47))
+		kit.text("FOR SALE\n25,000", 0.42, kit.glow(accent, 1.8), _at(-3.0, 2.0, 3.47))
 		for s in [-1.0, 1.0]:
 			kit.bar(Vector3(-3.0 + s, 0, 3.4), Vector3(-3.0 + s, 2.6, 3.4), 0.04, kit.steel)
+
+## Where the scenes in homelife.gd happen.
+func _loft_places() -> void:
+	_booth(0.2, -3.0, PI, 3.2)
+	(get_child(-1) as OmniLight3D).light_energy = 0.5 # the lamps over the sofas do most of it
+	booth.floor = [_at(-0.75, 0, -9.0, PI / 2), _at(1.15, 0, -9.0, -PI / 2)].map(func(f): return Transform3D(f.basis, f.origin + SPOT))
+	var nook := _at(17.2, 0, 12.0, -PI / 2).translated_local(Vector3(0, 0.07, 0.92))
+	places.merge({
+		"sofa": {"at": booth.seats[1], "cam": booth.cam},
+		"nook": {"at": Transform3D(nook.basis, nook.origin + SPOT), "cam": [SPOT + Vector3(14.6, 2.6, 13.6), SPOT + Vector3(16.6, 1.5, 12.0)]},
+		"tub": {"at": Transform3D(Basis(Vector3.UP, -PI / 2), SPOT + Vector3(-12.1, -0.2, -1.9)), "water": SPOT + Vector3(-12.4, 1.05, -1.9),
+			"cam": [SPOT + Vector3(-14.6, 2.7, 0.3), SPOT + Vector3(-12.1, 1.55, -1.8)]},
+		"hob": SPOT + Vector3(17.25, 1.68, 6.1), "glass": SPOT + Vector3(0.4, 0, -13.6), "party": SPOT + Vector3(0.6, 0, -10.6),
+		"scope": {"stand": SPOT + Vector3(-4.42, 0, -11.65), "eye": SPOT + Vector3(-4.31, 2.1, -12.52), "way": Vector3(0.3, 0.24, -1.5).normalized()},
+		"pond": {"feed": SPOT + Vector3(14.6, 0.47, -8.6)}})
+
+func _loft_uses() -> void:
+	var alone := func(look: Vector3) -> void: stations[-1].stage = {"kind": "solo", "look": SPOT + look}
+	_station(0.2, -4.5, "Sit by the fire", ["Put your feet up", "Invite", "Throw"])
+	alone.call(Vector3(0.2, 0, -9.0))
+	_station(-3.0, 12.3, "Call someone over", ["Invite", "Throw"])
+	alone.call(Vector3(-3.4, 0, 13.9))
+	_station(15.9, 6.4, "Use the kitchen", ["Cook", "Make a coffee"])
+	alone.call(Vector3(17.4, 0, 6.4))
+	_station(-12.2, 0.2, "Take a bath", ["Take a hot bath"])
+	alone.call(Vector3(-12.4, 0, -1.9))
+	_station(-4.4, -11.6, "Use the telescope", ["Look through"])
+	alone.call(Vector3(-4.0, 0, -14.0))
+	_station(9.2, 11.0, "Play pool", ["Play some pool"])
+	alone.call(Vector3(12.2, 0, 11.0))
+	_station(14.4, -6.95, "Feed the koi", ["Feed"])
+	alone.call(Vector3(14.6, 0, -9.0))
+	_station(5.6, 12.6, "Play a record", ["Put on"])
+	alone.call(Vector3(5.6, 0, 14.0))
+	_station(15.8, 13.4, "Read a book", ["Read"])
+	alone.call(Vector3(17.2, 0, 12.0))
 
 ## Wooden beams across the ceiling with a warm line of light along each, and the pillars that carry them.
 func _beams(wood: Dictionary) -> void:
@@ -1073,16 +1261,21 @@ func _loft_bath(stone: Dictionary, wood: Dictionary) -> void:
 	_solid(-17.45, -0.6, 1.1, 3.8, 1.6)
 	for z in [-1.5, 0.3]:
 		kit.put(M.cylinder(0.36, 0.26, 0.2, 24), _paint("e8e6e0", 0.1), _at(-17.35, 1.7, z), Kit.STRUCTURE)
-	kit.box(Vector3(0.05, 1.7, 3.4), kit.glass, _at(-17.9, 2.9, -0.6), Kit.STRUCTURE)
+	kit.box(Vector3(0.05, 1.7, 3.4), kit.worn(Color("8f9ea8"), 0.08, 0.95, 0.0), _at(-17.9, 2.9, -0.6), Kit.STRUCTURE)
 	kit.box(Vector3(0.05, 0.06, 3.5), kit.glow(Color("fff0d8"), 2.6), _at(-17.86, 3.8, -0.6), Kit.GLOW)
-	# the glass shower
-	_b(-16.2, 0, 2.6, 2.6, 0.12, 2.6, kit.steel)
-	kit.box(Vector3(2.6, 3.6, 0.05), kit.glass, _at(-16.2, 1.9, 1.3), Kit.STRUCTURE)
-	kit.put(M.cylinder(0.4, 0.4, 0.06, 20), kit.steel, _at(-16.4, 3.9, 2.6), Kit.STRUCTURE)
-	kit.bar(Vector3(-16.4, 3.95, 2.6), Vector3(-18.0, 3.95, 2.6), 0.04, kit.steel)
-	kit.steam(Vector3(-16.4, 0.2, 2.6), 3.0)
-	_solid(-16.2, 1.3, 2.6, 0.2, 3.6)
-	_lamp(-15.0, 4.2, 1.2, Color("c8ecff"), 1.0, 7.0)
+	# a walk-in shower in marble and glass
+	var stall := _at(-17.94, 0, 3.5, PI / 2)
+	var marble := _tiles("d8d4cc", "bab6b0", "a8a49c", Vector2(1.06, 0.72), 0.0, 1.0)
+	var slate := _tiles("4c5054", "5a5e62", "34383a", Vector2(0.22, 0.22), 0.0)
+	_wet = _walk_in(stall, 3.3, 2.7, 4.5, marble, slate, "rlf")
+	_fittings(stall.translated_local(Vector3(0, 0, 0.08)), 3.9, 1.3, 0.42)
+	_niche(stall, 1.0, 2.1, 0.8, Color("ffe0b0"))
+	kit.box(Vector3(3.1, 0.05, 0.05), kit.glow(Color("fff0d8"), 2.0), stall.translated_local(Vector3(0, 4.58, 0.14)), Kit.GLOW)
+	kit.put(M.rounded_box(0.5, 0.9, 0.5, 0.08, 0.04), wood, _at(-17.5, 0.03, 4.75), Kit.STRUCTURE)
+	_towels(_wall(1).translated_local(Vector3(-6.0, 1.95, 0.02)), 1.5, ["e8e0d0", "c08a6a", "e8e0d0"])
+	kit.put(M.rounded_box(1.7, 0.05, 1.0, 0.1, 0.02), _paint("d8d0c0", 1.0), _at(-14.4, 0.03, 2.8), Kit.STRUCTURE)
+	_lamp(-16.2, 5.0, 3.4, Color("eaf6ff"), 1.0, 6.0)
+	_lamp(-15.0, 4.2, -0.6, Color("fff0dc"), 0.9, 7.0)
 	# a second wall of slats towards the dressing corner
 	_slats(-13.6, 7.4, 0.0, 6.0, 3.6, wood)
 	_rug(-13.0, 11.2, 6.4, 3.6, "4a3844")
@@ -1123,8 +1316,8 @@ func _loft_living(wood: Dictionary, stone: Dictionary, fabric: Dictionary) -> vo
 	# a telescope at the glass
 	for k in 3:
 		var a := TAU * k / 3.0 + 0.4
-		kit.bar(Vector3(-4.2, 1.5, -13.2), Vector3(-4.2 + cos(a) * 0.6, 0, -13.2 + sin(a) * 0.6), 0.035, wood)
-	kit.bar(Vector3(-4.3, 1.4, -12.6), Vector3(-4.0, 2.05, -14.1), 0.11, _paint("b89050", 0.25, 0.9), Kit.STRUCTURE, 14)
+		kit.bar(Vector3(-4.2, 2.1, -13.2), Vector3(-4.2 + cos(a) * 0.6, 0, -13.2 + sin(a) * 0.6), 0.035, wood)
+	kit.bar(Vector3(-4.3, 2.12, -12.6), Vector3(-4.0, 2.6, -14.1), 0.1, _paint("b89050", 0.25, 0.9), Kit.STRUCTURE, 14)
 	_solid(-4.2, -13.2, 1.1, 1.4, 1.6)
 
 func _loft_kitchen(wood: Dictionary, dark_wood: Dictionary, stone: Dictionary, fabric: Dictionary) -> void:
@@ -1146,6 +1339,19 @@ func _loft_kitchen(wood: Dictionary, dark_wood: Dictionary, stone: Dictionary, f
 		kit.box(Vector3(0.03, 1.3, 0.03), kit.steel, _at(17.2, 3.65, 0.8 + k * 0.92))
 	kit.box(Vector3(0.04, 0.6, 1.0), kit.glow(Color("ff9a40"), 0.9), _at(16.93, 0.85, 5.4), Kit.GLOW)
 	_b(17.4, 0, 8.5, 1.1, 4.4, 1.5, kit.steel)
+	# a hob with a pan, a chopping board and a coffee machine
+	_b(17.35, 1.65, 6.1, 0.85, 0.02, 1.3, kit.plastic)
+	for z in [5.75, 6.1, 6.45]:
+		kit.put(M.torus(0.13, 0.15), kit.glow(Color("ff5a20"), 1.2 if z == 6.1 else 0.15), _at(17.25, 1.675, z), Kit.GLOW)
+	kit.put(M.cylinder(0.27, 0.22, 0.1, 24), kit.dark, _at(17.25, 1.73, 6.1), Kit.STRUCTURE)
+	kit.put(M.cylinder(0.23, 0.23, 0.02, 24), _paint("d88a3a", 0.5), _at(17.25, 1.775, 6.1))
+	kit.bar(Vector3(17.05, 1.76, 5.95), Vector3(16.75, 1.82, 5.75), 0.025, kit.dark)
+	kit.put(M.rounded_box(0.5, 0.04, 0.8, 0.06, 0.01), wood, _at(17.15, 1.65, 7.3), Kit.STRUCTURE)
+	for k in 5:
+		kit.put(M.cylinder(0.05, 0.05, 0.03, 10), _paint(["d84030", "4a9a3a"][k % 2], 0.4), _at(17.2 + 0.08 * (k % 2), 1.71, 7.1 + k * 0.08))
+	_b(17.4, 1.65, 3.9, 0.6, 0.62, 0.55, kit.dark)
+	_b(17.08, 1.75, 3.9, 0.12, 0.04, 0.34, kit.steel)
+	kit.box(Vector3(0.02, 0.05, 0.3), kit.glow(Color("ffb060"), 1.6), _at(17.09, 2.18, 3.9), Kit.GLOW)
 	_solid(17.45, 4.6, 1.1, 9.2, 4.4)
 	_lamp(15.4, 4.4, 4.4, Color("ffe0c0"), 0.9, 7.0)
 	# a dinner table for eight
@@ -1173,10 +1379,18 @@ func _loft_garden(stone: Dictionary, wood: Dictionary) -> void:
 	_solid(x, z, 8.0, 5.6, 0.45)
 	for e in [[-2.6, 1.5, 0.5], [-1.5, 0.9, 0.6], [-0.4, 1.6, 0.45]]:
 		kit.put(M.cylinder(e[2], e[2] * 1.05, 0.12, 14), stone, _at(x + e[0], 0.45, z + e[1]), Kit.STRUCTURE)
-	for e in [[-2.4, -1.2, 0.5], [-0.9, -0.6, 2.1], [1.3, 1.7, 4.0], [-1.8, 0.0, 3.4]]: # koi
-		var fish := _at(x + e[0], 0.43, z + e[1], e[2])
-		kit.put(M.sphere(1.0), kit.glow(Color("ff7a30"), 0.9), fish * Transform3D(Basis.from_scale(Vector3(0.09, 0.02, 0.28)), Vector3.ZERO), Kit.GLOW)
-		kit.put(M.sphere(1.0), kit.glow(Color("ffe8d8"), 0.8), fish.translated_local(Vector3(0, 0.004, -0.3)) * Transform3D(Basis.from_scale(Vector3(0.1, 0.012, 0.1)), Vector3.ZERO), Kit.GLOW)
+	# koi, in the open half of the pool
+	for k in 6:
+		var fish := Node3D.new()
+		add_child(fish)
+		var skin := M.neon(Color(["ff7a30", "ffe8d8", "ff5a20", "ffc040", "f0f0f4", "ff7a30"][k]), 0.7)
+		var body := M.add(fish, M.sphere(1.0), skin, Vector3.ZERO, false)
+		body.scale = Vector3(0.09, 0.025, 0.28)
+		var tail := Node3D.new()
+		tail.position.z = -0.24
+		fish.add_child(tail)
+		M.add(tail, M.sphere(1.0), M.neon(Color("ffe8d8"), 0.7), Vector3(0, 0.002, -0.1), false).scale = Vector3(0.085, 0.012, 0.11)
+		_koi.append({"node": fish, "middle": Vector3(x - 1.3, 0.425, z + 0.3), "wide": Vector2(0.9 + 0.22 * k, 0.7 + 0.2 * k), "pace": (0.32 - 0.025 * k) * (1.0 if k % 2 else -1.0), "late": k * 1.9, "food": Vector3.ZERO})
 	# the island with the tree
 	kit.put(M.cylinder(1.35, 1.6, 0.5, 24), _paint("3a4a30", 0.95), _at(x + 2.0, 0.55, z - 0.8), Kit.STRUCTURE)
 	var trunk := [Vector3(x + 2.0, 0.7, z - 0.8), Vector3(x + 1.7, 1.9, z - 0.7), Vector3(x + 2.2, 3.0, z - 1.0), Vector3(x + 1.9, 4.0, z - 0.8)]
@@ -1192,7 +1406,7 @@ func _loft_garden(stone: Dictionary, wood: Dictionary) -> void:
 	_lamp(x - 1.0, 0.9, z, Color("50c8d8"), 0.7, 5.0)
 	_plant(17.0, -5.6, 2.8)
 	_plant(8.0, -13.9, 2.4)
-	_bench(13.0, -5.9, PI, 3.0, wood)
+	_bench(13.0, -5.2, PI, 3.0, wood)
 
 func _loft_games(wood: Dictionary, dark_wood: Dictionary, fabric: Dictionary) -> void:
 	# a pool table under its own lamp
@@ -1204,18 +1418,32 @@ func _loft_games(wood: Dictionary, dark_wood: Dictionary, fabric: Dictionary) ->
 			_b(12.2 + sx * 1.95, 0, 11.0 + sz * 0.95, 0.24, 1.0, 0.24, dark_wood)
 		for k in 3:
 			kit.put(M.cylinder(0.11, 0.11, 0.03, 14), kit.plastic, _at(12.2 + (k - 1) * 2.02, 1.37, 11.0 + sx * 0.98))
-	for k in 8:
-		var row: int = [0, 1, 1, 2, 2, 2, 3, 3][k]
-		var nth: int = [0, 0, 1, 0, 1, 2, 0, 1][k]
-		kit.put(M.sphere(0.065), _paint(["e0b030", "2a4ab0", "c83a2a", "5a2a7a", "e0702a", "1a6a3a", "7a2020", "151515"][k], 0.1), _at(13.2 + row * 0.12, 1.44, 11.0 + (nth - row * 0.5) * 0.135))
-	kit.put(M.sphere(0.065), _paint("f4f0e8", 0.1), _at(11.0, 1.44, 10.8))
-	kit.bar(Vector3(8.9, 1.62, 10.3), Vector3(10.8, 1.47, 10.75), 0.022, wood)
+	for sz in [-1.0, 1.0]: # cushions, open at the pockets
+		for sx in [-1.0, 1.0]:
+			_b(12.2 + sx * 1.01, 1.36, 11.0 + sz * 1.1, 1.74, 0.1, 0.2, dark_wood)
+	for sx in [-1.0, 1.0]:
+		_b(12.2 + sx * 2.14, 1.36, 11.0, 0.2, 0.1, 1.7, dark_wood)
+	var table := Pool.new()
+	add_child(table)
+	table.position = Vector3(12.2, 1.44, 11.0)
+	places.pool = table
 	_solid(12.2, 11.0, 4.7, 2.6, 1.4)
 	_b(12.2, 3.6, 11.0, 2.8, 0.22, 0.6, kit.dark)
 	kit.box(Vector3(2.6, 0.04, 0.4), kit.glow(Color("ffe0b0"), 2.8), _at(12.2, 3.58, 11.0), Kit.GLOW)
 	for s in [-1.0, 1.0]:
 		kit.bar(Vector3(12.2 + s, 3.8, 11.0), Vector3(12.2 + s, size.y, 11.0), 0.015, kit.cable_mat)
 	_lamp(12.2, 3.3, 11.0, Color("ffe0b8"), 1.1, 6.0)
+	# a record player on a low cabinet
+	_b(5.6, 0, 14.35, 1.7, 1.2, 0.8, dark_wood)
+	_solid(5.6, 14.35, 1.7, 0.8, 1.2)
+	kit.put(M.rounded_box(0.8, 0.12, 0.62, 0.05, 0.02), wood, _at(5.5, 1.2, 14.3), Kit.STRUCTURE)
+	_platter = Node3D.new()
+	add_child(_platter)
+	_platter.position = Vector3(5.42, 1.34, 14.3)
+	M.add(_platter, M.cylinder(0.25, 0.25, 0.02, 32), M.pbr(Color("141216"), 0.2, 0.1), Vector3.ZERO)
+	M.add(_platter, M.cylinder(0.08, 0.08, 0.024, 24), M.pbr(Color("ff3d8b"), 0.5, 0.0), Vector3.ZERO)
+	M.add(_platter, M.rounded_box(0.05, 0.026, 0.012, 0.004), M.pbr(Color("f4ecdc"), 0.5, 0.0), Vector3(0.05, 0.0, 0))
+	kit.bar(Vector3(5.8, 1.42, 14.1), Vector3(5.56, 1.37, 14.35), 0.012, kit.steel)
 	# books and records along the front wall
 	_shelf(9.0, 14.4, PI, 4.0, 4.2, 3)
 	_picture(_wall(2).translated_local(Vector3(-14.2, 3.0, 0.06)), 3.6, 2.2, 2)

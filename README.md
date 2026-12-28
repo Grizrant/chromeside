@@ -17,7 +17,7 @@ drag to look around, scroll to zoom. E interacts,
 Tab shows goals, N opens the city map, Esc opens settings or closes a menu, M mutes, F11 fullscreen.
 Every building can be entered: stand at a lit doorway and press E, then use the marked spots inside.
 Metro stations (M on the map) link the eight districts.
-An outfit is chosen on the title screen. At the wardrobe at home, any top goes with any bottom, each in its own colour.
+An outfit is chosen on the title screen. At the wardrobe at home, any top goes with any bottom, each in its own colour. There are 20 hairstyles in 12 colours, on both.
 Friends can become more than friends, and anyone who knows you will join you for an evening at a bar.
 Quit is on the title screen, and "Save and quit the game" is in Settings.
 

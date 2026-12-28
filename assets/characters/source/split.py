@@ -4,7 +4,7 @@
 
 top:  the garments above the waist, with the arms and trunk that show
 low:  the garments below the waist, shoes and legs; also carries the skeleton's clips
-head: head, eyes and hair
+head: head, eyes and hair, with the painted part of a haircut as the surface "Scalp"
 all:  the whole person, only to give a passer-by in a skirt their tights
 All parts of one body share a skeleton, so scripts/character.gd can hang them on each other. Needs numpy.
 """
@@ -14,7 +14,7 @@ import numpy as np
 # The cut through the trunk, in metres above the hips. Every top reaches below it and every bottom above it.
 CUT = 0.26
 BANDS = [(9, 0.03, ""), (0.03, -0.05, " band"), (-0.05, -0.16, " hem"), (-0.16, -9, " tail")] # from the cut, in metres
-HEAD = re.compile(r"Mouth|Eye|Hair|Earpiece")
+HEAD = re.compile(r"Mouth|Eye|Hair|hair|Buzz|Braids|Earpiece")
 LOW = re.compile(r"Shoes|Boot|Sneaker|Loafer|Oxford|Horsebit|pants|jeans|Jeans|trousers|Trousers|skirt|Wrapper|Briefs|shorts|Shorts|Cargo|Belt|Heel")
 MIXED = re.compile(r"^Skin|^Neon|^Straps|^Outfit")
 TYPES = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
@@ -57,6 +57,7 @@ def run(src, dst, part, tights):
         accessors.append(a)
         return len(accessors) - 1
 
+    cropped = any(re.search("Buzz|Braids|Hair spikes", m["name"]) for m in g["materials"])
     prims = []
     for p in g["meshes"][0]["primitives"]:
         name = g["materials"][p["material"]]["name"]
@@ -73,6 +74,10 @@ def run(src, dst, part, tights):
                 parts = [(faces[up | head], False), (faces[~up & ~head], True)] if name == "Skin" else [(faces, False)]
             else:
                 parts = [(faces[{"head": head, "top": up, "low": ~up & ~head}[part]], part == "low" and name == "Skin")]
+                if name == "Skin details" and part == "head" and cropped: # stubble and partings are painted there, beside the lips
+                    uv = read(at["TEXCOORD_0"])[parts[0][0]]
+                    scalp = ((uv[:, :, 1] > 0.1) & (uv[:, :, 1] < 0.9) & (uv[:, :, 0] < 0.89)).all(1)
+                    parts = [(parts[0][0][~scalp], False), (parts[0][0][scalp], "Scalp")]
         elif part != "all" and part != ("head" if HEAD.search(name) else "low" if LOW.search(name) else "top"):
             continue
         elif part == "top":
@@ -92,6 +97,9 @@ def run(src, dst, part, tights):
             q["indices"] = add(p["indices"], index.reshape(-1, 1).astype(KINDS[g["accessors"][p["indices"]]["componentType"]]))
             if legs and tights:
                 q["material"] = len(g["materials"])
+            elif legs == "Scalp": # a surface of its own, so that it can take the colour of the hair
+                g["materials"].append({**json.loads(json.dumps(g["materials"][p["material"]])), "name": legs})
+                q["material"] = len(g["materials"]) - 1
             elif legs and part == "top":
                 g["materials"].append({**json.loads(json.dumps(g["materials"][p["material"]])), "name": name + legs})
                 q["material"] = len(g["materials"]) - 1

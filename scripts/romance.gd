@@ -18,3 +18,11 @@ const SAYS := {
 	"ada": {"flirt": "Watch it. I have a torch, and now I have a blush.", "yes": "Welded. Good luck getting that apart.", "sweet": "Best join I ever made. Do not tell the others.", "bar": "My ears are ringing. Shout if you say something nice.", "bye": "Cut it while it is cool. Smart. See you around."},
 	"tomas": {"flirt": "Forty years at sea, and I never saw that coming.", "yes": "Aye. Before the tide changes its mind.", "sweet": "The boat can wait. She is used to it.", "bar": "To the captain. Somebody should wave back.", "bye": "Fair winds, then. The quay is always there."},
 }
+## What friends say at the window of the loft.
+const VIEWS := {
+	"jinx": "I can see my stall from here. Somebody is stealing my stool.", "dex": "Nine minutes to the river. Seven, if I cut through the market.",
+	"mara": "From up here nobody looks hurt.", "kaz": "Every light is a network. You leave your blinds open, by the way.",
+	"vee": "Hear that? Nothing. I could write in here.", "bruno": "Good door you have. Solid.", "nan": "I remember when that was all roofs. Low ones.",
+	"sora": "So many little candles.", "iris": "I can see my office. Do not wave.", "linden": "That dark bit is the park. It is the best bit.",
+	"ada": "I welded that tower. The straight one.", "tomas": "There, past the cranes. That is the sea.",
+}

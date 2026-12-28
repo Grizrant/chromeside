@@ -110,7 +110,7 @@ An evening out: a room with a table for two calls `_booth` (seats, a place to st
 `Person.seated` keeps the legs in the sitting pose under any clip.
 
 The player is put together from three files in `assets/characters/player/`: `female_low_*` (skeleton, legs, shoes), `female_top_*` and
-`female_head`. A new top or bottom: see "The player's clothes" in `assets/characters/README.md`, then add it to `TOPS` or `LOWS`
+`female_head_*` (one per hairstyle). A new top or bottom: see "The player's clothes" in `assets/characters/README.md`, then add it to `TOPS` or `LOWS`
 (`state.gd`) and name what takes the colour in `TINTED` or `CLOTH` (`character.gd`).
 
 ## Suggested next steps, in order

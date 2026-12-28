@@ -46,7 +46,8 @@ var _hint: Label
 var _banner: Label
 var _banner_time := 0.0
 var _speech: Label
-var choice := {"bg": "street", "look": "female", "fit": "techwear", "jk": "Magenta", "q": 2}
+var choice := {"bg": "street", "look": "female", "fit": "techwear", "jk": "Magenta", "q": 2, "hair": "bob", "hc": "Teal"}
+var _mirror: Control # the character on the title screen
 
 
 ## North is up. The small one follows the player, the big one shows the whole city.
@@ -346,10 +347,67 @@ func _picker(parent: Node, options: Array, key: String) -> void:
 		b.focus_mode = Control.FOCUS_NONE
 		b.pressed.connect(func():
 			choice[key] = o[0]
+			if key == "look" and choice.hair in State.OWN_HAIR.values(): # not chosen yet, so it goes with the body
+				_style(State.OWN_HAIR[o[0]])
+			_mirror.show_life(choice)
 			bg_desc.text = State.BGS[choice.bg].d
 			if key == "q":
 				main.weather.apply_quality(o[0]))
 		row.add_child(b)
+
+## Hair on the title screen: one style at a time with arrows beside it, and a row of colours.
+func _hair_picker(parent: Node) -> void:
+	var pair := HBoxContainer.new()
+	pair.add_theme_constant_override("separation", 40)
+	parent.add_child(pair)
+	var left := VBoxContainer.new()
+	var right := VBoxContainer.new()
+	for side in [left, right]:
+		side.add_theme_constant_override("separation", 8)
+		pair.add_child(side)
+	_label("Hairstyle", 14, DIM, left)
+	var row := HBoxContainer.new()
+	left.add_child(row)
+	var names := State.HAIRS.keys()
+	var step := func(by: int):
+		_style(names[posmod(names.find(choice.hair) + by, names.size())])
+		_mirror.show_life(choice)
+	_button("‹", step.bind(-1), row).tooltip_text = "Previous hairstyle"
+	_hair_name = _label("", 17, Color("ece9ff"), row)
+	_hair_name.custom_minimum_size.x = 170
+	_hair_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hair_name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_button("›", step.bind(1), row).tooltip_text = "Next hairstyle"
+	_style(choice.hair)
+	_label("Hair colour", 14, DIM, right)
+	var colours := HBoxContainer.new()
+	colours.add_theme_constant_override("separation", 6)
+	right.add_child(colours)
+	var group := ButtonGroup.new()
+	for k in State.DYES:
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(28, 38)
+		b.toggle_mode = true
+		b.button_group = group
+		b.button_pressed = choice.hc == k
+		b.focus_mode = Control.FOCUS_NONE
+		b.tooltip_text = k
+		var fill := Color(State.DYES[k]).lightened(0.12)
+		for state in ["normal", "hover", "pressed", "hover_pressed"]:
+			var box := _box(fill, Color.WHITE if "pressed" in state else CYAN if state == "hover" else fill, 8, 4)
+			box.set_border_width_all(3 if "pressed" in state else 1)
+			b.add_theme_stylebox_override(state, box)
+		b.pressed.connect(func():
+			choice.hc = k
+			_mirror.show_life(choice))
+		colours.add_child(b)
+
+var _hair_name: Label
+
+func _style(name_: String) -> void:
+	choice.hair = name_
+	if _hair_name:
+		_hair_name.text = State.HAIRS[name_][0]
 
 func _build_title() -> void:
 	title_screen = Control.new()
@@ -383,6 +441,9 @@ func _build_title() -> void:
 	head.add_child(logo)
 	logo.position = Vector2(-28, -20)
 	logo.size = Vector2(696, 129)
+	_mirror = preload("res://scripts/mirror.gd").new()
+	title_screen.add_child(_mirror)
+	_mirror.show_life(choice)
 	var intro := _label("Lumina Nova charges rent every third day. Eat, sleep, hustle, make friends, and buy your way up to the Skyline Loft.", 17, Color("ece9ff"), v)
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_label("Your handle", 14, DIM, v)
@@ -413,6 +474,7 @@ func _build_title() -> void:
 	_picker(v, State.FITS.keys().map(func(k): return [k, State.FITS[k][0]]), "fit")
 	_label("Colour", 14, DIM, v)
 	_picker(v, State.JACKETS.keys().map(func(k): return [k, k]), "jk")
+	_hair_picker(v)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	v.add_child(row)
@@ -426,6 +488,7 @@ func _build_title() -> void:
 
 func show_title(saved: Dictionary) -> void:
 	title_screen.visible = true
+	_mirror.show_life(choice)
 	hud.visible = false
 	cont_button.visible = not saved.is_empty()
 	if not saved.is_empty():

@@ -10,6 +10,7 @@ const Vending := preload("res://scripts/vending.gd")
 const Talk := preload("res://scripts/smalltalk.gd")
 const Gifts := preload("res://scripts/gifts.gd")
 const Dance := preload("res://scripts/dance.gd")
+const Home := preload("res://scripts/homelife.gd")
 
 ## Which scene goes with a menu entry, by how its label starts, and what is handed over in it.
 const FOR := {
@@ -27,6 +28,8 @@ const FOR := {
 	"Eat nutrient paste": ["paste"], "Order dinner": ["dinner"], "Play for a while": ["arcade"], "Wash your clothes": ["wash"],
 	"Doze in the warm aisle": ["doze"], "Leave a wish": ["offer", "note"], "Light a candle": ["offer", "candle"],
 	"Vapor shower": ["shower"], "Rain shower": ["shower"], "Shower": ["shower"],
+	"Cook a real meal": ["cook"], "Make a coffee": ["brew"], "Put your feet up": ["lounge"], "Take a hot bath": ["bath"], "Look through the telescope": ["scope"],
+	"Play some pool": ["pool"], "Feed the koi": ["koi"], "Put on a record": ["record"], "Read for an hour": ["read"],
 	"Sit by the pools": ["behold"], "Breathe at the vents": ["breathe"], "Watch the skyline": ["behold"],
 	"Soy crisps": ["vend", "crisps"], "Protein bar": ["vend", "bar"], "Steamed bun": ["vend", "bun"],
 	"Filtered water": ["vend", "water"], "Cherry soda": ["vend", "soda"], "Iced coffee": ["vend", "coffee"], "Volt tonic": ["vend", "volt"],
@@ -73,6 +76,8 @@ var stage := {}
 var who := {}
 
 var _skip := false
+var _step := 0.0 # how long the last frame was
+var _home: Home
 var _spoken := {}
 var _side := Vector3.ZERO
 var _mix := 0.0
@@ -141,6 +146,7 @@ func update(dt: float) -> void:
 	_clock += dt
 	if is_instance_valid(_client) and _client.visible: # nobody else moves them
 		_client.animate(dt, _client.walk_on(dt))
+	_step = dt
 	_tick.emit(dt)
 
 ## The scene for a menu entry, or an empty array when nobody is there to act it out with.
@@ -158,7 +164,12 @@ func play(scene: Array, say := "") -> void:
 	var thing: String = scene[1] if scene.size() > 1 else ""
 	if say == "" and main.room:
 		say = LINES.get(main.room.kind, [""]).pick_random()
-	await call("_" + kind, thing, say)
+	if has_method("_" + kind):
+		await call("_" + kind, thing, say)
+	else: # things to do in the loft
+		if _home == null:
+			_home = Home.new(self)
+		await _home.call("_" + kind, thing, say)
 	_end()
 
 func _begin() -> void:
@@ -1442,7 +1453,7 @@ func _shower(_thing_: String, _line: String) -> void:
 	var me: Node3D = main.player
 	var from := me.global_transform
 	var tall: float = me.height()
-	var bare := "player/%s|swim|swim" % main.st.s.get("look", "female")
+	var bare := State.bathing(main.st.s)
 	Person.fetch(bare)
 	await _fade(1.0)
 	while not Person.fetched(bare) and not _skip:
@@ -1452,7 +1463,10 @@ func _shower(_thing_: String, _line: String) -> void:
 	out = out.normalized()
 	var spot := Transform3D(Basis(Vector3.UP, atan2(out.x, out.z)), stage.stand)
 	var censor := _censor(tall)
-	var water := _water(stage.head, stage.stand.y)
+	var water := _water(stage.head, stage.stand.y, stage.wide)
+	for look in stage.wet:
+		look.set_shader_parameter("wet", 1.0)
+	var dry: Array = stage.wet
 	if not _skip:
 		me.global_transform = spot
 		me.setup(bare, Color.WHITE, Color("35f2e0"))
@@ -1501,6 +1515,8 @@ func _shower(_thing_: String, _line: String) -> void:
 	me.face(null)
 	me.global_transform = from
 	water.queue_free()
+	for look in dry:
+		look.set_shader_parameter("wet", 0.0)
 	censor.queue_free()
 	_shot = []
 	_mix = 0.0
@@ -1518,12 +1534,12 @@ func _fade_with(to: float, censor: Node3D) -> void:
 	shade.color.a = to if not _skip else 0.0
 
 ## A solid square that hides somebody from the collarbones to the knees, from wherever the camera is.
-func _censor(tall: float) -> MeshInstance3D:
+func _censor(tall: float, share := 0.53) -> MeshInstance3D:
 	var card := QuadMesh.new()
 	card.size = Vector2.ONE
 	var look := ShaderMaterial.new()
 	look.shader = preload("res://shaders/censor.gdshader")
-	look.set_shader_parameter("side", tall * 0.53)
+	look.set_shader_parameter("side", tall * share)
 	var node := M.add(main, card, look, Vector3.ZERO, false)
 	node.name = "Censor"
 	node.extra_cull_margin = 4.0
@@ -1531,40 +1547,73 @@ func _censor(tall: float) -> MeshInstance3D:
 
 func _over(censor: Node3D, p: Node3D) -> void:
 	if is_instance_valid(censor) and is_instance_valid(p):
-		censor.global_position = p.bone("Hips").lerp(p.bone("Neck"), 0.2)
+		censor.global_position = p.bone("Hips").lerp(p.bone("Neck"), 0.2) - Vector3(0, censor.get_meta("low", 0.0), 0)
 
-## Falling water, the splash on the floor and steam.
-func _water(head: Vector3, floor_: float) -> Node3D:
+## Falling water, rings on the wet floor, drops that jump up from it, and steam that gathers slowly.
+func _water(head: Vector3, floor_: float, wide: float) -> Node3D:
 	var root := Node3D.new()
 	main.add_child(root)
 	root.global_position = head
 	var high := head.y - floor_
-	for k in 2:
+	for k in 3:
 		var cone := CylinderMesh.new()
 		cone.cap_top = false
 		cone.cap_bottom = false
-		cone.top_radius = 0.1 + 0.1 * k
-		cone.bottom_radius = 0.3 + 0.3 * k
+		cone.top_radius = wide * (0.92 - 0.3 * k)
+		cone.bottom_radius = wide * (0.92 - 0.3 * k) + 0.2 - 0.05 * k
 		cone.height = high
-		cone.radial_segments = 24
+		cone.radial_segments = 28
 		cone.rings = 1
 		var wet := ShaderMaterial.new()
 		wet.shader = preload("res://shaders/shower.gdshader")
-		wet.set_shader_parameter("strength", 1.0 - 0.25 * k)
+		wet.set_shader_parameter("strength", 1.0 - 0.2 * k)
+		wet.set_shader_parameter("jets", (26.0 + 40.0 * wide) * (1.0 - 0.25 * k))
 		var fall := M.add(root, cone, wet, Vector3(0, -high * 0.5, 0), false)
 		fall.rotation.y = k * 1.3
+	var pool := PlaneMesh.new()
+	pool.size = Vector2.ONE * (1.5 + wide * 1.6)
+	var rings := ShaderMaterial.new()
+	rings.shader = preload("res://shaders/puddle.gdshader")
+	M.add(root, pool, rings, Vector3(0, 0.02 - high, 0), false)
+	var splash := CPUParticles3D.new()
+	splash.amount = 70
+	splash.lifetime = 0.42
+	splash.preprocess = 0.5
+	splash.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE_SURFACE
+	splash.emission_sphere_radius = wide + 0.22
+	splash.direction = Vector3.UP
+	splash.spread = 48.0
+	splash.initial_velocity_min = 0.7
+	splash.initial_velocity_max = 1.9
+	splash.gravity = Vector3(0, -9.0, 0)
+	var bead := SphereMesh.new()
+	bead.radius = 0.011
+	bead.height = 0.022
+	bead.radial_segments = 6
+	bead.rings = 3
+	var shine := StandardMaterial3D.new()
+	shine.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	shine.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	shine.albedo_color = Color(0.8, 0.93, 1.0, 0.55)
+	bead.material = shine
+	splash.mesh = bead
+	splash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(splash)
+	splash.position = Vector3(0, 0.03 - high, 0)
+	splash.scale = Vector3(1, 0.05, 1) # they start on the floor, not on a ball
 	if main.room:
-		for at in [Vector3(-0.5, 0, 0.35), Vector3(0.45, 0, -0.2)]:
+		for at in [Vector3(-0.55, 0.0, 0.3), Vector3(0.5, 0.0, -0.3), Vector3(0.1, 0.9, -0.5), Vector3(-0.2, 0.4, 0.6)]:
 			var card := QuadMesh.new()
 			card.size = Vector2.ONE
 			card.center_offset = Vector3(0, 0.5, 0)
 			var mist := ShaderMaterial.new()
 			mist.shader = preload("res://shaders/steam.gdshader")
 			mist.set_shader_parameter("noise", main.room.kit.noise)
-			mist.set_shader_parameter("color", Color(0.85, 0.92, 0.96, 0.3))
-			var cloud := M.add(root, card, mist, Vector3(at.x, -high, at.z), false)
-			cloud.scale = Vector3.ONE * 2.6
+			mist.set_shader_parameter("color", Color(0.85, 0.92, 0.96, 0.0))
+			var cloud := M.add(root, card, mist, at + Vector3(0, -high, 0), false)
+			cloud.scale = Vector3.ONE * (2.4 + at.y)
 			cloud.extra_cull_margin = 2.0
+			root.create_tween().tween_method(func(a: float): mist.set_shader_parameter("color", Color(0.85, 0.92, 0.96, a)), 0.05, 0.34, 6.0)
 	return root
 
 ## Leaves a candle or a note at a sight in the open.
@@ -2303,7 +2352,7 @@ func _wear(thing: String, _line: String) -> void:
 	ring.queue_free()
 	if not changed:
 		main.wear(thing)
-	me.act("Look around" if not thing.get_slice(":", 0) in ["jk", "lc"] else "Thumbs up", 1.4)
+	me.act("Look around" if not thing.get_slice(":", 0) in ["jk", "lc", "hc"] else "Thumbs up", 1.4)
 	await _for(1.5)
 
 ## Stands in front of the wardrobe, facing the room.

@@ -44,7 +44,7 @@ func station(key: String, picks: Array) -> Dictionary:
 	var m := _acted(menu(key) if City.PLACES.has(key) else room(key))
 	if picks:
 		m.acts = m.acts.filter(func(a): return picks.any(func(p): return a.label.begins_with(p)))
-	if main.room and OUT.has(key) and not main.room.booth.is_empty() and not "Tip" in picks:
+	if main.room and OUT.has(key) and key != "loft" and not main.room.booth.is_empty() and not "Tip" in picks:
 		m.acts.append(_a("Call someone to join you", "An evening at a table with a friend", func(): main.ui.open_sheet(company.bind(key))))
 	if m.acts.is_empty():
 		m.text = "Your rent is paid up. The panel glows green."
@@ -265,27 +265,30 @@ func _home() -> Dictionary:
 func wardrobe() -> Dictionary:
 	var top := State.worn(st.s, "top")
 	var low := State.worn(st.s, "low")
-	return {"title": "Wardrobe", "text": "One hanger that hums. Any top goes with any bottom.", "acts": [
+	return {"title": "Wardrobe", "text": "One hanger that hums, and a mirror that cuts hair. Any top goes with any bottom.", "acts": [
 		_a("Change your top", "Now: %s" % State.TOPS[top][0], _rail.bind("top")),
 		_a("Change your bottoms", "Trousers, shorts and skirts. Now: %s" % State.LOWS[low][0], _rail.bind("low")),
 		_a("Pick a whole outfit", "Eight that go together", _rail.bind("fit")),
 		_a("Change the colour of your top", "Now: %s" % State.worn(st.s, "jk"), _rail.bind("jk")),
-		_a("Change the colour of your bottoms", "Now: %s" % (State.worn(st.s, "lc") if State.worn(st.s, "lc") else OWN), _rail.bind("lc"))]}
+		_a("Change the colour of your bottoms", "Now: %s" % (State.worn(st.s, "lc") if State.worn(st.s, "lc") else OWN), _rail.bind("lc")),
+		_a("Change your hairstyle", "%d styles. Now: %s" % [State.HAIRS.size(), State.HAIRS[State.worn(st.s, "hair")][0]], _rail.bind("hair")),
+		_a("Change the colour of your hair", "Now: %s" % State.worn(st.s, "hc"), _rail.bind("hc"))]}
 
 const OWN := "As it was made"
 const RAILS := {"top": ["Tops", "Pick one and stand still."], "low": ["Bottoms", "Shoes are included. Nobody asks which shoes."], "fit": ["Outfits", "Head to toe, in one go."],
-	"jk": ["Colour of your top", "The cloth is programmable. The harness is not."], "lc": ["Colour of your bottoms", "The cloth is programmable. The boots are not."]}
+	"jk": ["Colour of your top", "The cloth is programmable. The harness is not."], "lc": ["Colour of your bottoms", "The cloth is programmable. The boots are not."],
+	"hair": ["Hairstyles", "It grows as fast as it cuts."], "hc": ["Colour of your hair", "Down to the root, and it stays."]}
 
 func _rail(part: String) -> void:
 	main.ui.open_sheet(rail.bind(part))
 
-## One rail of the wardrobe: all tops, all bottoms, whole outfits, or the colours of either.
+## One rail of the wardrobe: all tops, all bottoms, whole outfits, hairstyles, or the colours of these.
 func rail(part: String) -> Dictionary:
-	var all: Dictionary = {"top": State.TOPS, "low": State.LOWS, "fit": State.FITS}.get(part, State.JACKETS)
+	var all: Dictionary = {"top": State.TOPS, "low": State.LOWS, "fit": State.FITS, "hair": State.HAIRS, "hc": State.DYES}.get(part, State.JACKETS)
 	var acts := []
 	for k in ([""] if part == "lc" else []) + all.keys():
 		var on: bool = State.worn(st.s, part) == k if part != "fit" else State.worn(st.s, "top") == all[k][2] and State.worn(st.s, "low") == all[k][3]
-		var dye := part in ["jk", "lc"]
+		var dye := part in ["jk", "lc", "hc"]
 		var a := _a(((k if k else OWN) if dye else all[k][0]) + ("  ✔" if on else ""), "" if dye else all[k][1], _wear.bind(part + ":" + k), "You have this on." if on else "")
 		a.scene = ["wear", part + ":" + k]
 		acts.append(a)
@@ -294,6 +297,8 @@ func rail(part: String) -> Dictionary:
 
 func _wear(what: String) -> String:
 	main.wear(what)
+	if what.begins_with("h"):
+		return "The mirror hums, and it is done. No chair, no small talk."
 	return "It fits. It always fits. That is the subscription."
 
 func _pay_rent() -> String:
@@ -526,14 +531,57 @@ func _loft() -> Dictionary:
 			_till_morning("Sleep till morning", "sleep", 0.0, 12.5, 20.0, 0.0, "The sun comes up behind the smog, and for a minute it is almost gold."),
 			_act("Rain shower", "Hygiene and mood", 0, 30, {"clean": 100, "fun": 8}, "Luxury."),
 			_act("Order dinner", "Full meal", 30, 30, {"food": 90, "fun": 10}, "Delivered by drone."),
+			_act("Cook a real meal", "Cheaper than the drone, and better", 14, 50, {"food": 80, "fun": 14}, "You made it yourself. It even looks like the picture."),
+			_act("Make a coffee", "A little energy", 4, 10, {"energy": 10, "fun": 3}, "Real beans. One of them, at least."),
+			_act("Put your feet up", "Fun and rest by the fire", 0, 60, {"fun": 16, "energy": 8}, "The fire is not real. The warmth is."),
+			_act("Take a hot bath", "Hygiene, rest and mood", 0, 60, {"clean": 100, "fun": 14, "energy": 6}, "You come out wrinkled and forgiving."),
+			_act("Look through the telescope", "Fun", 0, 30, {"fun": 16}, "Somebody across the river is looking back. You both wave."),
+			_a("Play some pool", "Fun, and a steady hand", _pool),
+			_act("Feed the koi", "Fun", 0, 15, {"fun": 9}, "The white one always comes last. You save some for it."),
+			_act("Put on a record", "Fun, costs a little energy", 0, 30, {"fun": 24, "energy": -5}, "Side A. Always side A."),
+			_a("Read for an hour", "Fun, and you learn something", _read),
+			_a("Invite someone over", "An evening at your place with a friend or your partner", func(): main.ui.open_sheet(company.bind("loft"))),
+			_party_offer(),
 			_act("Watch the skyline", "Fun", 0, 60, {"fun": 30}, "From up here the city looks kind.")]}
 	return {"title": "Skyline Loft", "text": "A penthouse above the smog. Buy it and you never pay rent again.", "acts": [
-		_a("Buy the loft  ·  2500¢", "The big goal", _buy_loft, "Clear your back rent first" if st.s.debt > 0 else _need(2500))]}
+		_a("Buy the loft  ·  25,000¢", "The big goal", _buy_loft, "Clear your back rent first" if st.s.debt > 0 else _need(State.LOFT))]}
+
+func _pool() -> String:
+	st.pass_time(45)
+	st.add_need("fun", 26)
+	return "You win. You were alone, but you win.%s" % st.train("body", 0.05)
+
+func _read() -> String:
+	st.pass_time(60)
+	st.add_need("fun", 10)
+	return "Paper. It does not need charging.%s" % st.train("tech", 0.15)
+
+## Everyone who knows the player a little, the closest first, as many as fit in front of the window.
+func _party_offer() -> Dictionary:
+	var crowd := NPCS.filter(func(c): return st.bond(c.id) >= 30)
+	crowd.sort_custom(func(a, b): return st.bond(a.id) > st.bond(b.id))
+	crowd = crowd.slice(0, 6)
+	var names := ", ".join(crowd.map(func(c): return c.n))
+	var why := "Reach bond 30 with two people first" if crowd.size() < 2 else ("One party a day is enough" if int(st.s.get("party", 0)) == int(st.s.day) else _need(120))
+	return _a("Throw a party  ·  120¢", "Who comes: %s" % names, _party.bind(crowd), why).merged({"scene": ["party", ",".join(crowd.map(func(c): return c.id))]})
+
+func _party(crowd: Array) -> String:
+	st.s.cr -= 120
+	st.s["party"] = int(st.s.day)
+	st.pass_time(180)
+	st.add_need("fun", 50)
+	st.add_need("social", 70)
+	st.add_need("energy", -10)
+	var news := ""
+	for c in crowd:
+		news += _bond(c, 6)
+	return "The neighbours complained. Then they came over.%s" % news
 
 func _buy_loft() -> String:
-	st.s.cr -= 2500
+	st.s.cr -= State.LOFT
 	st.s.loft = true
-	return "The keys are yours. You made it, %s." % st.s.name
+	main.move_in.call_deferred("The keys are yours. You made it, %s." % st.s.name)
+	return ""
 
 # ---------- contacts ----------
 func contact(c: Dictionary) -> Dictionary:
@@ -548,7 +596,7 @@ func contact(c: Dictionary) -> Dictionary:
 		_a("Give a gift  ·  40¢", "A bigger boost to your bond", _gift.bind(c), _need(40)).merged({"scene": ["gift"]}),
 		_a("Hang out for 2 hours", "Fun and bond", _hang.bind(c), "Get to know each other first" if r < 30 else space).merged({"scene": ["stroll"] if mine else ["hang"], "say": Romance.SAYS[c.id].sweet}),
 		_a("Go out for drinks", "An evening at a bar", func(): main.ui.open_sheet(places.bind(c)), "Get to know each other first" if r < 30 else space),
-	] + _romance(c, space)}
+	] + ([_a("Invite %s to your loft  ·  %d¢" % [c.n, _price("loft")], "An evening at your place. You travel there together.", _go_out.bind(c, "loft"), "Get to know each other first" if r < 30 else (space if space else _need(_price("loft")))).merged({"scene": ["out", c.id + "|loft"]})] if st.s.loft else []) + _romance(c, space)}
 
 # ---------- romance ----------
 ## Flirting starts at bond 45. Friends with enough spark can become partners, one at a time.
@@ -623,16 +671,16 @@ func _split(c: Dictionary) -> String:
 # ---------- an evening out ----------
 ## Kinds of room with a table for two: what it is called, and what a round for two costs.
 const OUT := {"bar": ["The dive bar", "Cheap, warm, no questions.", 24], "lounge": ["The lounge", "Velvet and a singer.", 38],
-	"revue": ["The Velvet Circuit", "A sofa in front of the show.", 46]}
+	"revue": ["The Velvet Circuit", "A sofa in front of the show.", 46], "loft": ["Your loft", "Your sofa, your fire, your bottle.", 15]}
 var _had := []
 
 func _price(kind: String) -> int:
-	return int(OUT[kind][2] * (0.5 if st.friend("bruno") else 1.0))
+	return int(OUT[kind][2] * (0.5 if st.friend("bruno") and kind != "loft" else 1.0))
 
 func places(c: Dictionary) -> Dictionary:
 	var acts := []
 	for k in OUT:
-		if main.nearest(k):
+		if main.nearest(k) and (k != "loft" or st.s.loft):
 			acts.append(_a("%s  ·  %d¢" % [OUT[k][0], _price(k)], OUT[k][1] + " You travel there together.", _go_out.bind(c, k), _need(_price(k))).merged({"scene": ["out", c.id + "|" + k]}))
 	acts.append(_a("Not tonight", "", func(): main.ui.open_sheet(contact.bind(c))))
 	return {"title": "Where to, with %s?" % c.n, "text": "The first round is on you. It is always on you.", "acts": acts}
@@ -643,7 +691,7 @@ func company(kind: String) -> Dictionary:
 	for c in NPCS:
 		if st.bond(c.id) >= 30:
 			acts.append(_a("%s  ·  %d¢" % [c.n, _price(kind)], "Your partner" if st.partner() == c.id else ("Friend" if st.friend(c.id) else "Acquaintance"), _go_out.bind(c, kind), _need(_price(kind))).merged({"scene": ["out", c.id + "|" + kind]}))
-	return {"title": "Who do you call?", "text": "The first round is on you." if acts else "You scroll through your contacts. Nobody knows you well enough yet. Reach bond 30 with someone first.", "acts": acts}
+	return {"title": "Who do you call?", "text": ("You open a bottle before they arrive." if kind == "loft" else "The first round is on you.") if acts else "You scroll through your contacts. Nobody knows you well enough yet. Reach bond 30 with someone first.", "acts": acts}
 
 func _go_out(c: Dictionary, kind: String) -> String:
 	_had = []
@@ -660,9 +708,13 @@ func evening(c: Dictionary, kind: String) -> Dictionary:
 	var once := func(what: String) -> String: return "You already did, tonight" if what in _had else ""
 	var says: Dictionary = Romance.SAYS[c.id]
 	var acts := [
-		_a("Another round  ·  %d¢" % _price(kind), "Fun and social", _drinks.bind(c, kind), _need(_price(kind))).merged({"scene": ["round"], "say": says.bar}),
+		_a("%s  ·  %d¢" % ["Another bottle" if kind == "loft" else "Another round", _price(kind)], "Fun and social", _drinks.bind(c, kind), _need(_price(kind))).merged({"scene": ["round"], "say": says.bar}),
 		_a("Swap stories", "Bond and social", _stories.bind(c), once.call("stories")).merged({"scene": ["chat"], "say": c.lines.pick_random()}),
 		_a("Dance together", "Fun, costs energy", _dance_with.bind(c), "Too tired" if st.s.energy < 10 else once.call("dance")).merged({"scene": ["dance"]})]
+	if kind == "loft":
+		acts.append(_a("Play pool together", "Fun and bond", _pool_with.bind(c), once.call("pool")).merged({"scene": ["pool"]}))
+		acts.append(_a("Cook dinner together  ·  20¢", "A full meal, and bond", _cook_with.bind(c), once.call("cook") if once.call("cook") else _need(20)).merged({"scene": ["cook"]}))
+		acts.append(_a("Look at the city together", "Bond", _skyline_with.bind(c), once.call("skyline")).merged({"scene": ["skyline"], "say": says.sweet if st.partner() == c.id else Romance.VIEWS[c.id]}))
 	if main.room and main.room.booth.has("view"):
 		acts.append(_a("Watch the show together", "A lot of fun", _watch_with.bind(c), once.call("show")).merged({"scene": ["watch"]}))
 	if st.partner() == c.id:
@@ -670,7 +722,7 @@ func evening(c: Dictionary, kind: String) -> Dictionary:
 	for a in _romance(c, once.call("flirt")):
 		acts.append(a)
 	acts.append(_a("Call it a night", "Say goodbye", _goodnight.bind(c)).merged({"scene": ["goodnight"]}))
-	return {"title": "Evening out with %s" % c.n, "text": "%s · bond %d/100%s" % [OUT[kind][0], int(st.bond(c.id)), " · spark %d/100" % int(st.spark(c.id)) if st.spark(c.id) > 0.0 and st.partner() != c.id else ""], "acts": acts}
+	return {"title": ("Evening in with %s" if kind == "loft" else "Evening out with %s") % c.n, "text": "%s · bond %d/100%s" % [OUT[kind][0], int(st.bond(c.id)), " · spark %d/100" % int(st.spark(c.id)) if st.spark(c.id) > 0.0 and st.partner() != c.id else ""], "acts": acts}
 
 func _drinks(c: Dictionary, kind: String) -> String:
 	st.s.cr -= _price(kind)
@@ -699,6 +751,28 @@ func _watch_with(c: Dictionary) -> String:
 	st.pass_time(45)
 	st.add_need("fun", 26)
 	return "The kick line lands on the last beat. %s whistles louder than anyone.%s" % [c.n, _bond(c, 7)]
+
+func _pool_with(c: Dictionary) -> String:
+	_had.append("pool")
+	st.pass_time(45)
+	st.add_need("fun", 26)
+	st.add_need("social", 10)
+	return "%s calls a foul. There was no foul. You play on.%s" % [c.n, _bond(c, 8)]
+
+func _cook_with(c: Dictionary) -> String:
+	_had.append("cook")
+	st.s.cr -= 20
+	st.pass_time(60)
+	st.add_need("food", 80)
+	st.add_need("fun", 16)
+	return "%s chops, you stir, nobody measures anything.%s" % [c.n, _bond(c, 8)]
+
+func _skyline_with(c: Dictionary) -> String:
+	_had.append("skyline")
+	st.pass_time(30)
+	st.add_need("fun", 14)
+	st.add_need("social", 12)
+	return "Nine million lights, and you both look at the same one.%s" % _bond(c, 7)
 
 func _hold(c: Dictionary) -> String:
 	_had.append("hands")
@@ -762,5 +836,5 @@ func goals() -> Dictionary:
 		tick.call(locals == away.size(), "Befriend a local in every outer district (%d/%d)" % [locals, away.size()]),
 		tick.call(st.partner() != "", "Find a partner" + "".join(NPCS.filter(func(c): return c.id == st.partner()).map(func(c): return " (%s)" % c.n))),
 		tick.call(seen_all(), "Visit every district for a metro pass (%d/%d)" % [seen.size(), Districts.LIST.size()] + (". Left: " + ", ".join(left) if left.size() in [1, 2, 3] else "")),
-		tick.call(st.s.loft, "Buy the Skyline Loft (2500¢)"), " · ".join(bonds), " · ".join(away), ", ".join(implants) if implants.size() else "None yet"]
+		tick.call(st.s.loft, "Buy the Skyline Loft (25,000¢)"), " · ".join(bonds), " · ".join(away), ", ".join(implants) if implants.size() else "None yet"]
 	return {"title": "%s's life" % st.s.name, "stats": ["mood", "tech", "body", "charm"], "text": text, "acts": []}

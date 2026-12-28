@@ -1,7 +1,7 @@
 extends "res://tests/tour.gd"
 ## Acts out every scene in the game: all contacts, and everyone who serves the player in a room.
 ## godot --headless --fixed-fps 20 --path . res://tests/scenes.tscn
-## In parts, to run side by side: -- part=a, part=b, part=rooms, part=cuts, part=evening
+## In parts, to run side by side: -- part=a, part=b, part=rooms, part=cuts, part=evening; part=loft is only what the owner of the loft does
 ## Pictures: godot --fixed-fps 20 --path . res://tests/scenes.tscn -- film=jinx:gift,noodle:meal every=2 city out=/tmp/x
 var bad := 0
 var played := 0
@@ -29,7 +29,7 @@ func _run() -> void:
 			part = a.substr(5)
 		elif a.begins_with("at="): # bar, lounge or revue
 			place = a.substr(3)
-		elif a.begins_with("wear="): # such as wear=fit:night
+		elif a.begins_with("wear="): # such as wear=fit:night+hair:twin
 			dress = a.substr(5)
 		elif a.begins_with("look="): # male or female
 			body = a.substr(5)
@@ -41,12 +41,12 @@ func _run() -> void:
 	await wait(2)
 	filming = not picks.is_empty()
 	if picks:
-		main.weather.apply_quality(0)
+		main.weather.apply_quality(1 if RenderingServer.get_current_rendering_method() == "forward_plus" else 0)
 	main.new_life()
 	if body:
 		main.set_look(body)
-	if dress:
-		main.wear(dress)
+	for thing in dress.split("+", false):
+		main.wear(thing)
 	# the test runs faster than the clock, so the clothes are loaded beforehand
 	var closet := []
 	for look in main.State.LOOKS if picks.is_empty() else {}:
@@ -84,9 +84,15 @@ func _run() -> void:
 			await _room(id, kind, picks)
 	owns = true
 	main.st.s.loft = true
-	if part in ["", "rooms"] and (picks.is_empty() or picks.any(func(p): return p.begins_with("loft"))):
+	if part in ["", "rooms", "loft"] and (picks.is_empty() or picks.any(func(p): return p.begins_with("loft"))):
+		for c in main.contacts.slice(0, 6): # enough people for a party
+			main.st.s.rel[c.data.id] = 80.0
+		main.st.s["party"] = 0
 		await _room("loft", "loft", picks)
+		await _at_home(picks)
 	owns = false
+	if part in ["", "rooms", "loft"] and picks.is_empty():
+		await _moving_in()
 	for id in main.Districts.LIST if part in ["", "rooms"] else {}:
 		if main.Districts.LIST[id].has("sight") and (picks.is_empty() or picks.has("sight:" + id)):
 			await _sight(id)
@@ -160,7 +166,7 @@ func _doors(picks: Array) -> void:
 			_fail("no room before the door at %s" % key)
 		await _scene("parcel to " + key, picks.size() > 0)
 		_gone("the parcel to " + key)
-		if int(main.st.s.cr) != 9050 or not main.ui.toast_panel.visible:
+		if int(main.st.s.cr) != 90050 or not main.ui.toast_panel.visible:
 			_fail("the parcel to %s is not paid" % key)
 	for how in ["skip", "leave", "title"] if picks.is_empty() else []:
 		for frames in [1, 5, 9, 14, 20, 30, 38, 45, 52, 60, 75, 90, 105]:
@@ -175,7 +181,7 @@ func _doors(picks: Array) -> void:
 					main.continue_life()
 			await wait(4)
 			_gone("%s after %d frames of a parcel" % [how, frames])
-			if int(main.st.s.cr) != 9050:
+			if int(main.st.s.cr) != 90050:
 				_fail("%s after %d frames: the parcel is not paid" % [how, frames])
 
 func _arrive(key: String) -> void:
@@ -235,7 +241,7 @@ func _cut_home() -> void:
 					_fail("%s: the water still runs" % what)
 
 func _ready_up() -> void:
-	main.st.s.cr = 9000
+	main.st.s.cr = 90000
 	main.st.s.min = 22 * 60.0 # beds are let till morning from the evening on
 	for k in ["energy", "food", "fun", "social", "clean"]:
 		main.st.s[k] = 90.0
@@ -324,7 +330,7 @@ func _love(c: Dictionary, picks: Array) -> void:
 		_fail("%s did not become a partner" % c.data.n)
 	await _step(c, picks, "kiss", "Kiss")
 	await _step(c, picks, "stroll", "Hang")
-	for kind in main.venues.OUT:
+	for kind in ["bar", "lounge", "revue"]:
 		if picks and kind != place:
 			continue
 		if main.room:
@@ -441,6 +447,115 @@ func _cut_evening() -> void:
 	if main.room:
 		main.leave_room()
 
+## An evening in the loft, called from the hall with a partner and invited from the street with a friend.
+func _at_home(picks: Array) -> void:
+	var st = main.st
+	for i in 2:
+		var c: Dictionary = main.contacts[i]
+		if picks and not picks.any(func(p): return p.begins_with("loft:" + ["partner", "friend"][i])):
+			continue
+		st.s["with"] = c.data.id if i == 0 else ""
+		if i == 0:
+			main.enter_room("loft")
+			for s in main.room.stations:
+				if s.label.begins_with("Call"):
+					main.player.global_position = s.pos
+			await wait(3)
+			_ready_up()
+			main.interact()
+			await _choose("Invite", "", false, true)
+			await wait(2)
+			await _step(c, ["-"], "out", c.data.n)
+		else:
+			main.leave_room()
+			await wait(4)
+			await _open_contact(c)
+			await _step(c, ["-"], "out", "Invite")
+		if main.room == null or main.room.kind != "loft" or not main.player.seated:
+			_fail("%s: not on the sofa in the loft" % c.data.n)
+			return
+		for step in ["Another", "Swap", "Dance", "Play pool", "Cook dinner", "Look at"] + (["Hold", "Kiss"] if i == 0 else ["Flirt"]):
+			_ready_up()
+			await _choose(step, "loft, %s, %s" % [c.data.n, step], picks.is_empty() or step in ["Play pool", "Cook dinner", "Look at"])
+			if not main.player.seated or main.player.global_position.distance_to(main.room.booth.seats[0].origin) > 0.05 or not main.scenes.other.seated:
+				_fail("%s: not back on the sofa after %s" % [c.data.n, step])
+		await _choose("Call it", "loft goodnight", false)
+		_evening_over("%s in the loft" % c.data.n)
+	if picks:
+		return
+	# broken off at any moment
+	var c: Dictionary = main.contacts[0]
+	for how in ["skip", "leave", "title", "close"]:
+		for step in ["Play pool", "Cook dinner", "Look at", "Play some pool", "Take a hot", "Look through", "Throw", "Put on", "Read", "Feed", "Put your", "Cook a"]:
+			for frames in [2, 15, 40, 75, 130]:
+				_ready_up()
+				st.s["party"] = 0
+				if main.room == null or main.room.kind != "loft":
+					main.enter_room("loft")
+				if step in ["Play pool", "Cook dinner", "Look at"]:
+					main.scenes.stage = {"kind": "solo"}
+					main.ui.open_sheet(main.venues.company.bind("loft"))
+					await _choose(c.data.n, "", false, true)
+					main.scenes.skip()
+					await wait(4)
+				else:
+					for s in main.room.stations:
+						if s.picks.any(func(p): return step.begins_with(p) or p.begins_with(step)):
+							main.player.global_position = s.pos
+					await wait(3)
+					main.interact()
+				await _choose(step, "", false, true)
+				await wait(frames)
+				var active: bool = main.scenes.active
+				match how:
+					"skip":
+						main.scenes.skip()
+						await wait(4)
+						if active and not main.ui.sheet_open():
+							_fail("loft %s skipped after %d frames: the menu is not back" % [step, frames])
+						main.ui.close_sheet()
+					"leave": main.leave_room()
+					"title":
+						main.to_title()
+						await wait(2)
+						main.continue_life()
+					"close": main.ui.close_sheet()
+				await wait(4)
+				var what := "loft %s, %s after %d frames" % [step, how, frames]
+				_evening_over(what)
+				if main.has_node("Censor") or main.find_child("Scope", true, false) or main.cam.fov != main.FOV or "|swim|" in main.player._model:
+					_fail(what + ": something is left behind")
+				if main.room and main.room._people.any(func(p): return not p.has("going")):
+					_fail(what + ": a guest stays behind")
+				main.scenes.part(false)
+	if main.room:
+		main.leave_room()
+
+## Buying the loft: too little money, then enough; afterwards the agent and the sign are gone, and it costs nothing any more.
+func _moving_in() -> void:
+	_ready_up()
+	main.st.s.cr = 24999
+	main.enter_room("loft")
+	if main.venues.menu("loft").acts[0].why == "":
+		_fail("the loft is sold too cheaply")
+	if main.room._people.size() != 1:
+		_fail("no agent in the loft")
+	main.st.s.cr = 25010
+	for s in main.room.stations:
+		main.player.global_position = s.pos
+	await wait(3)
+	main.interact()
+	await _scene("agent hello", false)
+	await _choose("Buy the loft", "buying the loft", true)
+	await wait(60)
+	if not main.st.s.loft or int(main.st.s.cr) != 10:
+		_fail("the loft was not bought for 25000")
+	if main.room == null or main.room._people or main.room.stations.any(func(s): return "agent" in s.label) or main.room.stations.size() < 10:
+		_fail("the agent is still there")
+	if main.scenes.active or main.scenes.other or main.ui.sheet_open() or main._shade.color.a > 0.0 or main.blocked_for(main.player, main.player.global_position):
+		_fail("moving in left something behind")
+	main.leave_room()
+
 ## Everything in the wardrobe, chosen as the player would: a rail, then something on it.
 func _wardrobe(where: String) -> void:
 	var rails := {"fit": "Pick a whole", "top": "Change your top", "low": "Change your bottoms", "jk": "Change the colour of your top", "lc": "Change the colour of your bottoms"}
@@ -460,7 +575,7 @@ func _wardrobe(where: String) -> void:
 			if State.worn(main.st.s, part) != what.get_slice(":", 1) if part != "fit" else State.worn(main.st.s, "low") != State.FITS[what.get_slice(":", 1)][3]:
 				_fail("%s: %s is chosen but not worn" % [where, what])
 			var pieces: Array = main.player._body.find_children("*", "MeshInstance3D", true, false)
-			if pieces.size() != 3 or pieces.any(func(m): return m.get_node_or_null(m.skeleton) != main.player._skeleton or m.skin == null):
+			if pieces.size() < 3 or pieces.any(func(m): return m.get_node_or_null(m.skeleton) != main.player._skeleton or m.skin == null):
 				_fail("%s: %s does not hang on the body" % [where, what])
 
 const State := preload("res://scripts/state.gd")
@@ -529,7 +644,7 @@ func _room(id: String, kind: String, picks: Array) -> void:
 			if picks and not picks.has("%s:%s" % [kind, a.scene[0]]):
 				continue
 			_ready_up()
-			if a.why:
+			if a.why or a.scene[0] == "deal" and kind == "loft": # see _moving_in
 				continue
 			if not main.ui.sheet_open():
 				main.player.global_position = start

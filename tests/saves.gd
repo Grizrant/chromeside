@@ -24,23 +24,29 @@ func _init() -> void:
 	ok = ok and State.load_save().cr == 555 and JSON.parse_string(FileAccess.get_file_as_string(path + ".bak")) is Dictionary
 	# older saves have neither `look`, `fit` nor `fx`
 	var old: Dictionary = State.load_save()
-	ok = ok and State.model(old) == "player/male|techwear|techwear"
+	ok = ok and State.model(old) == "player/male|techwear|techwear|short|1d5c70"
 	old.erase("look")
 	old.erase("fit")
 	f = FileAccess.open(path, FileAccess.WRITE)
 	f.store_string(JSON.stringify(old))
 	f.close()
 	ok = ok and State.load_save().get("name") == "Test" and State.load_save().get("fx", true)
-	ok = ok and State.model(State.load_save()) == "player/female|techwear|techwear"
+	ok = ok and State.model(State.load_save()) == "player/female|techwear|techwear|bob|1d5c70"
 	# a save from builds 10 and 11 has a whole outfit, and each part can be changed from there
 	old.fit = "suit"
-	ok = ok and State.model(old) == "player/female|suit|suit"
+	ok = ok and State.model(old) == "player/female|suit|suit|bob|1d5c70"
 	old = State.dressed(old, "low:mini")
-	ok = ok and State.model(old) == "player/female|suit|mini" and State.low_colour(old) == Color(State.LOWS.mini[2])
+	ok = ok and State.model(old) == "player/female|suit|mini|bob|1d5c70" and State.low_colour(old) == Color(State.LOWS.mini[2])
 	old = State.dressed(State.dressed(old, "lc:Moss"), "top:lace")
-	ok = ok and State.model(old) == "player/female|lace|mini" and State.low_colour(old) == Color(State.JACKETS.Moss)
+	ok = ok and State.model(old) == "player/female|lace|mini|bob|1d5c70" and State.low_colour(old) == Color(State.JACKETS.Moss)
 	old.top = "gone"
 	old.low = "gone"
-	ok = ok and State.model(State.dressed(old, "fit:night")) == "player/female|shoulder|tiered" and State.model(old) == "player/female|suit|suit"
+	ok = ok and State.model(State.dressed(old, "fit:night")) == "player/female|shoulder|tiered|bob|1d5c70" and State.model(old) == "player/female|suit|suit|bob|1d5c70"
+	# hair stays through a change of clothes and a shower, and what no longer exists gives way to the usual
+	old = State.dressed(State.dressed(State.dressed(old, "hair:bun"), "hc:Copper"), "fit:suit")
+	ok = ok and State.model(old) == "player/female|suit|suit|bun|b4552a" and State.bathing(old) == "player/female|swim|swim|bun|b4552a"
+	old.hair = "gone"
+	old.hc = "gone"
+	ok = ok and State.model(old) == "player/female|suit|suit|bob|1d5c70"
 	print("SAVES OK" if ok else "SAVES FAILED")
 	quit(0 if ok else 1)

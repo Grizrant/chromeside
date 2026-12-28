@@ -5,6 +5,7 @@ signal notice(text: String)
 
 static var save_path := "user://neon_lease.json"
 const MORNING := 420.0 # 7:00
+const LOFT := 25000 # what the loft costs
 const RENT := 150
 ## The layout of the city, by the build that last moved the venues. A save with a lower number is told about it once.
 const CITY := 16
@@ -41,6 +42,20 @@ const FITS := {
 	"coat": ["Long coat", "Keeps the acid off.", "coat", "coat"], "summer": ["Resort", "Print shirt, shorts, shades. There is no resort.", "summer", "summer"],
 	"plaid": ["Plaid", "Shearling jacket and a plaid skirt.", "shearling", "plaid"], "night": ["Night out", "Off-shoulder top and a tiered skirt.", "shoulder", "tiered"],
 }
+## Hairstyles, for everyone. The models are player/<look>_head_<name>.glb, made by assets/characters/source/hair.py.
+const HAIRS := {
+	"shaved": ["Shaved", "Nothing to hold on to."], "buzz": ["Buzz cut", "One setting. No regrets."], "rows": ["Cornrows", "Tight, and close to the head."],
+	"mohawk": ["Spiked mohawk", "Mind the door frames."], "short": ["Short crop", "Combs itself."], "quiff": ["Quiff", "Up at the front."],
+	"swept": ["Swept back", "Looks windy indoors."], "slick": ["Slicked down", "For meetings."], "curls": ["Short curls", "They do what they want."],
+	"bob": ["Bob", "Covers one eye when it matters."], "slant": ["Slanted bob", "Long in front, short behind."], "fringe": ["Blunt fringe", "Cut with a ruler."],
+	"lob": ["Long bob", "To the collar, turned in."], "box": ["Box braids", "Thirty thousand triangles of patience."], "long": ["Long and loose", "Past the shoulders."],
+	"pony": ["Ponytail", "High, and out of the way."], "bun": ["Bun", "Holds a stylus."], "braid": ["Long braid", "Down the back."],
+	"twin": ["Twin braids", "Two of them."], "crown": ["Braided bun", "Takes an hour. Took a second."],
+}
+## The hair somebody has until they choose another.
+const OWN_HAIR := {"female": "bob", "male": "short"}
+const DYES := {"Teal": "1d5c70", "Black": "17151b", "Brown": "4a2d1e", "Chestnut": "7a3b22", "Copper": "b4552a", "Blonde": "c9a066", "Silver": "b9bcc4",
+	"Red": "b01a16", "Pink": "e0559a", "Violet": "6d3fc0", "Blue": "2c55c8", "Acid": "8fc92e"}
 const JOBS := [{"n": "Data janitor", "pay": 120, "tech": 1, "shifts": 0}, {"n": "Junior analyst", "pay": 200, "tech": 4, "shifts": 3}, {"n": "Systems architect", "pay": 340, "tech": 7, "shifts": 8}]
 ## Titles in The Last Order, by how many followers it takes, and the thanks for one sermon before followers are counted.
 const ORDER := [{"n": "Ladle Bearer", "flock": 0, "pay": 30}, {"n": "Voice of the Machine", "flock": 15, "pay": 60}, {"n": "Grand Oracle", "flock": 40, "pay": 100}]
@@ -51,20 +66,27 @@ const NEEDS := ["food", "energy", "clean", "fun", "social"]
 
 var s := {}
 
-## What a life has on: "top", "low", "jk" (colour of the top) or "lc" (colour of the bottom, "" for its own).
-## Saves from before tops and bottoms were separate only have "fit", and the oldest not even that.
+## What a life has on: "top", "low", "jk" (colour of the top) "lc" (colour of the bottom, "" for its own),
+## "hair" (style) or "hc" (colour of the hair).
+## Saves from before hair could be chosen lack the last two. Saves from before tops and bottoms were separate only have "fit", and the oldest not even that.
 static func worn(save_: Dictionary, part: String) -> String:
 	match part:
 		"jk":
 			return save_.get("jk", "Magenta")
 		"lc":
 			return save_.get("lc", "")
+		"hair":
+			var style: String = save_.get("hair", "")
+			return style if HAIRS.has(style) else OWN_HAIR[save_.get("look", "female")]
+		"hc":
+			var dye: String = save_.get("hc", "")
+			return dye if DYES.has(dye) else "Teal"
 	var all := TOPS if part == "top" else LOWS
 	var fit: Array = FITS.get(save_.get("fit", "techwear"), FITS.techwear)
 	var it: String = save_.get(part, "")
 	return it if all.has(it) else fit[2 if part == "top" else 3]
 
-## The same save with something else on: "top:lace", "low:mini", "fit:suit", "jk:Cyan" or "lc:Moss".
+## The same save with something else on: "top:lace", "low:mini", "fit:suit", "jk:Cyan", "lc:Moss", "hair:bun" or "hc:Copper".
 static func dressed(save_: Dictionary, what: String) -> Dictionary:
 	var next := save_.duplicate()
 	var part := what.get_slice(":", 0)
@@ -80,7 +102,14 @@ static func dressed(save_: Dictionary, what: String) -> Dictionary:
 
 ## The character model for what somebody looks like and wears.
 static func model(save_: Dictionary) -> String:
-	return "player/%s|%s|%s" % [save_.get("look", "female"), worn(save_, "top"), worn(save_, "low")]
+	return _whole(save_, worn(save_, "top"), worn(save_, "low"))
+
+## The same person in swimwear, for the shower.
+static func bathing(save_: Dictionary) -> String:
+	return _whole(save_, "swim", "swim")
+
+static func _whole(save_: Dictionary, top: String, low: String) -> String:
+	return "player/%s|%s|%s|%s|%s" % [save_.get("look", "female"), top, low, worn(save_, "hair"), DYES[worn(save_, "hc")]]
 
 static func top_colour(save_: Dictionary) -> Color:
 	return Color(JACKETS.get(worn(save_, "jk"), "d9246f"))

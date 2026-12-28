@@ -4,6 +4,8 @@ extends Node3D
 const M := preload("res://scripts/mesh_lib.gd")
 const Gait := preload("res://scripts/gait.gd")
 const Dance := preload("res://scripts/dance.gd")
+const State := preload("res://scripts/state.gd")
+const Headgear := preload("res://scripts/headgear.gd")
 const DIR := "res://assets/characters/"
 const CROWD := ["crowd_a", "crowd_b", "crowd_c", "crowd_d", "crowd_e", "crowd_f", "crowd_g", "crowd_h", "crowd_i", "crowd_j", "crowd_k", "crowd_l",
 	"crowd_m", "crowd_n", "crowd_o", "crowd_p"]
@@ -32,6 +34,8 @@ const UNIFORM := ["Fitted uniform shirt", "Fitted uniform loose short sleeves", 
 ## The parts of the player's trousers and skirts that take a colour.
 const CLOTH := ["Techwear pants", "Baggy jeans", "Jeans legs", "Trousers", "Suit trousers", "Suit trousers creases", "Cargo pants", "Loose shorts fabric",
 	"Loose shorts elastic waistband", "Pencil skirt", "Fitted mini skirt", "Fitted mini skirt waistband", "Fitted mini skirt hem", "Wrapper", "Outfit"]
+## The parts of the player's head that take the colour of the hair.
+const HAIR := ["Hair", "Scalp", "Buzz cut", "Hair spikes", "Braids"]
 const TEE := ["Oversized tee", "Tee rib"]
 const SHIRT := ["Resort shirt", "Short-sleeve resort shirt", "Resort shirt short loose sleeves", "Resort shirt open sleeve hems", "Resort shirt collar facing", "Resort shirt source collar"]
 const NEAR := 45.0
@@ -85,12 +89,20 @@ static func fetch(model: String) -> void:
 	for file in files(model):
 		ResourceLoader.load_threaded_request(DIR + file + ".glb")
 
-## The files that make up a model. The player's, such as "player/female|lace|mini", is put together from three.
+## The files that make up a model. The player's, such as "player/female|lace|mini|bob|1d5c70", is put together from three;
+## the last two are the hairstyle and its colour, and without them it is the hair that body starts with.
 static func files(model: String) -> Array:
 	if not "|" in model:
 		return [model]
 	var part := model.split("|")
-	return ["%s_low_%s" % [part[0], part[2]], "%s_top_%s" % [part[0], part[1]], part[0] + "_head"]
+	return ["%s_low_%s" % [part[0], part[2]], "%s_top_%s" % [part[0], part[1]], "%s_head_%s" % [part[0], _hair(part)]]
+
+static func _hair(part: Array) -> String:
+	return part[3] if part.size() > 3 else State.OWN_HAIR[part[0].get_file()]
+
+static func _dye(model: String) -> Color:
+	var part := model.split("|")
+	return Color(part[4] if part.size() > 4 else State.DYES.Teal)
 
 static func _take(file: String) -> Node3D:
 	var at := DIR + file + ".glb"
@@ -123,12 +135,20 @@ func setup(model: String, jacket: Color, trim: Color, cloth := Color.WHITE) -> v
 	# keep some of the difference between tall and short people
 	_height = HEIGHT * clampf(native / 1.75, 0.94, 1.05)
 	body.scale = Vector3.ONE * _height / native
+	var dye := _dye(model)
+	var gear := []
+	var hair := []
+	var tops := []
 	for file in parts:
 		var piece := body if file == parts[0] else _take(file)
 		for mesh: MeshInstance3D in piece.find_children("*", "MeshInstance3D", true, false):
 			for i in mesh.mesh.get_surface_count():
 				var source: BaseMaterial3D = mesh.mesh.surface_get_material(i)
-				var m := _material(source, file, i, jacket, trim, cloth)
+				var m := _material(source, file, i, jacket, trim, dye if source.resource_name in HAIR else cloth)
+				if Headgear.is_gear(source.resource_name):
+					gear.append([file, mesh, i, m])
+				elif source.resource_name == "Hair" and "_head_" in file:
+					hair = [mesh, i, m]
 				match _tuck(source.resource_name, file, parts[0]):
 					1: m = _drawn_in(m, 0.03)
 					2: m = _nothing()
@@ -136,6 +156,8 @@ func setup(model: String, jacket: Color, trim: Color, cloth := Color.WHITE) -> v
 				mesh.set_surface_override_material(i, m)
 				if source.resource_name == "Eyes":
 					_eyeballs.append([mesh, i, m])
+			if "_top_" in file:
+				tops.append(mesh)
 			if piece != body: # all parts of one body are made for the same skeleton
 				mesh.owner = null
 				mesh.get_parent().remove_child(mesh)
@@ -143,6 +165,10 @@ func setup(model: String, jacket: Color, trim: Color, cloth := Color.WHITE) -> v
 				mesh.skeleton = NodePath("..")
 		if piece != body:
 			piece.free()
+	if hair:
+		Headgear.drape(hair, tops, skeleton, "%s %s" % [parts[1], parts[-1]])
+	if gear:
+		Headgear.fit(gear, skeleton, parts[-1])
 	_anim = body.find_child("AnimationPlayer", true, false)
 	_anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	for clip in ["Idle", "Walk", "Run", "Talk with gestures"]:
@@ -231,6 +257,9 @@ static func _material(source: BaseMaterial3D, model: String, surface: int, jacke
 	var tint: bool = part in TINTED.get(own, [])
 	if own.begins_with("low_"):
 		tint = part in CLOTH
+		jacket = cloth
+	elif "_head_" in model and part in HAIR:
+		tint = true
 		jacket = cloth
 	var glows := part.begins_with("Neon")
 	var key := "%s|%d|%s|%s" % [model, surface, jacket if tint else null, trim if glows else null]

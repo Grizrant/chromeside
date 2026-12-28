@@ -16,6 +16,7 @@ const Interior = preload("res://scripts/interior.gd")
 const Games = preload("res://scripts/minigames.gd")
 const Dance = preload("res://scripts/dance.gd")
 
+const FOV := 58.0
 var city: City
 var weather: Weather
 var traffic: Traffic
@@ -85,7 +86,7 @@ func _ready() -> void:
 	traffic.build(audio.hum, city)
 	_build_contacts()
 	cam = Camera3D.new()
-	cam.fov = 58.0
+	cam.fov = FOV
 	cam.near = 0.3
 	cam.far = 900.0
 	add_child(cam)
@@ -188,6 +189,8 @@ func _begin() -> void:
 func new_life() -> void:
 	var n: String = ui.name_edit.text.strip_edges()
 	st.fresh(n if n else "Nyx", ui.choice.bg, ui.choice.jk, ui.choice.look, ui.choice.fit)
+	st.s.hair = ui.choice.hair
+	st.s.hc = ui.choice.hc
 	st.s.quality = weather.quality
 	_begin()
 	ui.toast("Welcome to Lumina Nova. Your Home Pod is just ahead. Rent is %d¢ on day 4." % State.RENT)
@@ -264,6 +267,8 @@ func enter_room(id: String) -> void:
 
 ## The door nearest to the player that leads to a kind of room, or "".
 func nearest(kind: String) -> String:
+	if City.PLACES.has(kind):
+		return kind
 	var best := ""
 	var closest := INF
 	for id in city.doors:
@@ -323,6 +328,31 @@ func go_through(id: String) -> void:
 	await get_tree().process_frame
 	t = create_tween()
 	t.tween_property(_shade, "color:a", 0.0, 0.25)
+	_moving = false
+
+## The same room again once it belongs to the player: the agent and the sign are gone, and everything in it can be used.
+func move_in(words: String) -> void:
+	if _moving:
+		return
+	_moving = true
+	ui.close_sheet()
+	var t := create_tween()
+	t.tween_property(_shade, "color:a", 1.0, 0.35)
+	await t.finished
+	if playing and room:
+		var at := player.position
+		var turn := [player.rotation.y, yaw, pitch]
+		enter_room(room_id)
+		player.position = at
+		player.rotation.y = turn[0]
+		yaw = turn[1]
+		pitch = turn[2]
+		_focus = at
+		save()
+		ui.toast(words)
+	await get_tree().create_timer(0.3).timeout
+	t = create_tween()
+	t.tween_property(_shade, "color:a", 0.0, 0.5)
 	_moving = false
 
 ## Takes the metro to another district.
@@ -677,7 +707,7 @@ func _process(dt: float) -> void:
 	if playing and district == "R" and club > 19.0: # there is always a beat behind some wall here
 		club = 19.0
 		_muffled = true
-	if room and room.show: # the band plays at any hour
+	if room and (room.show or room.music): # the band plays at any hour, and so does a record
 		club = 0.0
 		_muffled = false
 		hour = 22.0

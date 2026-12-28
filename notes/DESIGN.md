@@ -197,6 +197,9 @@ dinner by drone, arcade, laundry, warm aisle, wish, candle, pools, vents, skylin
 
 ### Showers (build 16)
 - `_shower` in `scenes.gd`; a room's shower comes from `_shower` in `interior.gd` (Home Pod, gym, loft). Water: `shaders/shower.gdshader`.
+- Build 20: all three are built from the same pieces in `interior.gd`: `_walk_in` (tiles, tray, drain, glass), `_fittings` (pipe, mixer, hand shower, head), `_niche`,
+  `_towels`, `_pane` (clear glass). Tiles are `shaders/tile.gdshader`, laid by position. Water, rings on the floor (`shaders/puddle.gdshader`), splashes and steam
+  exist only while somebody showers (`_water`), and the tiles glisten meanwhile.
 - A solid square (`shaders/censor.gdshader`) hides the body from the collarbones to the knees from every camera. It is there before the clothes change and goes after they are back; `tests/scenes.gd` fails if it is ever missing.
 - What is worn under it is plain swimwear (`player/*_top_swim`, `*_low_swim`). There is no nudity in the models, and none may be added. The swimwear is not in the wardrobe.
 
@@ -241,6 +244,14 @@ Next to the fixed hours in every bed (home, loft, sleep pods, hotel), from 18:00
 36 by 30 metres, three times the floor of before: living room with a fire, bedroom behind slats, bath, dressing corner, kitchen with an
 island, a table for eight, a pool with a tree, and a pool table. `_loft` and the `_loft_` functions after it in `interior.gd`.
 
+Build 20: it costs 25,000¢ (`State.LOFT`); lives that own it keep it. On buying, `main.move_in` builds the room again in the dark, without the agent and the sign.
+What the owner can do there is in `_loft` in `venues.gd`, the spots in `_loft_uses` and `_loft_places` in `interior.gd`, and the scenes in `scripts/homelife.gd`:
+- Alone: cook, coffee, sofa by the fire, bath (the same square and swimwear as the shower, under foam), telescope, pool, koi, a record to dance to, a book.
+- `scripts/pool.gd` is a real table: balls roll, bump and drop, and `aim` picks a shot that somebody beside the table can reach.
+- Asking people over: "Invite someone over" by the door or at the sofa, or from a contact's own menu in the street. It is an evening out with the kind `loft`
+  in `OUT`: bond 30 is enough, 15¢ a bottle, and besides the usual things there is pool, cooking and the view together. Partners can hold hands and kiss, no more.
+- Party: 120¢, once a day (save key `party`), with the up to six people who know the player best from bond 30, at least two.
+
 ## The Last Order (build 15)
 A job as leader of the people who believe in the Last Machine, the noodle robot. The hall is in the Lantern Quarter, across the road from
 the statue (door `-3_-2_2`, room kind `order`, "O" on the map). It is satire about a made-up noodle cult: nobody gets hurt or fleeced.
@@ -252,3 +263,9 @@ the statue (door `-3_-2_2`, room kind `order`, "O" on the map). It is satire abo
   Below 30% two followers leave. Walking out halfway costs two as well, and the day's sermon.
 - Look for followers in the market: 1 hour, energy -12, 2 to 4 and one more per 3 Charm. Serve free noodles 40¢: 5 followers.
 - After a whole day without a sermon a tenth of them leave.
+
+## Hair (build 20)
+- 20 hairstyles (`HAIRS` in `state.gd`) in 12 colours (`DYES`), for both bodies, free like the clothes. Chosen on the title screen and at the wardrobe. Save keys `hair` and `hc`; a life without them keeps the hair it had: the teal bob for her, the short teal crop for him.
+- The title screen shows the character being made, turning on the right (`mirror.gd`). It is only there while the title is.
+- Goggles and headphones sit on top of whatever hair there is, and long hair lies on the clothes (`headgear.gd`). What sticks out far, a bun or a ponytail, stays in front of a strap.
+- The shower keeps the hair: `State.bathing`.

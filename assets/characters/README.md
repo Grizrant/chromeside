@@ -40,7 +40,7 @@ and with the word `show` after the folder.
 "Neon"). Godot recreates the images beside the GLBs when it imports them.
 
 ## The player's clothes
-`player/` holds 13 tops, 12 bottoms and a head for each of two bodies. `scripts/character.gd` hangs a top and a head on the skeleton of
+`player/` holds 13 tops, 12 bottoms and 20 heads, one for every hairstyle, for each of two bodies. `scripts/character.gd` hangs a top and a head on the skeleton of
 a bottom. To add one, copy a spec in `source/player/`, change the garments but not the body, and export it into a folder as above. Then:
 
     python3 source/split.py FOLDER/female_top_vest.glb player/female_top_vest.glb top
@@ -54,6 +54,16 @@ it, lace, coat and shearling once with it. It also lifts the edge of the lace to
 Do the same for `male_`. Tops are exported over plain trousers, bottoms under a tank top. Dye whatever takes the player's colour white.
 Last, run `python3 source/share.py` on every model you added or exported again, passers-by included. It moves the pictures inside a model
 to `textures/`, where models that use the same picture share one file. Keep the `.import` files there: they turn mipmaps on.
+A hairstyle: add it to `STYLES` in `source/hair.py` and to `HAIRS` in `scripts/state.gd`, then
+
+    python3 source/hair.py FOLDER                 (writes the settings; export these with ara3d into FOLDER)
+    python3 source/split.py FOLDER/female_head_bun.glb player/female_head_bun.glb head
+    python3 source/share.py player/*_head_*.glb
+
+The hair is exported in white and takes its colour in `scripts/character.gd` (`HAIR`). `scripts/headgear.gd` moves goggles and headphones
+out to the hair, and lays long hair over the clothes, when somebody is dressed. Check with `tests/hair.gd`, and look at it over the racing
+jacket, the oversized tee and the shearling jacket.
+
 `split.py` cuts the body at one height, which every garment has to cover, and sorts garments into upper and lower by name (`LOW`).
 `--tights` puts tights on the legs; for a passer-by in a skirt use the part `all`. Below the waist a
 top is cut into surfaces named "... band", "... hem" and "... tail". `_tuck` in `character.gd` says which of them a skirt or, for her close-fitting tops (`FITTED`), a pair of trousers draws in or hides.

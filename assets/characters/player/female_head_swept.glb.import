@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://djldip5ck6ula"
-path="res://.godot/imported/male_head.glb-99f546b66d6554ef01210a4c2bdeccc3.scn"
+uid="uid://bwkh7oiuphhvr"
+path="res://.godot/imported/female_head_swept.glb-ac2f6e862392c2f940e2d1bcb699011f.scn"
 
 [deps]
 
-source_file="res://assets/characters/player/male_head.glb"
-dest_files=["res://.godot/imported/male_head.glb-99f546b66d6554ef01210a4c2bdeccc3.scn"]
+source_file="res://assets/characters/player/female_head_swept.glb"
+dest_files=["res://.godot/imported/female_head_swept.glb-ac2f6e862392c2f940e2d1bcb699011f.scn"]
 
 [params]
 
