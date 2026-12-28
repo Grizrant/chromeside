@@ -48,5 +48,8 @@ To remove the game, delete the folder that this file is in. Your saves stay unti
 Copyright and terms: LICENSE.txt. Made with Godot Engine, see GODOT-LICENSE.txt.
 Font and characters: FONT-LICENSE.txt and CHARACTER-LICENSE.txt.
 
-If it ever freezes, the log helps to find out why:
-    %APPDATA%\godot\app_userdata\Neon Lease\logs\godot.log
+If something goes wrong: the game writes a log of every session, and keeps the last 12.
+Settings (Esc) has a button that opens their folder:
+    %APPDATA%\godot\app_userdata\Neon Lease\logs\
+The newest file that starts with "chromeside" is the last session. The logs never leave this computer,
+and hold neither your user name nor the name of your character. godot.log is the engine's own.

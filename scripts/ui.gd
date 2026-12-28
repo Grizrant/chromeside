@@ -554,13 +554,17 @@ func open_sheet(b: Callable) -> void:
 	note = ""
 	veil.visible = true
 	_draw_sheet()
+	main.book.note("Menu: %s" % _title)
 
 func _wrap(l: Label) -> Label:
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return l
 
+var _title := "" # of the menu, for the log
+
 func _draw_sheet() -> void:
 	var d: Dictionary = builder.call()
+	_title = "The life" if d.has("stats") else d.title # that title holds the name
 	# beside the two people talking, instead of on top of them
 	var talking: bool = main.scenes.other != null or main.scenes.stage.get("kind", "") in ["wardrobe", "table"]
 	_center.anchor_left = 0.5 if talking else 0.0
@@ -597,6 +601,7 @@ func _fit() -> void:
 	sheet_scroll.custom_minimum_size.y = minf(h, root.size.y - 90)
 
 func _run(a: Dictionary) -> void:
+	main.book.note("Chosen: " + a.label)
 	if a.has("scene") and (main.scenes.other or main.scenes.stage):
 		await main.scenes.play(a.scene, a.get("say", ""))
 		if main.scenes.leaving:
@@ -653,9 +658,16 @@ func _settings() -> Dictionary:
 	acts.append({"label": "Shake, rumble and lightning: %s" % ("on" if main.effects_on() else "off"), "info": "", "why": "", "run": func(): main.toggle_effects()})
 	acts.append({"label": "Minigames: %s" % ("on" if main.st.games_on() else "off"), "info": "Jobs, netruns, lifting, dancing and gambling are played." if main.st.games_on() else "Jobs, netruns, lifting, dancing and gambling give an ordinary result at once.", "why": "", "run": func(): main.toggle_games()})
 	acts.append({"label": "Sound on or off  [M]", "info": "", "why": "", "run": func(): main.audio.toggle_mute()})
+	acts.append({"label": "Open the folder with the game logs", "info": "For finding out what went wrong. They stay on this computer.", "why": "", "run": _open_logs})
 	acts.append({"label": "Save and return to title", "info": "", "why": "", "run": func(): main.to_title()})
 	acts.append({"label": "Save and quit the game", "info": "", "why": "", "run": func(): main.quit_game()})
 	return {"title": "Settings", "text": "W and S to walk forward and back, A and D to turn, or the arrow keys. Shift to sprint. The camera follows; drag with the mouse to look around, scroll to zoom. E to interact, N for the city map. Gamepad: left stick move, right stick look, A interact, B back. Rest the mouse on a meter or skill to see what it does. Time stops while a menu is open.", "acts": acts}
+
+func _open_logs() -> String:
+	var dir := ProjectSettings.globalize_path(main.Logbook.DIR)
+	if OS.shell_open(dir) == OK:
+		return "The folder opens in your file manager, perhaps behind this window. The newest file that starts with \"chromeside\" is this session."
+	return "The folder did not open. It is here: " + dir
 
 ## Hides the menu and the meters while people act something out.
 func scene_mode(on: bool) -> void:

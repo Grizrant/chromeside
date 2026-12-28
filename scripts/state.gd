@@ -122,9 +122,12 @@ static func low_colour(save_: Dictionary) -> Color:
 
 func fresh(player_name: String, bg: String, jacket: String, look: String, fit := "techwear") -> void:
 	var b: Dictionary = BGS[bg]
+	rescued = false
 	s = {"v": 1, "name": player_name, "look": look, "fit": fit, "jk": jacket, "day": 1, "min": 480.0, "cr": b.cr, "food": 75.0, "energy": 85.0, "clean": 80.0, "fun": 65.0, "social": 55.0,
 		"sk": b.s.duplicate(), "rank": 0, "shifts": 0, "lastShift": 0, "debt": 0, "ware": {}, "rel": {}, "talked": {}, "loft": false,
 		"x": 0.0, "z": 173.0, "city": CITY, "job": {}, "weather": true, "quality": 2}
+
+static var rescued := false # the last load took the copy
 
 static func load_save() -> Dictionary:
 	# the copy from the save before is there in case the newest one is damaged
@@ -132,24 +135,26 @@ static func load_save() -> Dictionary:
 		if FileAccess.file_exists(path):
 			var d = JSON.parse_string(FileAccess.get_file_as_string(path))
 			if d is Dictionary and int(d.get("v", 0)) == 1:
+				rescued = path != save_path
 				return d
 	return {}
 
-func save() -> void:
+## False if it could not be written. What was saved before is still there then.
+func save() -> bool:
 	if s.is_empty():
-		return
+		return false
 	# write beside the save and swap it in, so a crash halfway never leaves a broken file
 	var part := save_path + ".tmp"
 	var f := FileAccess.open(part, FileAccess.WRITE)
 	if f == null:
-		return
+		return false
 	var whole := f.store_string(JSON.stringify(s))
 	f.close()
 	if not whole:
-		return
+		return false
 	if FileAccess.file_exists(save_path) and JSON.parse_string(FileAccess.get_file_as_string(save_path)) is Dictionary:
 		DirAccess.copy_absolute(save_path, save_path + ".bak")
-	DirAccess.rename_absolute(part, save_path)
+	return DirAccess.rename_absolute(part, save_path) == OK
 
 func add_need(k: String, v: float) -> void:
 	s[k] = clampf(s[k] + v, 0.0, 100.0)

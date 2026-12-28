@@ -37,6 +37,7 @@ The browser version (`../web/`) was ported to Godot with all venues, contacts, r
 |---|---|
 | `scripts/main.gd` | Loop, input, follow camera, interaction, ties everything together |
 | `scripts/state.gd` | Save data and rules (time, needs, rent, skills) |
+| `scripts/logbook.gd` | The log of a session (`logs/chromeside-<date>_<time>.log` beside the save): system, places, menus, frame rate, memory, errors, freezes and how it ended. `main.book.note("…")` adds a line; never write the name of the character or a full path into it. The build number is `config/version` in `project.godot`: raise it with every build. Test: `tests/logbook.tscn` |
 | `scripts/venues.gd` | Menu contents and their effects, contacts, goals |
 | `scripts/minigames.gd` | Nine games as inner classes of one `Game` base. `auto()` is the result when minigames are switched off |
 | `scripts/ui.gd` | HUD, minimap, sheets, title and settings |

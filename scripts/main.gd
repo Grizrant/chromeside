@@ -17,6 +17,7 @@ const Wire = preload("res://scripts/wire.gd")
 const Games = preload("res://scripts/minigames.gd")
 const Dance = preload("res://scripts/dance.gd")
 const Business = preload("res://scripts/business.gd")
+const Logbook = preload("res://scripts/logbook.gd")
 
 const FOV := 58.0
 var city: City
@@ -24,6 +25,7 @@ var weather: Weather
 var traffic: Traffic
 var audio: Audio
 var st: State
+var book := Logbook.new()
 var venues: Venues
 var ui: UI
 var scenes: Scenes
@@ -68,6 +70,7 @@ var _follow := 1.0
 func _ready() -> void:
 	get_tree().auto_accept_quit = false # see quit_game
 	_limit_frames(true)
+	book.open()
 	print("Display: %s, v-sync mode %d, frame cap %d" % [DisplayServer.get_name(), DisplayServer.window_get_vsync_mode(), Engine.max_fps])
 	randomize()
 	_restore_window()
@@ -114,6 +117,7 @@ func _ready() -> void:
 	layer.add_child(_shade)
 	st.notice.connect(ui.toast)
 	var saved := State.load_save()
+	book.note("Save: %s" % _life(saved))
 	weather.apply_quality(int(saved.get("quality", 2)))
 	city.kit.set_reach(weather.quality)
 	ui.choice.q = weather.quality
@@ -197,6 +201,7 @@ func _begin() -> void:
 	_show_city(true)
 	_spawn()
 	playing = true
+	book.note("Playing: %s. Graphics %s, minigames %s, effects %s, sound %s" % [_life(st.s), Logbook.LEVELS[weather.quality], _on(st.games_on()), _on(effects_on()), _on(not audio.muted)])
 	yaw = 0.0
 	_focus = player.position
 	var inside: String = st.s.get("in", "")
@@ -206,6 +211,25 @@ func _begin() -> void:
 	ui.show_hud()
 	ui.refresh()
 	save()
+
+## A life in a few words for the log, without its name.
+func _life(s: Dictionary) -> String:
+	if s.is_empty():
+		return "none"
+	return "day %d, %02d:%02d, %d credits%s" % [s.day, int(s.min) / 60, int(s.min) % 60, s.cr, " (from the copy: the newest save is damaged)" if State.rescued else ""]
+
+func _on(yes: bool) -> String:
+	return "on" if yes else "off"
+
+## Where the player is, for the log.
+func _whereabouts() -> String:
+	if not playing:
+		return "title screen"
+	if room is Wire:
+		return "Chromewire, " + Interior.WireMap.title(room.district)
+	if room:
+		return "%s (%s)" % [room.kind, room_id]
+	return "street, " + Districts.LIST[Districts.of(player.position)].n
 
 func new_life() -> void:
 	var n: String = ui.name_edit.text.strip_edges()
@@ -247,6 +271,7 @@ func quit_game() -> void:
 	_quitting = true
 	print("Quitting")
 	save()
+	book.close("by the player")
 	# sounds that still play at the very end are left over in memory: stop them, and let the mixer notice
 	for kind in ["AudioStreamPlayer", "AudioStreamPlayer3D"]:
 		for p in find_children("*", kind, true, false):
@@ -261,7 +286,7 @@ func save() -> void:
 		st.s.x = street_pos().x
 		st.s.z = street_pos().z
 		st.s["in"] = room_id
-		st.save()
+		book.saved(st.save())
 
 # ---------- buildings ----------
 func has_room(id: String) -> bool:
@@ -506,6 +531,7 @@ func travel(id: String) -> void:
 	_moving = true
 	ui.close_sheet()
 	st.s.cr -= venues.fare()
+	book.note("Metro to " + Districts.LIST[id].n)
 	audio.beep(520, 0.2)
 	var t := create_tween()
 	t.tween_property(_shade, "color:a", 1.0, 0.35)
@@ -545,6 +571,7 @@ func _update_district() -> void:
 			audio.beep(880, 0.3)
 
 func set_quality(q: int) -> void:
+	book.note("Graphics: " + Logbook.LEVELS[q])
 	weather.apply_quality(q)
 	city.kit.set_reach(weather.quality)
 	if room:
@@ -593,15 +620,21 @@ func _notification(what: int) -> void:
 		NOTIFICATION_APPLICATION_FOCUS_IN:
 			_limit_frames(true)
 			print("Window focused, frame cap %d" % Engine.max_fps)
+			book.note("Window focused, frame cap %d" % Engine.max_fps)
 		NOTIFICATION_APPLICATION_FOCUS_OUT:
 			_limit_frames(false)
 			print("Window lost focus, frame cap %d" % Engine.max_fps)
+			book.note("Window lost focus, frame cap %d" % Engine.max_fps)
+
+func _exit_tree() -> void:
+	book.close("without the Quit button") # does nothing after quit_game
 
 # ---------- actions ----------
 func open_goals() -> void:
 	ui.open_sheet(venues.goals)
 
 func start_game(id: String) -> void:
+	book.note("Minigame: " + id)
 	if not st.games_on(): # the same costs, and an ordinary result straight away
 		scenes.part(false)
 		var g := Games.create(id, self)
@@ -818,6 +851,8 @@ func _stick_axis() -> Vector2:
 
 # ---------- loop ----------
 func _process(dt: float) -> void:
+	book.frame(not _moving, Engine.max_fps > 30)
+	book.at(_whereabouts())
 	dt = minf(dt, 0.05)
 	_t += dt
 	ui.update(dt)
