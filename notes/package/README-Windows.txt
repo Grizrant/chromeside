@@ -4,6 +4,7 @@ Start: unpack the whole zip file, then double-click Chromeside.exe.
 Windows may say that it protected your PC, because the program is not signed by a registered publisher.
 In that case choose "More info" and then "Run anyway".
 The game needs a graphics card with Vulkan or Direct3D 12 and an up-to-date driver.
+With graphics built into the processor it starts on Low. If Vulkan runs out of memory, it starts itself again with Direct3D 12.
 
 Controls: W and S or the up and down arrows walk, A and D or left and right turn, and the camera follows.
 Shift sprints, drag to look around, scroll to zoom, E interacts,

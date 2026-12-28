@@ -3,19 +3,20 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b14cni74m6nl6"
-path="res://.godot/imported/outfit_female_casualsuit01_racer_e825630c.jpg-ab1530cbf647e1ee355b52b920c7aa10.ctex"
+path.s3tc="res://.godot/imported/outfit_female_casualsuit01_racer_e825630c.jpg-ab1530cbf647e1ee355b52b920c7aa10.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/characters/textures/outfit_female_casualsuit01_racer_e825630c.jpg"
-dest_files=["res://.godot/imported/outfit_female_casualsuit01_racer_e825630c.jpg-ab1530cbf647e1ee355b52b920c7aa10.ctex"]
+dest_files=["res://.godot/imported/outfit_female_casualsuit01_racer_e825630c.jpg-ab1530cbf647e1ee355b52b920c7aa10.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

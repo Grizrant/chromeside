@@ -3,19 +3,20 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://6wj4wdqmy4bt"
-path="res://.godot/imported/gen_tik4sa_9201822a.png-c230669c927a4c85130a3ade55a02793.ctex"
+path.s3tc="res://.godot/imported/gen_tik4sa_9201822a.png-c230669c927a4c85130a3ade55a02793.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/characters/textures/gen_tik4sa_9201822a.png"
-dest_files=["res://.godot/imported/gen_tik4sa_9201822a.png-c230669c927a4c85130a3ade55a02793.ctex"]
+dest_files=["res://.godot/imported/gen_tik4sa_9201822a.png-c230669c927a4c85130a3ade55a02793.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

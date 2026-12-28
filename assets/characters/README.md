@@ -53,7 +53,7 @@ takes out small detail and keeps the shape: techwear once without and twice with
 it, lace, coat and shearling once with it. It also lifts the edge of the lace top to the skin.
 Do the same for `male_`. Tops are exported over plain trousers, bottoms under a tank top. Dye whatever takes the player's colour white.
 Last, run `python3 source/share.py` on every model you added or exported again, passers-by included. It moves the pictures inside a model
-to `textures/`, where models that use the same picture share one file. Keep the `.import` files there: they turn mipmaps on.
+to `textures/`, where models that use the same picture share one file. Keep the `.import` files there: they turn mipmaps on and compress the pictures for the graphics card.
 A hairstyle: add it to `STYLES` in `source/hair.py` and to `HAIRS` in `scripts/state.gd`, then
 
     python3 source/hair.py FOLDER                 (writes the settings; export these with ara3d into FOLDER)

@@ -3,19 +3,20 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b355ob2mh0b71"
-path="res://.godot/imported/skin_young_african_male_ccb8e1ee.jpg-444ae30cc911fb09e53a1e52d352848d.ctex"
+path.s3tc="res://.godot/imported/skin_young_african_male_ccb8e1ee.jpg-444ae30cc911fb09e53a1e52d352848d.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/characters/textures/skin_young_african_male_ccb8e1ee.jpg"
-dest_files=["res://.godot/imported/skin_young_african_male_ccb8e1ee.jpg-444ae30cc911fb09e53a1e52d352848d.ctex"]
+dest_files=["res://.godot/imported/skin_young_african_male_ccb8e1ee.jpg-444ae30cc911fb09e53a1e52d352848d.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

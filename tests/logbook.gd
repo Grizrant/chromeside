@@ -48,7 +48,7 @@ func _ready() -> void:
 	await frames(2)
 	main.book.status()
 	var log_ := text(main.book)
-	for what in ["Chromeside build 31", "System: ", "Graphics: ", "Display: ", "Graphics driver: ", "Save: none", "Playing: day 1, 08:00, ", "Now in: street, ", "Now in: ripper (ripper)", "Menu: ", "Menu: Settings",
+	for what in ["Chromeside build " + ProjectSettings.get_setting("application/config/version"), "System: ", "Graphics: ", "Display: ", "Graphics driver: ", "Save: none", "Playing: day 1, 08:00, ", "Now in: street, ", "Now in: ripper (ripper)", "Menu: ", "Menu: Settings",
 			"Graphics: Medium", "Error: cannot read ~/secret.txt", "Warning: nor ~\\file or ~/file", "10 times now", "The game has not moved for 5 s", "The game moves again, after ", "Status: ", "MB", "saved "]:
 		check(log_.contains(what), "missing: " + what)
 	check(log_.count("Error: the same") == 4, "the same error is there %d times" % log_.count("Error: the same"))

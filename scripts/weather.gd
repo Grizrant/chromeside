@@ -253,7 +253,7 @@ func apply_quality(q: int) -> void:
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if quality < 2 else Viewport.SCREEN_SPACE_AA_DISABLED
 	vp.use_taa = quality >= 2
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if quality == 0 else Viewport.SCALING_3D_MODE_BILINEAR
-	vp.scaling_3d_scale = 0.67 if quality == 0 else 1.0
+	vp.scaling_3d_scale = clampf(900.0 / maxf(vp.size.y, 1.0), 0.4, 0.67) if quality == 0 else 1.0 # never far above 900 lines, on a 4K screen too
 	rain.amount = [1000, 2000, 3500, 6000][quality]
 
 ## hour is 0..24, raining picks the weather, focus is where the rain follows.

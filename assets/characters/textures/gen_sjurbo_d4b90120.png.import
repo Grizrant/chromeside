@@ -3,19 +3,20 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d33f5pyk7alhl"
-path="res://.godot/imported/gen_sjurbo_d4b90120.png-3014d199d9e97a5a3a7669527b1169ec.ctex"
+path.s3tc="res://.godot/imported/gen_sjurbo_d4b90120.png-3014d199d9e97a5a3a7669527b1169ec.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/characters/textures/gen_sjurbo_d4b90120.png"
-dest_files=["res://.godot/imported/gen_sjurbo_d4b90120.png-3014d199d9e97a5a3a7669527b1169ec.ctex"]
+dest_files=["res://.godot/imported/gen_sjurbo_d4b90120.png-3014d199d9e97a5a3a7669527b1169ec.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

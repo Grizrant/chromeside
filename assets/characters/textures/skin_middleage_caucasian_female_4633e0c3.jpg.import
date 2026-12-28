@@ -3,19 +3,20 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dy8gi265hb7w"
-path="res://.godot/imported/skin_middleage_caucasian_female_4633e0c3.jpg-e1ba00e3e1eeb5ee56a9c3fd2d30a197.ctex"
+path.s3tc="res://.godot/imported/skin_middleage_caucasian_female_4633e0c3.jpg-e1ba00e3e1eeb5ee56a9c3fd2d30a197.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/characters/textures/skin_middleage_caucasian_female_4633e0c3.jpg"
-dest_files=["res://.godot/imported/skin_middleage_caucasian_female_4633e0c3.jpg-e1ba00e3e1eeb5ee56a9c3fd2d30a197.ctex"]
+dest_files=["res://.godot/imported/skin_middleage_caucasian_female_4633e0c3.jpg-e1ba00e3e1eeb5ee56a9c3fd2d30a197.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

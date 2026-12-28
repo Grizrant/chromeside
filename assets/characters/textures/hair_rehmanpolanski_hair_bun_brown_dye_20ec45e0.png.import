@@ -3,19 +3,20 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cv0rprqpn0alt"
-path="res://.godot/imported/hair_rehmanpolanski_hair_bun_brown_dye_20ec45e0.png-7a9a4df68ad3e1ae6432ee4a42ff6b83.ctex"
+path.s3tc="res://.godot/imported/hair_rehmanpolanski_hair_bun_brown_dye_20ec45e0.png-7a9a4df68ad3e1ae6432ee4a42ff6b83.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/characters/textures/hair_rehmanpolanski_hair_bun_brown_dye_20ec45e0.png"
-dest_files=["res://.godot/imported/hair_rehmanpolanski_hair_bun_brown_dye_20ec45e0.png-7a9a4df68ad3e1ae6432ee4a42ff6b83.ctex"]
+dest_files=["res://.godot/imported/hair_rehmanpolanski_hair_bun_brown_dye_20ec45e0.png-7a9a4df68ad3e1ae6432ee4a42ff6b83.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

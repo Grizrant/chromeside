@@ -18,6 +18,7 @@ const Games = preload("res://scripts/minigames.gd")
 const Dance = preload("res://scripts/dance.gd")
 const Business = preload("res://scripts/business.gd")
 const Logbook = preload("res://scripts/logbook.gd")
+const Rescue = preload("res://scripts/rescue.gd")
 
 const FOV := 58.0
 var city: City
@@ -68,6 +69,11 @@ var _turning := 0.0 # radians a second, up to TURN
 var _follow := 1.0
 
 func _ready() -> void:
+	if Rescue.switch():
+		set_process(false)
+		get_tree().quit()
+		return
+	OS.add_logger(Rescue.new(book))
 	get_tree().auto_accept_quit = false # see quit_game
 	_limit_frames(true)
 	book.open()
@@ -75,9 +81,11 @@ func _ready() -> void:
 	randomize()
 	_restore_window()
 	st = State.new()
+	book.loading("sound")
 	audio = Audio.new()
 	add_child(audio)
 	audio.build()
+	book.loading("city")
 	city = City.new()
 	city.font = load("res://assets/fonts/ChakraPetch-Bold.ttf")
 	add_child(city)
@@ -88,10 +96,12 @@ func _ready() -> void:
 	weather.thunder.connect(func(delay: float):
 		if playing: # the title screen shows the storm without its noise
 			audio.thunder(delay))
+	book.loading("traffic and people")
 	traffic = Traffic.new()
 	add_child(traffic)
 	traffic.build(audio.hum, city)
 	_build_contacts()
+	book.loading("menus")
 	cam = Camera3D.new()
 	cam.fov = FOV
 	cam.near = 0.3
@@ -103,8 +113,11 @@ func _ready() -> void:
 	scenes = Scenes.new()
 	scenes.main = self
 	add_child(scenes)
+	var saved := State.load_save()
+	weather.apply_quality(0 if Rescue.failed_before() else int(saved.get("quality", _first_quality())))
 	ui = UI.new()
 	ui.main = self
+	ui.choice.q = weather.quality # before the title screen is built, which marks it
 	add_child(ui)
 	ui.build()
 	var layer := CanvasLayer.new()
@@ -116,12 +129,15 @@ func _ready() -> void:
 	_shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(_shade)
 	st.notice.connect(ui.toast)
-	var saved := State.load_save()
 	book.note("Save: %s" % _life(saved))
-	weather.apply_quality(int(saved.get("quality", 2)))
+	book.loading("first picture")
 	city.kit.set_reach(weather.quality)
-	ui.choice.q = weather.quality
 	ui.show_title(saved)
+
+## High, or Low where the graphics share the memory and the power of the processor.
+func _first_quality() -> int:
+	var slow := [RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU, RenderingDevice.DEVICE_TYPE_CPU]
+	return 0 if RenderingServer.get_video_adapter_type() in slow else 2
 
 func _build_contacts() -> void:
 	for c in Venues.NPCS:
@@ -250,6 +266,8 @@ func continue_life() -> void:
 		if moved: # a parcel was timed for the old addresses
 			d.job = {}
 			d.city = State.CITY
+		if Rescue.failed_before():
+			d.quality = weather.quality
 		weather.apply_quality(int(d.get("quality", 2)))
 		city.kit.set_reach(weather.quality)
 		_begin()

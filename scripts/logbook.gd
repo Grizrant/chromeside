@@ -187,6 +187,15 @@ func frame(calm: bool, focused: bool) -> void:
 	if _span >= EVERY:
 		status()
 
+## A part of the start-up begins. The last of these lines tells where a start got stuck.
+func loading(what: String) -> void:
+	note("Loading: %s (after %.1f s, graphics memory %d MB)" % [what, Time.get_ticks_msec() / 1000.0, graphics_memory() / 1048576])
+
+## What the game holds in graphics memory now, in bytes. The monitor of the engine only knows it once a frame is drawn.
+static func graphics_memory() -> int:
+	var card := RenderingServer.get_rendering_device()
+	return card.get_memory_usage(RenderingDevice.MEMORY_TOTAL) if card else 0
+
 ## Frame rate, memory and the last save.
 func status() -> void:
 	var said := PackedStringArray()
@@ -237,7 +246,7 @@ func _system() -> void:
 	if not system.contains(OS.get_version()):
 		system += " " + OS.get_version()
 	note("System: %s, %s, %d threads, %.1f GB memory (%.1f GB free)" % [system, OS.get_processor_name().strip_edges(), OS.get_processor_count(), ram.physical / 1073741824.0, ram.available / 1073741824.0])
-	note("Graphics: %s, %s, %s, Godot %s" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_api_version(), RenderingServer.get_current_rendering_method(), Engine.get_version_info().string])
+	note("Graphics: %s (%s), %s %s, %s, Godot %s" % [RenderingServer.get_video_adapter_name(), ["other", "built into the processor", "graphics card", "virtual", "software"][clampi(RenderingServer.get_video_adapter_type(), 0, 4)], RenderingServer.get_current_rendering_driver_name(), RenderingServer.get_video_adapter_api_version(), RenderingServer.get_current_rendering_method(), Engine.get_version_info().string])
 	var screens := PackedStringArray()
 	for i in DisplayServer.get_screen_count():
 		var size := DisplayServer.screen_get_size(i)

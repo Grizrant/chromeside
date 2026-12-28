@@ -3,19 +3,20 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bcl5abap0dnv1"
-path="res://.godot/imported/gen_hair_spike_c0188220.png-463836bc0d884ce515a3b18a908e863a.ctex"
+path.s3tc="res://.godot/imported/gen_hair_spike_c0188220.png-463836bc0d884ce515a3b18a908e863a.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/characters/textures/gen_hair_spike_c0188220.png"
-dest_files=["res://.godot/imported/gen_hair_spike_c0188220.png-463836bc0d884ce515a3b18a908e863a.ctex"]
+dest_files=["res://.godot/imported/gen_hair_spike_c0188220.png-463836bc0d884ce515a3b18a908e863a.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

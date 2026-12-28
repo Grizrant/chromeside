@@ -144,7 +144,8 @@ func put(mesh: Mesh, look, xf: Transform3D, group := DETAIL) -> void:
 		to[3 + i].append_array(u)
 
 func _unindexed(mesh: Mesh) -> Array:
-	var a := mesh.surface_get_arrays(0)
+	# reading a finished mesh fetches it back from the graphics card, which adds up over a city: see mesh_lib.gd
+	var a: Array = mesh.get_meta("arrays") if mesh.has_meta("arrays") else mesh.surface_get_arrays(0)
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
 	if a[Mesh.ARRAY_INDEX] == null or a[Mesh.ARRAY_INDEX].is_empty():

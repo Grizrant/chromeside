@@ -108,7 +108,9 @@ static func prism(pts: PackedVector2Array, h: float, cap := true, bevel := 0.0, 
 				st.set_uv(Vector2(p.x, p.z))
 				st.add_vertex(p)
 	st.generate_tangents()
-	return st.commit()
+	var mesh := st.commit()
+	mesh.set_meta("arrays", st.commit_to_arrays()) # for city_kit.gd, which merges it with others
+	return mesh
 
 static func _side_normal(pts: PackedVector2Array, i: int) -> Vector3:
 	var n := pts.size()

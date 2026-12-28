@@ -3,19 +3,20 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ci6gd8kraya3a"
-path="res://.godot/imported/hair_toigo_curled_under_bob_dye_b541012b.png-9bbb9ca3691649159201e0f2199cd87a.ctex"
+path.s3tc="res://.godot/imported/hair_toigo_curled_under_bob_dye_b541012b.png-9bbb9ca3691649159201e0f2199cd87a.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/characters/textures/hair_toigo_curled_under_bob_dye_b541012b.png"
-dest_files=["res://.godot/imported/hair_toigo_curled_under_bob_dye_b541012b.png-9bbb9ca3691649159201e0f2199cd87a.ctex"]
+dest_files=["res://.godot/imported/hair_toigo_curled_under_bob_dye_b541012b.png-9bbb9ca3691649159201e0f2199cd87a.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

@@ -3,26 +3,27 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://olh8ybth1xmt"
-path="res://.godot/imported/outfit_male_casualsuit03_normal_59b76172.jpg-11054bbe63e0bd6ae07c3c69269f80a6.ctex"
+path.s3tc="res://.godot/imported/outfit_male_casualsuit03_normal_59b76172.jpg-11054bbe63e0bd6ae07c3c69269f80a6.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/characters/textures/outfit_male_casualsuit03_normal_59b76172.jpg"
-dest_files=["res://.godot/imported/outfit_male_casualsuit03_normal_59b76172.jpg-11054bbe63e0bd6ae07c3c69269f80a6.ctex"]
+dest_files=["res://.godot/imported/outfit_male_casualsuit03_normal_59b76172.jpg-11054bbe63e0bd6ae07c3c69269f80a6.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

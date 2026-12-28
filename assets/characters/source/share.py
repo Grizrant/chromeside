@@ -2,13 +2,14 @@
 
     python3 source/share.py *.glb player/*.glb      (from assets/characters)
 
-Run it on every model that is added or exported again. The .import file written beside each picture turns mipmaps on.
+Run it on every model that is added or exported again. The .import file written beside each picture turns mipmaps on and
+keeps the picture compressed in graphics memory, where it would take four to eight times as much otherwise.
 """
 import hashlib, json, os, re, struct, sys
 
 HOME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TEXTURES = os.path.join(HOME, "textures")
-IMPORT = '[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n[params]\n\ncompress/mode=0\nmipmaps/generate=true\nroughness/mode=0\ndetect_3d/compress_to=1\n'
+IMPORT = '[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n[params]\n\ncompress/mode=2\ncompress/normal_map=%d\nmipmaps/generate=true\nroughness/mode=0\ndetect_3d/compress_to=1\n'
 
 
 def run(path):
@@ -31,7 +32,7 @@ def run(path):
             name = known[0]
         else:
             open(os.path.join(TEXTURES, name), "wb").write(picture)
-            open(os.path.join(TEXTURES, name + ".import"), "w").write(IMPORT)
+            open(os.path.join(TEXTURES, name + ".import"), "w").write(IMPORT % (1 if "_normal_" in name else 0))
         gone.add(image.pop("bufferView"))
         image.pop("mimeType")
         image["uri"] = os.path.relpath(os.path.join(TEXTURES, name), os.path.dirname(os.path.abspath(path)))

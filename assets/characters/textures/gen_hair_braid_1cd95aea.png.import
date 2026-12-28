@@ -3,19 +3,20 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://pruok7u0xjx4"
-path="res://.godot/imported/gen_hair_braid_1cd95aea.png-5c76b50b047ed8474eefbb6c3c1a12f8.ctex"
+path.s3tc="res://.godot/imported/gen_hair_braid_1cd95aea.png-5c76b50b047ed8474eefbb6c3c1a12f8.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/characters/textures/gen_hair_braid_1cd95aea.png"
-dest_files=["res://.godot/imported/gen_hair_braid_1cd95aea.png-5c76b50b047ed8474eefbb6c3c1a12f8.ctex"]
+dest_files=["res://.godot/imported/gen_hair_braid_1cd95aea.png-5c76b50b047ed8474eefbb6c3c1a12f8.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

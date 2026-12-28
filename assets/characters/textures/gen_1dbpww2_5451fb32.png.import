@@ -3,19 +3,20 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b6ugjbe8h51dn"
-path="res://.godot/imported/gen_1dbpww2_5451fb32.png-60d050ccf442c0c43853edf47110dac0.ctex"
+path.s3tc="res://.godot/imported/gen_1dbpww2_5451fb32.png-60d050ccf442c0c43853edf47110dac0.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/characters/textures/gen_1dbpww2_5451fb32.png"
-dest_files=["res://.godot/imported/gen_1dbpww2_5451fb32.png-60d050ccf442c0c43853edf47110dac0.ctex"]
+dest_files=["res://.godot/imported/gen_1dbpww2_5451fb32.png-60d050ccf442c0c43853edf47110dac0.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
