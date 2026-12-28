@@ -6,6 +6,8 @@ const M = preload("res://scripts/mesh_lib.gd")
 const Kit = preload("res://scripts/city_kit.gd")
 const Districts = preload("res://scripts/districts.gd")
 const Vending = preload("res://scripts/vending.gd")
+const Business = preload("res://scripts/business.gd")
+const Fronts = preload("res://scripts/fronts.gd")
 const BUILDING = preload("res://shaders/building.gdshader")
 const GROUND = preload("res://shaders/ground.gdshader")
 const HOLO = preload("res://shaders/hologram.gdshader")
@@ -80,6 +82,8 @@ var lantern_share := 0.3
 var hangouts: Array = []
 ## Every vending machine: {kind: "food" or "drink", at: a frame on it, pos: where the customer stands}.
 var vendors: Array = []
+## The FOR SALE and OPEN signs of every business, by kind (fronts.gd).
+var notices := {}
 var _around := {}
 var _districts: Districts
 var _deck: Array[String] = []
@@ -225,6 +229,7 @@ func build() -> void:
 		_rng.seed = hash(b)
 		_vacated(b, VACATED[b])
 	Vending.new(self).build()
+	Fronts.new(self).build()
 	kit.flush()
 	_sort_boxes()
 
@@ -632,9 +637,12 @@ func _way_in(t: Dictionary, lx: float, c: Color) -> void:
 	var name_: String = words[count % words.size()]
 	if LED.has(t.id):
 		t.room = LED[t.id]
+	elif Business.behind(t.id):
+		t.room = Business.behind(t.id)
+		c = Color(Business.LIST[t.room].c)
 	if t.has("room"): # a door that always leads to the same place; the others are dealt as if it were not there
 		room = t.room
-		name_ = ROOM_SIGNS[room][0]
+		name_ = Business.LIST[room].n if Business.LIST.has(room) else ROOM_SIGNS[room][0]
 	kit.box(Vector3(2.7, 3.7, 0.34), kit.dark, f.translated_local(Vector3(0, 2.05, 0.1)), Kit.STRUCTURE)
 	kit.box(Vector3(2.0, 3.2, 0.1), kit.glass, f.translated_local(Vector3(0, 1.85, 0.26)), Kit.STRUCTURE)
 	kit.box(Vector3(0.05, 3.2, 0.06), kit.steel, f.translated_local(Vector3(0, 1.85, 0.32)))

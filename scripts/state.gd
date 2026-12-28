@@ -3,6 +3,8 @@ extends RefCounted
 
 signal notice(text: String)
 
+const Business := preload("res://scripts/business.gd")
+
 static var save_path := "user://neon_lease.json"
 const MORNING := 420.0 # 7:00
 const LOFT := 25000 # what the loft costs
@@ -167,11 +169,14 @@ func pass_time(mins: float, sleeping := false) -> void:
 		if s.min >= 1440.0:
 			s.min -= 1440.0
 			s.day = int(s.day) + 1
-			_miss_sermon()
+			var news := [_miss_sermon(), _pay_out()]
 			s.weather = randf() < 0.65
 			if (int(s.day) - 1) % 3 == 0 and not s.loft:
 				s.debt = int(s.debt) + RENT
-				notice.emit("Rent is due: %d credits. Pay at your Home Pod." % int(s.debt))
+				news.append("Rent is due: %d credits. Pay at your Home Pod." % int(s.debt))
+			news = news.filter(func(t): return t != "")
+			if news: # one message, or the last would push the others off the screen
+				notice.emit(" ".join(news))
 
 ## Minutes until the next morning.
 func till_morning() -> float:
@@ -214,11 +219,42 @@ func add_flock(n: int) -> String:
 	return (" They call you %s now." if now > before else " You are only %s now.") % ORDER[now].n
 
 ## A leader who skips a whole day loses a tenth of the followers at the end of it.
-func _miss_sermon() -> void:
-	if leads() and flock() > 0 and int(s.day) - int(s.cult.last) > 1:
-		var gone := ceili(flock() * 0.1)
-		add_flock(-gone)
-		notice.emit("No sermon yesterday. %d of your followers found another Machine." % gone)
+func _miss_sermon() -> String:
+	if not leads() or flock() == 0 or int(s.day) - int(s.cult.last) <= 1:
+		return ""
+	var gone := ceili(flock() * 0.1)
+	add_flock(-gone)
+	return "No sermon yesterday. %d of your followers found another Machine." % gone
+
+# ---------- businesses ----------
+## Kept in the save as `biz`: the kind of business, the day it was bought and what it has brought in since.
+func owns(kind: String) -> bool:
+	return s.get("biz", {}).has(kind)
+
+func buy(kind: String) -> void:
+	s.cr -= Business.LIST[kind].price
+	if not s.has("biz"):
+		s.biz = {}
+	s.biz[kind] = {"day": int(s.day), "got": 0}
+
+## What all of them bring in together on one day.
+func income() -> int:
+	var sum := 0
+	for k in Business.LIST:
+		if owns(k):
+			sum += int(Business.LIST[k].pay)
+	return sum
+
+## Midnight: the takings go straight to the account, wherever the owner is.
+func _pay_out() -> String:
+	var sum := income()
+	if sum == 0:
+		return ""
+	for k in Business.LIST:
+		if owns(k):
+			s.biz[k].got = int(s.biz[k].got) + int(Business.LIST[k].pay)
+	s.cr += sum
+	return "Your business%s brought in %s¢." % ["es" if s.biz.size() > 1 else "", Business.money(sum)]
 
 func bond(id: String) -> float:
 	return s.rel.get(id, 0.0)

@@ -9,6 +9,7 @@ const Person = preload("res://scripts/character.gd")
 const State = preload("res://scripts/state.gd")
 const Revue = preload("res://scripts/revue.gd")
 const Dance = preload("res://scripts/dance.gd")
+const Business = preload("res://scripts/business.gd")
 const ROOM = preload("res://shaders/room.gdshader")
 const WINDOW = preload("res://shaders/window.gdshader")
 const TILE = preload("res://shaders/tile.gdshader")
@@ -46,6 +47,14 @@ const PLANS := {
 	"order": [18.0, 17.0, 6.8, 4, 1, "4a1c16", "6a3a22", "4a3020", "382218", 0.35, "ffa050", 0.42],
 	"shack": [9.5, 9.0, 4.0, 3, 1, "5a4c3a", "6a5642", "4a3c2e", "382c22", 0.95, "ffa858", 0.5],
 	"shrine": [13.0, 14.0, 5.6, 4, 1, "4a1c1a", "5e2a22", "3e281c", "2e1c14", 0.4, "ff9048", 0.4],
+	"radio": [15.0, 13.0, 5.2, 4, 4, "2a2640", "3a3454", "2e2a48", "242038", 0.1, "b0a0ff", 0.5],
+	"casino": [18.0, 14.0, 5.6, 4, 4, "4a1018", "5e1a20", "5a1420", "3e0e18", 0.1, "ffc880", 0.48],
+	"water": [16.0, 13.0, 6.0, 1, 0, "5a8898", "8aa6ac", "7a8c90", "5e7278", 0.3, "a8e0ff", 0.6],
+	"tea": [14.0, 12.0, 4.8, 4, 1, "4a3424", "6a5238", "6a4c30", "523a24", 0.1, "ffd8a0", 0.5],
+	"dream": [16.0, 14.0, 5.2, 0, 4, "2a2444", "3a3260", "2a2648", "201c3a", 0.0, "b8a0ff", 0.5],
+	"hive": [15.0, 13.0, 5.4, 4, 1, "6a4c24", "8a6a38", "6e5230", "563e24", 0.15, "ffd080", 0.6],
+	"forge": [18.0, 15.0, 7.0, 3, 3, "3e342e", "4e443c", "3a3634", "2a2726", 0.9, "ff9a50", 0.45],
+	"lobster": [17.0, 14.0, 5.4, 1, 2, "2a5a70", "4a7a88", "46545a", "38464c", 0.35, "90d8ff", 0.5],
 }
 
 var solids: Array[AABB] = []
@@ -112,6 +121,8 @@ func build(what: String, accent_: Color, seed_: int, font: Font, city, night: bo
 			_loft(owned)
 		_:
 			call("_" + kind)
+	if Business.LIST.has(kind) and not owned:
+		_for_sale()
 	# as far in as there is room for, so that the camera fits behind the player
 	for back in [4.6, 3.6, 3.0, 2.6]:
 		spawn = Vector3(0, 0, size.z * 0.5 - back)
@@ -216,7 +227,7 @@ func update(dt: float, player: Node3D, busy: Node3D = null) -> void:
 		if n.arrived() and n.global_position.distance_to(home) > 0.1:
 			n.go(home)
 		var speed: float = n.walk_on(dt)
-		var near: bool = player != null and n.global_position.distance_to(player.global_position) < (5.5 if p.met else 4.5)
+		var near: bool = player != null and player.position.y < 0.3 and n.global_position.distance_to(player.global_position) < (5.5 if p.met else 4.5)
 		if speed == 0.0:
 			var want: float = p.yaw
 			if near:
@@ -1382,16 +1393,7 @@ func _loft_garden(stone: Dictionary, wood: Dictionary) -> void:
 		kit.put(M.cylinder(e[2], e[2] * 1.05, 0.12, 14), stone, _at(x + e[0], 0.45, z + e[1]), Kit.STRUCTURE)
 	# koi, in the open half of the pool
 	for k in 6:
-		var fish := Node3D.new()
-		add_child(fish)
-		var skin := M.neon(Color(["ff7a30", "ffe8d8", "ff5a20", "ffc040", "f0f0f4", "ff7a30"][k]), 0.7)
-		var body := M.add(fish, M.sphere(1.0), skin, Vector3.ZERO, false)
-		body.scale = Vector3(0.09, 0.025, 0.28)
-		var tail := Node3D.new()
-		tail.position.z = -0.24
-		fish.add_child(tail)
-		M.add(tail, M.sphere(1.0), M.neon(Color("ffe8d8"), 0.7), Vector3(0, 0.002, -0.1), false).scale = Vector3(0.085, 0.012, 0.11)
-		_koi.append({"node": fish, "middle": Vector3(x - 1.3, 0.425, z + 0.3), "wide": Vector2(0.9 + 0.22 * k, 0.7 + 0.2 * k), "pace": (0.32 - 0.025 * k) * (1.0 if k % 2 else -1.0), "late": k * 1.9, "food": Vector3.ZERO})
+		_fish(["ff7a30", "ffe8d8", "ff5a20", "ffc040", "f0f0f4", "ff7a30"][k], "ffe8d8", Vector3(x - 1.3, 0.425, z + 0.3), Vector2(0.9 + 0.22 * k, 0.7 + 0.2 * k), (0.32 - 0.025 * k) * (1.0 if k % 2 else -1.0), k * 1.9)
 	# the island with the tree
 	kit.put(M.cylinder(1.35, 1.6, 0.5, 24), _paint("3a4a30", 0.95), _at(x + 2.0, 0.55, z - 0.8), Kit.STRUCTURE)
 	var trunk := [Vector3(x + 2.0, 0.7, z - 0.8), Vector3(x + 1.7, 1.9, z - 0.7), Vector3(x + 2.2, 3.0, z - 1.0), Vector3(x + 1.9, 4.0, z - 0.8)]
@@ -1408,6 +1410,18 @@ func _loft_garden(stone: Dictionary, wood: Dictionary) -> void:
 	_plant(17.0, -5.6, 2.8)
 	_plant(8.0, -13.9, 2.4)
 	_bench(13.0, -5.2, PI, 3.0, wood)
+
+## One that swims in an oval around `middle`, `wide` to the sides, `pace` in radians a second.
+func _fish(back: String, fins: String, middle: Vector3, wide: Vector2, pace: float, late: float, tall := 0.025) -> void:
+	var fish := Node3D.new()
+	add_child(fish)
+	var body := M.add(fish, M.sphere(1.0), M.neon(Color(back), 0.7), Vector3.ZERO, false)
+	body.scale = Vector3(0.09, tall, 0.28)
+	var tail := Node3D.new()
+	tail.position.z = -0.24
+	fish.add_child(tail)
+	M.add(tail, M.sphere(1.0), M.neon(Color(fins), 0.7), Vector3(0, 0.002, -0.1), false).scale = Vector3(0.085, 0.012, 0.11) if tall < 0.05 else Vector3(0.012, 0.085, 0.11)
+	_koi.append({"node": fish, "middle": middle, "wide": wide, "pace": pace, "late": late, "food": Vector3.ZERO})
 
 func _loft_games(wood: Dictionary, dark_wood: Dictionary, fabric: Dictionary) -> void:
 	# a pool table under its own lamp
@@ -2115,3 +2129,488 @@ func _order() -> void:
 	_station(0, -3.95, "Step up to the pulpit", ["Give", "Take"])
 	stations[-1].stage = {"kind": "pulpit", "at": Transform3D(Basis(), SPOT + Vector3(0, 0, -3.95)), "cam": [SPOT + Vector3(1.3, 2.5, 0.1), SPOT + Vector3(-0.1, 2.45, -4.0)],
 		"hall": [SPOT + Vector3(1.9, 3.3, -6.6), SPOT + Vector3(-0.4, 1.3, 2.4)]}
+
+# ---------- businesses to own (business.gd) ----------
+const BUY := ["Buy the place", "Go through"]
+## Makes something that stands upright face the room.
+const FLAT := Basis(Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(0, -1, 0))
+
+## A board beside the way in, gone once the place is sold.
+func _for_sale() -> void:
+	var f := _wall(2).translated_local(Vector3(3.4, 2.5, 0.1))
+	kit.box(Vector3(2.5, 1.3, 0.08), kit.dark, f, Kit.STRUCTURE)
+	kit.text("FOR SALE", 0.42, kit.glow(Color("ffd84a"), 2.2), f.translated_local(Vector3(0, 0.22, 0.07)))
+	kit.text(Business.money(Business.LIST[kind].price) + " ¢", 0.3, kit.glow(Color("f4f0e4"), 1.6), f.translated_local(Vector3(0, -0.3, 0.07)))
+
+func _ball(at: Vector3, r: Vector3, skin, group := Kit.STRUCTURE) -> void:
+	kit.put(M.sphere(1.0), skin, Transform3D(Basis.from_scale(r), at), group)
+
+## A disc or a ring on edge, facing the room.
+func _disc(mesh: Mesh, at: Vector3, skin, group := Kit.GLOW) -> void:
+	kit.put(mesh, skin, Transform3D(FLAT, at), group)
+
+func _radio() -> void:
+	var foam := _paint("241f3a", 0.95)
+	var red := kit.glow(Color("ff3048"), 2.6)
+	# the studio: a corner padded with foam, and the desk where the city listens
+	for i in 14:
+		for j in 5:
+			if (i + j) % 2 == 0:
+				kit.box(Vector3(0.6, 0.6, 0.16), foam, _at(-6.9 + i * 0.62, 1.1 + j * 0.62, -6.38), Kit.STRUCTURE)
+	_rug(-3.0, -3.6, 7.0, 4.6, "3c3468")
+	kit.put(M.cylinder(1.5, 1.5, 0.12, 36), _paint("5a3c28", 0.35), _at(-3.0, 1.3, -3.7), Kit.STRUCTURE)
+	kit.put(M.cylinder(0.9, 1.0, 1.24, 28), _paint("1c1a2c", 0.5), _at(-3.0, 0.62, -3.7), Kit.STRUCTURE)
+	kit.put(M.torus(0.96, 1.02), kit.glow(accent, 2.4), _at(-3.0, 1.1, -3.7), Kit.GLOW)
+	_solid(-3.0, -3.7, 2.8, 2.6, 1.4)
+	for s in [-1.0, 1.0]: # two microphones on arms
+		var foot := Vector3(-3.0 + s * 1.15, 1.36, -3.7)
+		var tip := Vector3(-3.0 + s * 0.35, 1.95, -3.7 + s * 0.45)
+		kit.bar(foot, foot + Vector3(s * 0.15, 0.95, 0), 0.03, kit.steel, Kit.STRUCTURE)
+		kit.bar(foot + Vector3(s * 0.15, 0.95, 0), tip + Vector3(0, 0.22, 0), 0.03, kit.steel, Kit.STRUCTURE)
+		kit.put(M.capsule(0.1, 0.34), kit.dark, _at(tip.x, tip.y, tip.z), Kit.STRUCTURE)
+		kit.put(M.torus(0.1, 0.125), red, _at(tip.x, tip.y, tip.z), Kit.GLOW)
+	kit.box(Vector3(0.7, 0.45, 0.04), kit.glow(accent, 0.9), _at(-3.6, 1.62, -4.4, 0.4), Kit.GLOW)
+	_person("crowd_a", -3.0, -5.45, 0.0, Color("8e3a6c"))
+	kit.box(Vector3(2.4, 0.75, 0.16), kit.dark, _at(-3.0, 4.35, -6.3), Kit.STRUCTURE)
+	kit.text("ON AIR", 0.5, red, _at(-3.0, 4.35, -6.2))
+	_lamp(-3.0, 3.6, -2.9, Color("ffd8c0"), 1.6, 6.5)
+	_station(-3.0, -1.75, "Sit in on the show", ["Say a few"])
+	# the mixing desk under the levels of the song that is on
+	var desk := _at(-6.4, 0, 1.8, PI / 2)
+	kit.box(Vector3(4.6, 1.2, 1.0), kit.dark, desk.translated_local(Vector3(0, 0.6, 0)), Kit.STRUCTURE)
+	kit.box(Vector3(4.6, 0.08, 1.1), kit.steel, desk * Transform3D(Basis(Vector3.RIGHT, 0.22), Vector3(0, 1.32, 0)), Kit.STRUCTURE)
+	for k in 14:
+		for row in 3:
+			kit.box(Vector3(0.1, 0.06, 0.1), kit.glow([accent, Color("35f2e0"), Color("ff5aa8")][(k + row) % 3], 1.8) if (k * 5 + row * 3) % 4 else kit.dark, desk * Transform3D(Basis(Vector3.RIGHT, 0.22), Vector3(-2.05 + k * 0.315, 1.4, -0.3 + row * 0.28)), Kit.GLOW)
+	_solid_at(desk, 4.6, 1.1, 1.5)
+	for k in 16:
+		var high := 0.35 + 1.5 * absf(sin(k * 0.9)) * absf(cos(k * 0.37))
+		kit.box(Vector3(0.2, high, 0.05), kit.glow(accent.lerp(Color("35f2e0"), k / 16.0), 2.0), _wall(1).translated_local(Vector3(-4.0 + k * 0.28, 2.1 + high * 0.5, 0.06)), Kit.GLOW)
+	# the front desk, and forty years of records behind it
+	_counter(4.2, -2.6, 4.2, _paint("5a3c28", 0.35), _paint("2c2848"))
+	_till(5.4, -2.6)
+	_person("crowd_c", 4.0, -4.1, 0.0, Color("383c50"))
+	_station(4.0, -0.9, "Talk to the station manager", BUY)
+	_shelf(4.4, -5.9, 0, 5.4, 3.5, 0)
+	_sign(0, 4.4, 4.4, "NOVA FM", 0.62, accent)
+	_bench(6.5, 2.4, -PI / 2, 3.2, _paint("5a3a7a", 0.8))
+	_table(4.6, 2.4, 0.6)
+	_plant(6.6, 5.2)
+	for k in 3: # the records that made them famous
+		var f := _wall(3).translated_local(Vector3(-3.4 + k * 1.3, 3.2, 0.06)) * Transform3D(FLAT, Vector3.ZERO)
+		kit.put(M.cylinder(0.52, 0.52, 0.05, 28), kit.worn(Color("c89a3a"), 0.25, 0.85, 0.0), f, Kit.STRUCTURE)
+		kit.put(M.cylinder(0.17, 0.17, 0.02, 20), _paint(["a83a5a", "3a7a8a", "6a4a9a"][k]), f.translated_local(Vector3(0, 0.035, 0)), Kit.STRUCTURE)
+	_lamp(4.2, 4.0, 0.6, Color("ffe0c0"), 1.8, 9.0)
+	_lamp(-4.6, 4.0, 3.0, accent, 1.6, 8.0)
+
+func _casino() -> void:
+	var gold := kit.worn(Color("c89a3a"), 0.26, 0.85, 0.0)
+	var lamp := kit.glow(Color("ffd890"), 3.4)
+	var spots := []
+	for k in 5:
+		spots.append([-8.1, -4.6 + k * 1.85, PI / 2])
+	for k in 4:
+		spots.append([-5.4 + k * 1.75, -6.1, 0.0])
+	for s in spots.size(): # one-armed bandits
+		var f := _at(spots[s][0], 0, spots[s][1], spots[s][2])
+		kit.put(M.rounded_box(1.35, 1.35, 1.1, 0.12, 0.06), _paint("7a1422", 0.3), f, Kit.STRUCTURE)
+		kit.put(M.rounded_box(1.35, 1.55, 0.85, 0.3, 0.08), gold, f.translated_local(Vector3(0, 1.35, -0.1)), Kit.STRUCTURE)
+		kit.box(Vector3(1.05, 0.62, 0.05), _paint("a89e8c", 0.6), f.translated_local(Vector3(0, 2.15, 0.33)), Kit.STRUCTURE)
+		for r in 3:
+			var seven: bool = (s * 7 + r * 5) % 3 != 0
+			if seven:
+				kit.text("7", 0.46, _paint("b4061a", 0.5), f.translated_local(Vector3((r - 1) * 0.34, 2.15, 0.37)))
+			else:
+				kit.put(M.sphere(0.12), kit.glow(Color("ffb020"), 1.2), f.translated_local(Vector3((r - 1) * 0.34, 2.15, 0.36)), Kit.GLOW)
+		kit.box(Vector3(1.0, 0.24, 0.05), kit.glow(accent, 1.8), f.translated_local(Vector3(0, 2.66, 0.33)), Kit.GLOW)
+		kit.box(Vector3(1.2, 0.07, 0.4), kit.steel, f.translated_local(Vector3(0, 1.42, 0.55)), Kit.STRUCTURE)
+		for b in 7:
+			kit.put(M.sphere(0.05), lamp, f.translated_local(Vector3(-0.6 + b * 0.2, 2.98, 0.2)), Kit.GLOW)
+		kit.bar(f * Vector3(0.74, 1.7, 0.1), f * Vector3(0.82, 2.45, 0.28), 0.03, kit.steel)
+		kit.put(M.sphere(0.09), kit.glow(Color("ff3040"), 1.0), f.translated_local(Vector3(0.82, 2.5, 0.3)), Kit.GLOW)
+		_solid_at(f, 1.4, 1.2, 3.0)
+	_station(-1.9, -4.0, "Try your luck", ["Pull the lever"])
+	stations[-1].stage = {"kind": "solo", "look": SPOT + Vector3(-1.9, 0, -6.1), "stand": SPOT + Vector3(-1.9, 0, -4.85)}
+	# roulette
+	var mid := Vector3(-1.6, 0, 0.4)
+	kit.put(M.rounded_box(5.4, 0.24, 2.7, 0.9, 0.06), _paint("5a2c1c", 0.3), _at(mid.x, 1.18, mid.z), Kit.STRUCTURE)
+	kit.put(M.rounded_box(5.0, 0.03, 2.3, 0.75, 0.01), _paint("12603a", 0.95), _at(mid.x, 1.42, mid.z), Kit.STRUCTURE)
+	for s in [-1.6, 1.6]:
+		kit.put(M.cylinder(0.45, 0.6, 1.18, 20), _paint("5a2c1c", 0.3), _at(mid.x + s, 0.59, mid.z), Kit.STRUCTURE)
+	_solid(mid.x, mid.z, 5.4, 2.7, 1.5)
+	for i in 8:
+		for j in 3:
+			kit.box(Vector3(0.28, 0.012, 0.42), kit.glow(Color("c81830") if (i + j) % 2 else Color("100c10"), 0.25), _at(mid.x - 0.55 + i * 0.32, 1.456, mid.z - 0.5 + j * 0.46), Kit.LITTER)
+	for c in [[0.2, -0.4, 5], [0.9, 0.3, 3], [1.5, -0.1, 7], [-0.3, 0.55, 2]]:
+		for n in c[2]:
+			kit.put(M.cylinder(0.09, 0.09, 0.03, 14), _paint(["d02034", "efe8d8", "2060c0"][(n + c[2]) % 3], 0.4), _at(mid.x + c[0], 1.48 + n * 0.032, mid.z + c[1]), Kit.LITTER)
+	kit.put(M.cylinder(0.98, 0.9, 0.16, 36), gold, _at(mid.x - 1.65, 1.5, mid.z), Kit.STRUCTURE)
+	var wheel := Node3D.new()
+	add_child(wheel)
+	wheel.position = Vector3(mid.x - 1.65, 1.6, mid.z)
+	for k in 18:
+		var a := TAU * k / 18.0
+		var slot := M.add(wheel, M.rounded_box(0.24, 0.03, 0.3, 0.02, 0.005), M.pbr(Color("c01828") if k % 2 else Color("141014"), 0.4), Vector3(sin(a) * 0.72, 0.0, cos(a) * 0.72), false)
+		slot.rotation.y = a
+	M.add(wheel, M.cylinder(0.08, 0.5, 0.2), M.pbr(Color("c89a3a"), 0.25, 0.85), Vector3(0, 0.05, 0), false)
+	M.add(wheel, M.sphere(0.05), M.neon(Color.WHITE, 1.6), Vector3(0.52, 0.06, 0), false)
+	_spin.append({"node": wheel, "speed": 1.7})
+	_person("crowd_b", mid.x, mid.z - 2.1, 0.0, Color("7a1a24"))
+	_person(_anyone(), mid.x + 1.2, mid.z + 2.0, PI, _coat())
+	_person(_anyone(), -6.4, -2.7, -PI / 2, _coat())
+	# the cage
+	_counter(6.4, -3.4, 4.4, gold, _paint("5a1420"))
+	for k in 7:
+		kit.bar(Vector3(4.4 + k * 0.67, 1.65, -3.6), Vector3(4.4 + k * 0.67, 3.7, -3.6), 0.03, gold, Kit.STRUCTURE)
+	_b(6.4, 3.7, -3.6, 4.4, 0.7, 0.4, _paint("5a1420", 0.3))
+	kit.text("CASHIER", 0.42, kit.glow(accent, 2.4), _at(6.4, 4.05, -3.38))
+	_person("crowd_c", 6.2, -5.0, 0.0, Color("30343c"))
+	_station(6.2, -1.7, "Talk to the floor manager", BUY)
+	_b(8.0, 0, -6.1, 1.3, 2.1, 1.2, kit.steel) # the safe
+	kit.put(M.torus(0.22, 0.3), kit.dark, Transform3D(FLAT, Vector3(8.0, 1.2, -5.47)), Kit.STRUCTURE)
+	_solid(8.0, -6.1, 1.3, 1.2, 2.1)
+	_bench(8.1, 2.4, -PI / 2, 3.4, _paint("8a1c30", 0.8))
+	_table(6.3, 2.4, 0.6)
+	_sign(3, 2.0, 3.8, "LUCKY SEVENS", 0.55, accent)
+	for x in [-5.0, 0.0, 5.0]: # chandeliers
+		for n in 2:
+			kit.put(M.torus(0.5 + n * 0.35, 0.56 + n * 0.35), gold, _at(x, 4.6 - n * 0.3, 0.6), Kit.STRUCTURE)
+			for k in 8 + n * 4:
+				var a := TAU * k / (8.0 + n * 4.0)
+				kit.put(M.sphere(0.055), lamp, _at(x + cos(a) * (0.53 + n * 0.35), 4.52 - n * 0.3, 0.6 + sin(a) * (0.53 + n * 0.35)), Kit.GLOW)
+		kit.bar(Vector3(x, 4.6, 0.6), Vector3(x, size.y, 0.6), 0.03, gold)
+		_lamp(x, 3.8, 0.6, Color("ffcf90"), 2.0, 9.0)
+	_lamp(-2.0, 3.6, -4.4, Color("ff9070"), 1.2, 6.0)
+
+func _water() -> void:
+	var clean := Color("5ac8ff")
+	for k in 4: # one tank for every stage: from brown to clear
+		var x := -6.0 + k * 3.0
+		var c := Color("7a5a2c").lerp(clean, k / 3.0)
+		kit.put(M.cylinder(1.12, 1.2, 0.6, 28), kit.steel, _at(x, 0.3, -4.7), Kit.STRUCTURE)
+		kit.put(M.cylinder(0.98, 0.98, 3.0, 28), kit.glow(c, 0.7 + 0.25 * k), _at(x, 2.1, -4.7), Kit.GLOW)
+		kit.put(M.cylinder(0.3, 1.12, 0.7, 28), kit.steel, _at(x, 3.95, -4.7), Kit.STRUCTURE)
+		for y in [0.95, 2.1, 3.3]:
+			kit.put(M.torus(0.97, 1.07), kit.steel, _at(x, y, -4.7), Kit.STRUCTURE)
+		for b in 9:
+			_ball(Vector3(x + _rng.randf_range(-0.6, 0.6), _rng.randf_range(0.8, 3.3), -3.78 + _rng.randf_range(-0.04, 0.0)), Vector3.ONE * _rng.randf_range(0.03, 0.07), kit.glow(c.lerp(Color.WHITE, 0.6), 1.6), Kit.GLOW)
+		kit.text(str(k + 1), 0.4, kit.glow(Color("f0fbff"), 1.8), _at(x, 0.32, -3.48))
+		kit.bar(Vector3(x, 4.2, -4.7), Vector3(x, 5.0, -4.7), 0.16, kit.pipe, Kit.STRUCTURE, 10)
+		_solid(x, -4.7, 2.4, 2.4, 4.3)
+	kit.bar(Vector3(-7.8, 5.0, -4.7), Vector3(7.8, 5.0, -4.7), 0.2, kit.pipe, Kit.STRUCTURE, 12)
+	for x in [-4.5, 1.5]: # valves
+		kit.put(M.torus(0.28, 0.4), _paint("b02a20"), Transform3D(FLAT, Vector3(x, 5.0, -4.3)), Kit.STRUCTURE)
+		kit.bar(Vector3(x, 5.0, -4.7), Vector3(x, 5.0, -4.3), 0.05, kit.steel)
+	# the tap
+	_counter(-3.4, -0.6, 5.0, _paint("d8e0e4", 0.15), _paint("3a6a80", 0.3))
+	kit.bar(Vector3(-3.4, 1.65, -0.8), Vector3(-3.4, 2.6, -0.8), 0.07, kit.steel, Kit.STRUCTURE, 10)
+	kit.bar(Vector3(-3.4, 2.6, -0.8), Vector3(-3.4, 2.6, -0.35), 0.07, kit.steel, Kit.STRUCTURE, 10)
+	kit.bar(Vector3(-3.4, 2.6, -0.35), Vector3(-3.4, 2.35, -0.35), 0.06, kit.steel, Kit.STRUCTURE, 10)
+	for k in 5:
+		kit.put(M.cylinder(0.08, 0.06, 0.24, 14), kit.glow(clean, 0.6), _at(-5.4 + k * 0.28, 1.77, -0.55), Kit.GLOW)
+	_person(_anyone(), -3.0, -2.2, 0.0, Color("2a7a9a"))
+	_station(-3.0, 1.1, "Ask for a glass", ["Drink a glass"])
+	# the control desk, and the bottles that go out
+	_screen_desk(5.4, -0.9, 0.0, clean)
+	_person("crowd_e", 5.4, 0.9, PI, Color("6e6a28"))
+	_station(3.2, 1.9, "Talk to the engineer", BUY)
+	_b(6.9, 0, 3.4, 1.3, 1.0, 4.6, kit.steel)
+	_b(6.9, 1.0, 3.4, 1.0, 0.06, 4.6, kit.plastic)
+	_solid(6.9, 3.4, 1.3, 4.6, 1.8)
+	for k in 7:
+		kit.put(M.cylinder(0.2, 0.2, 0.55, 14), kit.glow(clean, 0.5), _at(6.9, 1.34, 1.5 + k * 0.62), Kit.GLOW)
+		kit.put(M.cylinder(0.08, 0.2, 0.16, 14), kit.glow(clean, 0.5), _at(6.9, 1.69, 1.5 + k * 0.62), Kit.GLOW)
+		kit.put(M.cylinder(0.09, 0.09, 0.1, 12), _paint("f0f4f8"), _at(6.9, 1.8, 1.5 + k * 0.62), Kit.LITTER)
+	for k in 3:
+		_crate(-7.1, 1.6 + k * 1.3, 1.1)
+	_crate(-7.1, 2.2, 0.9, 1.1)
+	_sign(3, 0.4, 3.9, "PURE DROP", 0.6, accent)
+	_sign(1, -1.6, 3.6, "DRINK IT", 0.5, accent)
+	_tube(-3.4, 0.8, 3.0, Color("e8f8ff"), 1.8)
+	_tube(3.6, 0.8, 3.0, Color("e8f8ff"), 1.8)
+	_lamp(2.0, 2.4, -3.0, clean, 1.4, 6.0)
+
+func _tea() -> void:
+	var dark_wood := _paint("3a2416", 0.45)
+	var paper := kit.glow(Color("ffdca8"), 0.8)
+	# the moon in the back wall, with a branch before it
+	var moon := Vector3(-2.2, 2.6, -5.9)
+	_disc(M.cylinder(1.85, 1.85, 0.08, 48), moon, kit.glow(Color("fff0c8"), 1.5))
+	_disc(M.torus(1.82, 2.02), moon, dark_wood, Kit.STRUCTURE)
+	var twig := _paint("2a1a14", 0.9)
+	var bough := [moon + Vector3(1.9, -1.2, 0.2), moon + Vector3(0.9, -0.5, 0.25), moon + Vector3(0.1, 0.1, 0.25), moon + Vector3(-0.9, 0.3, 0.25)]
+	for k in 3:
+		kit.bar(bough[k], bough[k + 1], 0.07 - k * 0.018, twig, Kit.STRUCTURE, 8)
+	for k in 22:
+		var on: Vector3 = bough[1 + k % 3]
+		_ball(on + Vector3(_rng.randf_range(-0.5, 0.5), _rng.randf_range(-0.15, 0.45), 0.04), Vector3(0.09, 0.09, 0.04), kit.glow(Color("ff9ab0"), 0.9), Kit.LITTER)
+	_lamp(-2.2, 2.8, -4.6, Color("fff0d0"), 1.6, 8.0)
+	for s in [-6.05, 1.55]: # paper screens to both sides of it
+		for k in 2:
+			var x: float = s + (k - 0.5) * 1.15
+			kit.box(Vector3(1.02, 3.3, 0.04), paper, _at(x, 1.85, -5.86), Kit.GLOW)
+			for y in 5:
+				kit.box(Vector3(1.1, 0.05, 0.07), dark_wood, _at(x, 0.25 + y * 0.8, -5.84), Kit.STRUCTURE)
+			for e in 3:
+				kit.box(Vector3(0.05, 3.3, 0.07), dark_wood, _at(x - 0.52 + e * 0.52, 1.85, -5.84), Kit.STRUCTURE)
+	# mats with low tables, and one party that has been here since noon
+	for e in [[-4.7, 0.6], [-4.7, 3.7]]:
+		_rug(e[0], e[1], 3.9, 2.7, "8a9a58")
+		kit.put(M.rounded_box(1.8, 0.12, 1.1, 0.12, 0.04), dark_wood, _at(e[0], 0.72, e[1]), Kit.STRUCTURE)
+		for s in [-0.7, 0.7]:
+			_b(e[0] + s, 0, e[1], 0.12, 0.72, 0.9, dark_wood)
+		_solid(e[0], e[1], 1.8, 1.1, 0.9)
+		for s in [-1.0, 1.0]:
+			kit.put(M.rounded_box(0.7, 0.16, 0.7, 0.2, 0.07), _paint("a83a2c", 0.9), _at(e[0] + s * 1.4, 0.02, e[1]), Kit.STRUCTURE)
+			kit.put(M.cylinder(0.09, 0.06, 0.12, 14), _paint("e8e0d0", 0.3), _at(e[0] + s * 0.45, 0.9, e[1]), Kit.LITTER)
+		kit.put(M.sphere(0.2), _paint("38403c", 0.4, 0.4), _at(e[0], 0.98, e[1]), Kit.STRUCTURE)
+		kit.steam(Vector3(e[0], 1.15, e[1]), 0.8)
+	_person("crowd_h", -2.2, -2.9, 0.0, Color("8a3a4a"))
+	_station(-2.2, -0.9, "Take a seat", ["Take tea"])
+	# the counter with a hundred kinds of leaf
+	_counter(4.6, -1.8, 3.8, dark_wood, _paint("6a3020"))
+	for k in 3:
+		kit.put(M.sphere(0.24), _paint(["38403c", "7a2a20", "3a5a6a"][k], 0.35, 0.2), _at(3.4 + k * 0.7, 1.85, -1.8), Kit.STRUCTURE)
+		kit.bar(Vector3(3.6 + k * 0.7, 1.85, -1.75), Vector3(3.78 + k * 0.7, 2.0, -1.72), 0.035, kit.dark)
+	kit.steam(Vector3(3.4, 2.05, -1.8), 0.9)
+	_person("crowd_c", 4.6, -3.3, 0.0, Color("4a5a3a"))
+	_station(4.6, -0.1, "Talk to the tea master", BUY)
+	_shelf(4.7, -5.4, 0, 4.0, 3.4, 1)
+	_plant(6.1, 4.9, 1.8)
+	_bench(6.1, 2.2, -PI / 2, 2.6, _paint("7a8a4a", 0.9))
+	_sign(3, 0.0, 3.6, "PAPER MOON", 0.5, accent)
+	for p in [[-4.7, 0.6, 0.42], [-4.7, 3.7, 0.36], [1.4, -3.0, 0.5], [4.2, 1.4, 0.4]]:
+		_ball(Vector3(p[0], 3.7, p[1]), Vector3(p[2], p[2] * 1.1, p[2]), kit.glow(Color("ffb060"), 1.0), Kit.GLOW)
+		kit.bar(Vector3(p[0], 3.7, p[1]), Vector3(p[0], size.y, p[1]), 0.015, kit.cable_mat)
+		_lamp(p[0], 2.9, p[1], Color("ffc080"), 1.2, 6.5)
+
+func _dream() -> void:
+	var white := _paint("d0d4e4", 0.25, 0.1)
+	# stars overhead
+	for k in 60:
+		kit.put(M.sphere(0.02 + 0.03 * _rng.randf()), kit.glow([Color("ffffff"), Color("b8a0ff"), Color("80e0ff")][k % 3], 3.0), _at(_rng.randf_range(-7.6, 7.6), size.y - 0.06, _rng.randf_range(-6.6, 6.6)), Kit.GLOW)
+	# four closed pods along the sides, each with somebody's dream in it
+	for k in 4:
+		var s := -1.0 if k < 2 else 1.0
+		var at := Vector3(s * 6.4, 0, -0.6 + (k % 2) * 3.6)
+		var c := [Color("5ab0ff"), Color("ff8ac0"), Color("8affc0"), Color("ffc070")][k] as Color
+		kit.put(M.rounded_box(2.4, 0.75, 2.2, 0.5, 0.12), white, _at(at.x, 0, at.z), Kit.STRUCTURE)
+		_ball(at + Vector3(0, 0.8, 0), Vector3(1.08, 0.78, 0.95), kit.glow(c, 0.55), Kit.GLOW)
+		for n in 3:
+			kit.put(M.torus(0.985, 1.045), white, Transform3D(Basis(Vector3.BACK, PI / 2) * Basis.from_scale(Vector3(0.8, 1.0, 0.98)), at + Vector3((n - 1) * 0.5, 0.8, 0)), Kit.STRUCTURE)
+		kit.box(Vector3(0.04, 0.12, 1.2), kit.glow(c, 2.4), _at(at.x - s * 1.21, 0.4, at.z), Kit.GLOW)
+		_solid(at.x, at.z, 2.4, 2.2, 1.6)
+	# the free couch, under rings that hum
+	var bed := _at(-2.6, 0, -4.0)
+	_bed_on(bed, 2.3, _paint(SHEET, 0.95))
+	_solid(-2.6, -4.0, 2.5, 3.6, 1.0)
+	for n in 4:
+		kit.put(M.torus(1.5 - n * 0.32, 1.56 - n * 0.32), kit.glow(accent.lerp(Color("5ae0ff"), n / 3.0), 2.8), _at(-2.6, 3.4 + n * 0.22, -4.6), Kit.GLOW)
+	kit.bar(Vector3(-2.6, 4.0, -4.6), Vector3(-2.6, size.y, -4.6), 0.05, kit.steel, Kit.STRUCTURE)
+	_lamp(-2.6, 3.0, -4.0, Color("c8b8ff"), 1.8, 7.0)
+	_station(-0.3, -3.4, "Lie down", ["Dream for an hour"])
+	stations[-1].stage = _sleeper(bed, 0.9, -1.25, 1.2, 2.48, "4a3a8a", [Vector3(2.9, 2.7, 3.0), Vector3(0, 0.9, -0.4)])
+	_person("crowd_d", 0.9, -5.7, 0.0, Color("c8cce0"))
+	# reception
+	_counter(4.4, -3.4, 4.0, white, _paint("3a3468", 0.3))
+	_person("crowd_g", 4.4, -4.9, 0.0, Color("5a4a9a"))
+	_station(4.4, -1.7, "Talk to the dream keeper", BUY)
+	_disc(M.cylinder(1.25, 1.25, 0.06, 40), Vector3(4.4, 3.4, -6.85), kit.glow(Color("2a2060"), 0.8))
+	for n in 2:
+		_disc(M.torus(1.2 + n * 0.3, 1.26 + n * 0.3), Vector3(4.4, 3.4, -6.8), kit.glow(accent, 2.4))
+	var lid := []
+	for k in 9:
+		var a := PI + PI * k / 8.0
+		lid.append(Vector3(4.4 + cos(a) * 0.7, 3.5 + sin(a) * 0.35, -6.72))
+	for k in 8:
+		kit.bar(lid[k], lid[k + 1], 0.05, kit.glow(Color.WHITE, 2.6), Kit.GLOW, 6)
+	_sign(0, 1.2, 4.3, "LUCID", 0.6, accent)
+	_rug(0, 2.0, 4.4, 4.4, "4a4080")
+	_plant(-6.9, 5.7, 1.8)
+	_plant(6.9, 5.7, 1.8)
+	_lamp(-3.4, 3.6, 1.6, Color("a090ff"), 1.6, 8.0)
+	_lamp(3.6, 3.6, 1.6, Color("90c0ff"), 1.6, 8.0)
+
+func _hive() -> void:
+	var wood := _paint("7a5428", 0.5)
+	var wax := _paint("b8802c", 0.4)
+	var honey := Color("ffae20")
+	# the comb that fills the back wall
+	var r := 0.46
+	for row in 6:
+		for k in 9:
+			var x := -6.4 + k * r * 1.8 + (r * 0.9 if row % 2 else 0.0)
+			var at := Vector3(x, 0.9 + row * r * 1.56, -6.2)
+			_disc(M.cylinder(r, r, 0.5, 6), at, wax, Kit.STRUCTURE)
+			_disc(M.cylinder(r * 0.8, r * 0.8, 0.03, 6), at + Vector3(0, 0, 0.26), kit.glow(honey, 1.5 if (row * 3 + k * 2) % 5 < 3 else 0.25))
+	_solid(-3.1, -6.2, 7.4, 0.7, 4.6)
+	# hives on legs, and the machines that live in them
+	for e in [[-5.4, -2.2], [-5.4, 0.9], [-5.4, 4.0], [-2.3, -2.9]]:
+		for n in 3:
+			kit.put(M.cylinder(0.72, 0.72, 0.52, 6), wood if n % 2 else wax, _at(e[0], 0.85 + n * 0.54, e[1]), Kit.STRUCTURE)
+			kit.put(M.cylinder(0.75, 0.75, 0.04, 6), kit.glow(honey, 1.6), _at(e[0], 1.12 + n * 0.54, e[1]), Kit.GLOW)
+		kit.put(M.cylinder(0.1, 0.84, 0.45, 6), wood, _at(e[0], 2.42, e[1]), Kit.STRUCTURE)
+		for a in 3:
+			kit.bar(Vector3(e[0] + cos(a * TAU / 3) * 0.6, 0, e[1] + sin(a * TAU / 3) * 0.6), Vector3(e[0] + cos(a * TAU / 3) * 0.45, 0.65, e[1] + sin(a * TAU / 3) * 0.45), 0.05, kit.steel, Kit.STRUCTURE)
+		_solid(e[0], e[1], 1.5, 1.5, 2.6)
+		for b in 3:
+			var ring := Node3D.new()
+			add_child(ring)
+			ring.position = Vector3(e[0], 1.7 + b * 0.55, e[1])
+			ring.rotation = Vector3(0.2 * (b - 1), b * 2.1, 0.15)
+			var far := 1.0 + b * 0.16
+			var body := M.add(ring, M.sphere(1.0), M.pbr(Color("e8a820"), 0.3), Vector3(far, 0, 0), false)
+			body.scale = Vector3(0.05, 0.05, 0.085)
+			M.add(ring, M.sphere(1.0), M.pbr(Color("18141c"), 0.4), Vector3(far, 0, -0.03), false).scale = Vector3(0.052, 0.052, 0.02)
+			M.add(ring, M.sphere(0.022), M.neon(Color("60e8ff"), 3.0), Vector3(far, 0.02, -0.085), false)
+			M.add(ring, M.sphere(1.0), M.neon(Color("d8f4ff"), 0.6), Vector3(far, 0.06, 0.01), false).scale = Vector3(0.13, 0.01, 0.04)
+			_spin.append({"node": ring, "speed": 1.1 + 0.5 * b})
+	# the drum that spins the honey out
+	kit.put(M.cylinder(0.85, 0.85, 1.5, 28), kit.steel, _at(1.7, 0.95, -5.2), Kit.STRUCTURE)
+	kit.put(M.cylinder(0.78, 0.78, 0.05, 28), kit.glow(honey, 1.2), _at(1.7, 1.7, -5.2), Kit.GLOW)
+	kit.bar(Vector3(1.7, 0.45, -4.4), Vector3(1.7, 0.45, -4.1), 0.07, kit.steel, Kit.STRUCTURE)
+	_solid(1.7, -5.2, 1.7, 1.7, 1.8)
+	_counter(4.6, -2.2, 4.2, wood, _paint("8a6a30"))
+	for k in 7:
+		var x := 2.9 + k * 0.32
+		kit.put(M.cylinder(0.12, 0.12, 0.26, 14), kit.glow(honey, 0.9), _at(x, 1.79, -2.2), Kit.GLOW)
+		kit.put(M.cylinder(0.13, 0.13, 0.06, 14), _paint("e8dcc0"), _at(x, 1.95, -2.2), Kit.LITTER)
+	_person("crowd_d", 3.7, -3.8, 0.0, Color("c8a050"))
+	_station(3.7, -0.5, "Talk to the bee keeper", BUY)
+	_person("crowd_h", 5.3, 3.4, -PI / 2, Color("8a6a2a"))
+	_station(3.3, 3.4, "Taste the honey", ["Drink warm"])
+	_shelf(5.0, -5.9, 0, 4.0, 3.4, 1)
+	_plant(6.6, 5.2, 2.2)
+	_plant(6.7, 0.8, 1.8)
+	_sign(3, 0.4, 3.9, "GOLDEN HIVE", 0.55, accent)
+	for x in [-3.6, 2.6]:
+		_pendant(x, 4.0, 0.6, Color("ffd890"), 2.0, 9.5)
+	_lamp(-3.4, 2.8, -4.4, honey, 1.8, 7.0)
+
+func _forge() -> void:
+	var fire := Color("ff7a20")
+	# the furnace, with its mouth open
+	_b(-4.6, 0, -5.9, 5.4, 4.2, 2.8, _paint("4a342a", 0.85))
+	_b(-4.6, 4.2, -6.1, 2.4, 2.8, 1.8, kit.rusty)
+	for y in [0.6, 3.6]:
+		_b(-4.6, y, -4.48, 5.5, 0.22, 0.12, kit.rusty)
+	kit.box(Vector3(2.6, 1.7, 0.06), kit.glow(fire, 4.2), _at(-4.6, 1.95, -4.48), Kit.GLOW)
+	kit.box(Vector3(1.7, 0.8, 0.06), kit.glow(Color("ffd880"), 6.0), _at(-4.6, 1.7, -4.45), Kit.GLOW)
+	for s in [-1.0, 1.0]:
+		_b(-4.6 + s * 1.5, 1.0, -4.42, 0.3, 2.0, 0.24, kit.dark)
+	_b(-4.6, 2.85, -4.42, 3.3, 0.26, 0.24, kit.dark)
+	_solid(-4.6, -5.9, 5.5, 3.0, 5.0)
+	_lamp(-4.6, 2.2, -3.4, fire, 3.4, 11.0)
+	# the crucible on its rail, and the pour
+	for z in [-2.6, -1.5]:
+		_b(0, 5.9, z, 17.4, 0.3, 0.3, kit.yellow)
+	_b(0.4, 5.7, -2.05, 1.5, 0.42, 1.7, kit.dark)
+	for s in [-1.0, 1.0]:
+		kit.bar(Vector3(0.4 + s * 0.75, 5.7, -2.05), Vector3(0.4 + s * 0.75, 3.9, -2.05), 0.04, kit.steel, Kit.STRUCTURE)
+	var pot := Transform3D(Basis(Vector3.BACK, 0.6), Vector3(0.4, 3.7, -2.05))
+	kit.put(M.cylinder(0.85, 0.6, 1.3, 24), _paint("75665c", 0.7, 0.3), pot, Kit.STRUCTURE)
+	kit.put(M.cylinder(0.66, 0.66, 0.03, 24), kit.glow(Color("ff9a30"), 3.6), pot.translated_local(Vector3(0, 0.64, 0)), Kit.GLOW)
+	kit.put(M.cylinder(0.1, 0.06, 2.6, 10), kit.glow(Color("ffb040"), 6.0), _at(-0.75, 2.45, -2.05), Kit.GLOW)
+	_b(-0.75, 0.0, -2.05, 1.9, 1.1, 1.4, kit.rusty)
+	_b(-0.75, 1.1, -2.05, 1.5, 0.06, 1.0, kit.glow(Color("ff9a30"), 4.5))
+	_solid(-0.75, -2.05, 2.0, 1.5, 4.0)
+	_lamp(-0.6, 2.4, -0.9, Color("ffa040"), 2.6, 8.0)
+	_station(-1.6, 1.5, "Watch the metal", ["Watch a pour"])
+	stations[-1].stage = {"kind": "solo", "look": SPOT + Vector3(-0.75, 0, -2.05)}
+	# what comes in: the arms and heads of machines nobody needs
+	for k in 26:
+		var a := _rng.randf() * TAU
+		var far := _rng.randf_range(0.0, 1.5)
+		var at := Transform3D(Basis.from_euler(Vector3(_rng.randf() * TAU, a, 0.4)), Vector3(-7.0 + cos(a) * far * 0.8, 0.25 + (1.5 - far) * 0.8, 1.6 + sin(a) * far * 1.5))
+		match k % 4:
+			0: kit.put(M.rounded_box(0.6, 0.55, 0.5, 0.14, 0.08), kit.steel, at, Kit.STRUCTURE)
+			1: kit.put(M.capsule(0.12, 1.1), kit.rusty, at, Kit.STRUCTURE)
+			2: kit.box(Vector3(0.8, 0.1, 0.6), kit.yellow, at, Kit.STRUCTURE)
+			3: kit.put(M.torus(0.2, 0.36), kit.plastic, at, Kit.STRUCTURE)
+	_ball(Vector3(-7.0, 0.0, 1.6), Vector3(1.4, 1.3, 2.1), kit.rusty)
+	_solid(-7.0, 1.6, 2.8, 4.2, 1.8)
+	# what goes out: bars, still warm
+	for n in 3:
+		for k in 5 - n:
+			var warm := n == 2 or k == 1
+			kit.put(M.rounded_box(1.5, 0.24, 0.34, 0.05, 0.03), kit.worn(Color("ff8a4a"), 0.5, 0.2, 0.0) if warm else kit.steel, _at(7.3, 0.12 + n * 0.26, 2.0 + k * 0.42 + n * 0.21), Kit.STRUCTURE)
+	_solid(7.3, 2.85, 1.7, 2.3, 1.0)
+	_counter(5.6, -3.6, 4.4, kit.steel, kit.rusty)
+	_person("crowd_e", 5.4, -5.2, 0.0, Color("6e3a20"))
+	_station(5.4, -1.8, "Talk to the forge master", BUY)
+	_person("crowd_a", 1.7, 0.4, -2.2, Color("5a4a3a"))
+	_shelf(5.6, -6.9, 0, 5.6, 3.6, 3)
+	kit.barrels(7.6, 5.6, 3)
+	_sign(3, 0.6, 4.6, "PHOENIX FORGE", 0.6, accent)
+	_duct(3.4)
+	_pendant(5.4, 4.8, -0.8, Color("ffd0a0"), 2.2, 10.0)
+	_pendant(-3.4, 4.8, 3.4, Color("ffd0a0"), 1.8, 9.0)
+	kit.steam(Vector3(-0.75, 1.2, -2.05), 2.2)
+
+## A lobster in a tank, `l` long.
+func _crawler(at: Transform3D, l: float, skin: Dictionary) -> void:
+	kit.put(M.sphere(1.0), skin, at * Transform3D(Basis.from_scale(Vector3(0.17, 0.14, 0.26) * l), Vector3(0, 0.14, 0.1) * l), Kit.STRUCTURE)
+	for k in 4:
+		kit.put(M.sphere(1.0), skin, at * Transform3D(Basis.from_scale(Vector3(0.14 - k * 0.018, 0.1, 0.09) * l), Vector3(0, 0.12 - k * 0.01, -0.12 - k * 0.11) * l), Kit.STRUCTURE)
+	for s in [-1.0, 1.0]:
+		kit.bar(at * (Vector3(s * 0.12, 0.13, 0.28) * l), at * (Vector3(s * 0.28, 0.14, 0.46) * l), 0.035 * l, skin, Kit.STRUCTURE, 6)
+		kit.put(M.sphere(1.0), skin, at * Transform3D(Basis.from_scale(Vector3(0.085, 0.06, 0.17) * l), Vector3(s * 0.27, 0.14, 0.6) * l), Kit.STRUCTURE)
+		for k in 3:
+			kit.bar(at * (Vector3(s * 0.12, 0.12, 0.16 - k * 0.12) * l), at * (Vector3(s * 0.32, 0.0, 0.2 - k * 0.16) * l), 0.016 * l, skin, Kit.STRUCTURE, 5)
+
+func _lobster() -> void:
+	var sea := Color("2a9ad8")
+	var shell := kit.worn(Color("2a78e0"), 0.25, 0.2, 0.0)
+	var kelp := _paint("3a7a40", 0.7)
+	# glass from wall to wall: one tank at the back, one on the left
+	for e in [[_at(-1.6, 0, -6.0), 12.6], [_at(-7.4, 0, 1.4, PI / 2), 8.4]]:
+		var f: Transform3D = e[0]
+		var w: float = e[1]
+		kit.box(Vector3(w, 0.8, 1.5), _paint("2c3e48", 0.5, 0.3), f.translated_local(Vector3(0, 0.4, 0)), Kit.STRUCTURE)
+		kit.box(Vector3(w, 0.08, 1.3), _paint("a89468", 0.95), f.translated_local(Vector3(0, 0.86, 0)), Kit.STRUCTURE)
+		kit.box(Vector3(w, 2.5, 0.06), kit.glow(sea.darkened(0.3), 0.7), f.translated_local(Vector3(0, 2.1, -0.66)), Kit.GLOW)
+		kit.box(Vector3(w, 0.3, 1.5), _paint("2c3e48", 0.5, 0.3), f.translated_local(Vector3(0, 3.5, 0)), Kit.STRUCTURE)
+		kit.box(Vector3(w - 0.4, 0.05, 0.3), kit.glow(Color("a8ecff"), 3.0), f.translated_local(Vector3(0, 3.33, 0.2)), Kit.GLOW)
+		var n := int(w / 2.1)
+		for k in n + 1:
+			kit.box(Vector3(0.12, 2.6, 0.12), kit.steel, f.translated_local(Vector3(-w * 0.5 + k * w / n, 2.1, 0.7)), Kit.STRUCTURE)
+		_pane(f.translated_local(Vector3(0, 0, 0.7)), w, 2.5, 0.88)
+		for k in n:
+			var x := -w * 0.5 + (k + 0.5) * w / n
+			_crawler(f * Transform3D(Basis(Vector3.UP, _rng.randf_range(-1.2, 1.2)), Vector3(x + _rng.randf_range(-0.3, 0.3), 0.9, 0.1)), _rng.randf_range(1.15, 1.6), shell)
+			_ball(f * Vector3(x + 0.75, 0.95, -0.35), Vector3(0.38, 0.3, 0.26), _paint("56626a", 0.9))
+			for s in 3: # kelp
+				var foot := f * Vector3(x - 0.6 + s * 0.22, 0.88, -0.4)
+				for g in 4:
+					kit.bar(foot + Vector3(0.09 * sin(g * 1.6 + s), g * 0.5, 0), foot + Vector3(0.09 * sin(g * 1.6 + 1.6 + s), g * 0.5 + 0.5, 0), 0.05 - g * 0.008, kelp, Kit.LITTER)
+			for b in 5:
+				_ball(f * Vector3(x + _rng.randf_range(-0.9, 0.9), _rng.randf_range(1.2, 3.2), -0.5), Vector3.ONE * _rng.randf_range(0.025, 0.05), kit.glow(Color("d8f8ff"), 2.0), Kit.GLOW)
+		_solid_at(f, w, 1.6, 3.6)
+	for k in 6: # small fish keep the glass clean
+		_fish(["ffb040", "ff7a5a", "ffe070"][k % 3], "fff0d8", Vector3(-1.6 + (k % 3 - 1) * 3.2, 1.7 + 0.22 * k, -5.95), Vector2(1.5 + 0.25 * k, 0.3), (0.5 - 0.04 * k) * (1.0 if k % 2 else -1.0), k * 1.3, 0.11)
+	for x in [-5.0, 1.8]:
+		_lamp(x, 2.6, -4.4, Color("60c8ff"), 1.6, 7.0)
+	_lamp(-5.6, 2.6, 1.4, Color("60c8ff"), 1.4, 7.0)
+	# the grill
+	_counter(-1.6, -1.2, 4.6, kit.steel, _paint("2a5a70"))
+	_b(-3.0, 1.65, -1.2, 1.5, 0.16, 0.8, kit.dark)
+	kit.box(Vector3(1.3, 0.03, 0.6), kit.glow(Color("ff6a28"), 2.0), _at(-3.0, 1.83, -1.2), Kit.GLOW)
+	for k in 6:
+		kit.bar(Vector3(-3.55 + k * 0.22, 1.9, -1.55), Vector3(-3.55 + k * 0.22, 1.9, -0.85), 0.035, _paint("c87a3a", 0.5), Kit.LITTER, 6)
+	kit.steam(Vector3(-3.0, 1.9, -1.2), 1.4)
+	_person("crowd_b", -0.3, -2.7, 0.0, Color("d8dce0"))
+	_station(-0.3, 0.5, "Order from the grill", ["Eat a grilled"])
+	# the desk, with today's catch on ice
+	_counter(6.0, -1.6, 3.8, kit.steel, _paint("2a5a70"), -PI / 2)
+	_person("crowd_e", 7.4, -1.8, -PI / 2, Color("2a4a7a"))
+	_station(4.3, -1.8, "Talk to the farmer", BUY)
+	for k in 2:
+		_b(7.5, 0, 2.2 + k * 1.7, 1.4, 0.95, 1.4, _paint("d8e4e8", 0.5))
+		_b(7.5, 0.95, 2.2 + k * 1.7, 1.2, 0.08, 1.2, kit.glow(Color("c8ecff"), 0.4))
+		_crawler(_at(7.5, 1.03, 2.2 + k * 1.7, -1.2), 1.0, shell)
+		_solid(7.5, 2.2 + k * 1.7, 1.4, 1.4, 1.3)
+	_table(2.6, 3.0, 0.7)
+	_person(_anyone(), 3.6, 4.2, -2.4, _coat())
+	_sign(3, -1.0, 3.9, "BLUE LOBSTER", 0.55, accent)
+	_pendant(-1.4, 4.2, 1.0, Color("ffe0b8"), 2.0, 9.0)
+	_pendant(4.6, 4.2, 0.6, Color("ffe0b8"), 2.0, 9.0)

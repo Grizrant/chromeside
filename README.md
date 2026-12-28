@@ -19,6 +19,7 @@ Every building can be entered: stand at a lit doorway and press E, then use the 
 Metro stations (M on the map) link the eight districts.
 An outfit is chosen on the title screen. At the wardrobe at home, any top goes with any bottom, each in its own colour. There are 20 hairstyles in 12 colours, on both.
 Friends can become more than friends, and anyone who knows you will join you for an evening at a bar.
+Every district has one business to buy (gold ¢ on the map), which then pays every midnight; Goals lists all eight.
 Quit is on the title screen, and "Save and quit the game" is in Settings.
 
 ## Folders

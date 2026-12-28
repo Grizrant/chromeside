@@ -275,6 +275,28 @@ the statue (door `-3_-2_2`, room kind `order`, "O" on the map). It is satire abo
 - Look for followers in the market: 1 hour, energy -12, 2 to 4 and one more per 3 Charm. Serve free noodles 40¢: 5 followers.
 - After a whole day without a sermon a tenth of them leave.
 
+## Businesses to own (build 22)
+Asked for by the owner: "make an owneble unique poi in each district for passive income". One in each district, the Plaza included; bought
+once, and from then on it pays every midnight straight to the account, on top of anything else. Nothing has to be collected or kept up.
+Which businesses, the prices and the income are Claude's choice. All numbers are in `LIST` in `business.gd`:
+
+| Business | District | Price | A day |
+|---|---|---|---|
+| Pure Drop, water works | The Slums | 2,000¢ | 80¢ |
+| Phoenix Forge, scrap forge | The Smelter | 3,500¢ | 140¢ |
+| Blue Lobster, lobster farm | The Docks | 5,000¢ | 200¢ |
+| Golden Hive, honey farm | Greenbelt | 6,500¢ | 260¢ |
+| Paper Moon, tea house | Lantern Quarter | 8,000¢ | 310¢ |
+| Nova FM, radio station | Chromeside Plaza | 10,000¢ | 390¢ |
+| Lucky Sevens, casino | Red Light | 12,500¢ | 480¢ |
+| Lucid, dream parlour | Helix Heights | 16,000¢ | 600¢ |
+
+Each earns its price back in 25 to 27 days; all eight cost 63,500¢ and bring in 2,460¢ a day. For comparison: the top desk at Helix pays 340¢
+a shift, rent is 50¢ a day, the loft costs 25,000¢. Buying needs the back rent paid. Each has one thing to do for anybody (`SERVES` in
+`venues.gd`), free for its owner. The lever at Lucky Sevens pays 120¢ once in seven pulls of 20¢.
+The full list with what is owned is under Goals (Tab), "Businesses". On the map they are ¢, gold for sale and green when owned.
+Save key `biz`: kind -> `{day, got}`; lives from before do not have it and own nothing.
+
 ## Hair (build 20)
 - 20 hairstyles (`HAIRS` in `state.gd`) in 12 colours (`DYES`), for both bodies, free like the clothes. Chosen on the title screen and at the wardrobe. Save keys `hair` and `hc`; a life without them keeps the hair it had: the teal bob for her, the short teal crop for him.
 - The title screen shows the character being made, turning on the right (`mirror.gd`). It is only there while the title is.

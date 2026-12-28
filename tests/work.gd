@@ -27,6 +27,7 @@ func _run() -> void:
 	await _machines()
 	_nights()
 	await _cult()
+	await _businesses()
 	await _old()
 	await _moved()
 	print("WORK OK" if ok else "WORK FAILED")
@@ -299,6 +300,98 @@ func _cult() -> void:
 	print("  people on the benches with 0, 30 and 80 followers: ", count)
 	check(count[0] < count[1] and count[1] < count[2], "the benches do not fill")
 	# every seat is drawn from the benches once
+	fresh()
+
+## One business in every district: for sale, bought, paying at midnight whatever the owner does, and kept in the save.
+func _businesses() -> void:
+	var st = main.st
+	var list: Dictionary = main.Business.LIST
+	st.s.erase("biz") # as in a life from build 21
+	st.s.loft = true # no rent in the sums
+	st.s.debt = 0
+	st.s.erase("cult")
+	var where := {}
+	for k in list:
+		var b: Dictionary = list[k]
+		check(main.city.doors.has(b.door) and main.city.doors[b.door].room == k and main.city.doors[b.door].sign == b.n, k + ": another door")
+		check(main.Districts.of(main.city.doors[b.door].pos) == b.d, k + ": in another district")
+		where[b.d] = true
+		check(b.price / b.pay >= 15 and b.pay < 700, "%s pays for itself in %d days" % [k, b.price / b.pay])
+	check(where.size() == main.Districts.LIST.size(), "a district without a business")
+	fresh()
+	st.pass_time(1440.0, true)
+	check(int(st.s.cr) == 1000 and st.income() == 0, "money from nowhere")
+	var paid := []
+	var hear := func(t: String) -> void: paid.append(t)
+	st.notice.connect(hear)
+	var daily := 0
+	for k in list:
+		var b: Dictionary = list[k]
+		fresh()
+		st.s.cr = b.price - 1
+		main.enter_room(b.door)
+		await wait(2)
+		check(main.city.notices[k][0].visible and not main.city.notices[k][1].visible, k + ": the sign outside")
+		var desk: Dictionary = main.room.stations.filter(func(s): return "Buy the place" in s.picks)[0]
+		var acts: Array = main.venues.station(k, desk.picks).acts
+		check(acts.size() == 1 and acts[0].why != "" and acts[0].scene[0] == "deal", k + ": sold for too little")
+		st.s.cr = b.price + 500
+		main.venues.station(k, desk.picks).acts[0].run.call()
+		check(st.owns(k) and int(st.s.cr) == 500, k + ": not sold")
+		var n := 0
+		while n < 300 and (n < 5 or main._moving):
+			n += 1
+			await wait(1)
+		check(main.room != null and main.room.kind == k, k + ": out in the street after buying")
+		acts = main.venues.station(k, desk.picks).acts
+		check(acts.size() == 1 and acts[0].label.begins_with("Go through"), k + ": still for sale to its owner")
+		var other: Array = main.room.stations.filter(func(s): return not "Buy the place" in s.picks)
+		acts = main.venues.station(k, other[0].picks).acts
+		check(acts.size() == 1 and acts[0].why == "" and not "¢" in acts[0].label, k + ": the owner pays")
+		var had := int(st.s.cr)
+		acts[0].run.call()
+		check(int(st.s.cr) == had, k + ": the owner paid")
+		main.leave_room()
+		check(main.city.notices[k][1].visible and not main.city.notices[k][0].visible, k + ": the sign outside stays")
+		daily += b.pay
+		check(st.income() == daily, k + ": income")
+		fresh()
+		paid.clear()
+		st.pass_time(1440.0, true)
+		check(int(st.s.cr) == 1000 + daily, k + ": wrong sum at midnight")
+		check(paid.size() == 1 and "brought in" in paid[0], k + ": nobody says so: %s" % [paid])
+	print("  all eight cost %d¢ and bring in %d¢ a day" % [list.values().reduce(func(a, b): return a + b.price, 0), daily])
+	check("✔ Own the business of every district (8/8), 2,460¢ a day" in main.venues.goals().text, "the goal is not ticked")
+	check(main.venues.holdings().text.count("✔") == 8, "the books are not complete")
+	# rent, followers and takings on the same night come in one message
+	st.s.loft = false
+	main.venues._take_ladle()
+	st.s.cult.flock = 20
+	st.s.day = 3
+	st.s.cult.last = 1
+	paid.clear()
+	st.pass_time(1440.0, true)
+	check(paid.size() == 1 and "Rent" in paid[0] and "sermon" in paid[0] and "brought in" in paid[0], "messages push each other away: %s" % [paid])
+	st.notice.disconnect(hear)
+	# through a save and back
+	var got := int(st.s.biz.water.got)
+	main.to_title()
+	await wait(2)
+	main.continue_life()
+	await wait(3)
+	check(main.st.income() == daily and int(main.st.s.biz.water.got) == got and main.city.notices.tea[1].visible, "lost in the save")
+	main.st.s.erase("biz")
+	main.st.s.erase("cult")
+	main.st.s.debt = 0
+	fresh()
+	# the lever pays now and then, and the house keeps the rest
+	var won := 0
+	for n in 400:
+		main.st.s.cr = 100000
+		main.venues._lever(20, 0.0, {})
+		won += int(main.st.s.cr) - 100000
+	print("  400 pulls of the lever: %+d¢" % won)
+	check(won < 1500 and won > -5000, "the odds")
 	fresh()
 
 ## A life from build 14, without any of the new keys.

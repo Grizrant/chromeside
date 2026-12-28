@@ -4,6 +4,7 @@ extends CanvasLayer
 const State = preload("res://scripts/state.gd")
 const City = preload("res://scripts/city.gd")
 const Districts = preload("res://scripts/districts.gd")
+const Business = preload("res://scripts/business.gd")
 const Tips = preload("res://scripts/stat_tips.gd")
 const POST = preload("res://shaders/post.gdshader")
 const INK := Color("0b0a1a")
@@ -86,7 +87,7 @@ class Minimap extends Control:
 				var q: Vector3 = Vector3(s.x * 40, 0, s.y * 40) + e[1]
 				draw_rect(Rect2(_put(q - Vector3(e[2].x, 0, e[2].y) * 0.5), e[2] * per), Color(Districts.LIST[Districts.letter(s.x, s.y)].c).darkened(0.45))
 		if whole:
-			var at := {"C": Vector3(0, 0, 36), "R": Vector3(-139, 0, -26), "K": Vector3(-100, 0, 160), "L": Vector3(-139, 0, -140), "H": Vector3(0, 0, -140), "G": Vector3(139, 0, -140), "S": Vector3(139, 0, 4), "Q": Vector3(80, 0, 160)}
+			var at := {"C": Vector3(0, 0, 36), "R": Vector3(-139, 0, -26), "K": Vector3(-100, 0, 160), "L": Vector3(-139, 0, -140), "H": Vector3(58, 0, -140), "G": Vector3(139, 0, -140), "S": Vector3(139, 0, 4), "Q": Vector3(134, 0, 160)}
 			for id in at:
 				var mid: Vector3 = at[id]
 				draw_string_outline(font, _put(mid) + Vector2(-90, 5), Districts.LIST[id].n, HORIZONTAL_ALIGNMENT_CENTER, 180, 15, 6, Color(0.03, 0.02, 0.08, 0.9))
@@ -116,6 +117,19 @@ class Minimap extends Control:
 			if Rect2(Vector2.ZERO, size).grow(8).has_point(p):
 				draw_circle(p, 8.0, Color("ffb850"))
 				draw_string(font, p + Vector2(-8, 5), "O", HORIZONTAL_ALIGNMENT_CENTER, 16, 13, Color("0b0a1a"))
+		for k in Business.LIST:
+			var p := _put(main.city.doors[Business.LIST[k].door].pos)
+			if Rect2(Vector2.ZERO, size).grow(8).has_point(p):
+				var mine: bool = main.st.owns(k)
+				draw_circle(p, 8.5, Color("0b0a1a"))
+				draw_circle(p, 7.5, Color("50f090") if mine else Color("ffd84a"))
+				draw_string(font, p + Vector2(-8, 5), "¢", HORIZONTAL_ALIGNMENT_CENTER, 16, 13, Color("0b0a1a"))
+				if whole:
+					var words: String = Business.title(k)
+					var wide := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+					var from := Vector2(clampf(p.x - wide * 0.5, 4.0, size.x - wide - 4.0), p.y - 12.0)
+					draw_string_outline(font, from, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 5, Color(0.03, 0.02, 0.08, 0.95))
+					draw_string(font, from, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("90ffbc") if mine else Color("ffe890"))
 		for c in main.contacts:
 			var p := _put(c.node.position)
 			draw_circle(p, 3.5, Color("ffc04d"))
@@ -513,7 +527,7 @@ func banner(text: String, color: Color) -> void:
 
 func open_map() -> void:
 	if not sheet_open():
-		open_sheet(func(): return {"title": "Lumina Nova", "text": "H Home Pod, P Couriers, X Helix, N Noodles, A Afterglow, D Data Den, G Gym, R Ripperdoc, L Loft, O The Last Order. M metro, diamond something to do, yellow dot a contact, blue square vending machines, orange frame your parcel.", "map": true, "acts": []})
+		open_sheet(func(): return {"title": "Lumina Nova", "text": "H Home Pod, P Couriers, X Helix, N Noodles, A Afterglow, D Data Den, G Gym, R Ripperdoc, L Loft, O The Last Order. ¢ a business: gold is for sale, green is yours. M metro, diamond something to do, yellow dot a contact, blue square vending machines, orange frame your parcel.", "map": true, "acts": []})
 
 # ---------- sheets ----------
 func sheet_open() -> bool:

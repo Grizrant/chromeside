@@ -93,6 +93,8 @@ func _run() -> void:
 	owns = false
 	if part in ["", "rooms", "loft"] and picks.is_empty():
 		await _moving_in()
+	if part in ["", "rooms", "own"] and picks.is_empty():
+		await _taking_over()
 	for id in main.Districts.LIST if part in ["", "rooms"] else {}:
 		if main.Districts.LIST[id].has("sight") and (picks.is_empty() or picks.has("sight:" + id)):
 			await _sight(id)
@@ -556,6 +558,34 @@ func _moving_in() -> void:
 		_fail("moving in left something behind")
 	main.leave_room()
 
+## Every business, bought from whoever runs it, and then used by its owner for nothing.
+func _taking_over() -> void:
+	for kind in main.Business.LIST:
+		main.st.s.erase("biz")
+		for mine in [false, true]:
+			_ready_up()
+			main.enter_room(main.Business.LIST[kind].door)
+			for s in main.room.stations:
+				var label: String = main.venues.station(kind, s.picks).acts[0].label
+				if label.begins_with("Buy the place") == mine or label.begins_with("Go through"):
+					continue
+				_ready_up()
+				main.player.global_position = s.pos
+				main._focus = s.pos
+				await wait(3)
+				main.interact()
+				await _scene(kind + " hello", false)
+				await _choose(label, "%s %s" % [kind, label], true)
+				break
+			await wait(70)
+			if not main.st.owns(kind) or int(main.st.s.cr) != 90000 - (0 if mine else int(main.Business.LIST[kind].price)):
+				_fail(kind + ": wrong price")
+			if main.room == null or main.scenes.active or main.scenes.other and not mine or main._shade.color.a > 0.0 or main.blocked_for(main.player, main.player.global_position):
+				_fail(kind + ": buying it left something behind")
+			_leave(kind)
+			main.leave_room()
+	main.st.s.erase("biz")
+
 ## Everything in the wardrobe, chosen as the player would: a rail, then something on it.
 func _wardrobe(where: String) -> void:
 	var rails := {"fit": "Pick a whole", "top": "Change your top", "low": "Change your bottoms", "jk": "Change the colour of your top", "lc": "Change the colour of your bottoms"}
@@ -644,7 +674,7 @@ func _room(id: String, kind: String, picks: Array) -> void:
 			if picks and not picks.has("%s:%s" % [kind, a.scene[0]]):
 				continue
 			_ready_up()
-			if a.why or a.scene[0] == "deal" and kind == "loft": # see _moving_in
+			if a.why or a.scene[0] == "deal" and (kind == "loft" or picks.is_empty()): # see _moving_in and _taking_over
 				continue
 			if not main.ui.sheet_open():
 				main.player.global_position = start

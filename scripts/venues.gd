@@ -7,6 +7,7 @@ const Scenes = preload("res://scripts/scenes.gd")
 const Romance = preload("res://scripts/romance.gd")
 
 const Districts = preload("res://scripts/districts.gd")
+const Business = preload("res://scripts/business.gd")
 const ABOUT := {
 	"C": "The big square and the ripperdoc.", "R": "Afterglow, lounges and hotels under red neon.", "K": "Shacks, the Data Den and the best soup in the city.",
 	"L": "Noodles 24/7, shrines, market stalls and the Last Machine.", "H": "Helix Corp, clean pavements, many cameras.", "G": "Skyline Loft, greenhouses and the last real trees.",
@@ -60,6 +61,8 @@ func _acted(m: Dictionary) -> Dictionary:
 
 ## Small things to do in the buildings that are not venues. Never better value than the venues.
 func room(key: String) -> Dictionary:
+	if Business.LIST.has(key):
+		return _business(key)
 	var half := 0.5 if st.friend("bruno") else 1.0
 	match key:
 		"store":
@@ -126,6 +129,62 @@ func room(key: String) -> Dictionary:
 				_act("Eat a real tomato", "Food and mood", 0 if st.friend("linden") else 20, 10, {"food": 18, "fun": 9}, "You close your eyes for that one.")]}
 	return {"title": "Shrine of the Last Machine", "text": "It served noodles for forty years and never lied.", "acts": [
 		_act("Light incense", "Calm", 0 if st.friend("sora") else 5, 20, {"fun": 20 if st.friend("sora") else 10, "social": 4}, "The smoke curls. The robot's eyes flicker, or it was the candles.")]}
+
+# ---------- businesses ----------
+## What each of them offers to whoever walks in: label, what it does, price, minutes, needs and the words after it.
+## Owners do not pay. The counterpart of these is LIST in business.gd.
+const SERVES := {
+	"radio": ["The whole city hears whoever sits down here. Most of it is asleep.", "Say a few words on air", "Social and fun", 12, 30, {"social": 14, "fun": 8}, "Somebody calls in to say you have a face for radio. They mean it kindly."],
+	"casino": ["No clocks, no windows, and a carpet that hides everything.", "Pull the lever", "Fun, and now and then 120¢", 20, 15, {"fun": 10}, ""],
+	"water": ["Eleven filters between the river and the glass. The twelfth is prayer.", "Drink a glass of clean water", "Some food and energy, and it tastes of nothing at all", 4, 5, {"food": 6, "energy": 6}, "Cold, clear, and not one colour in it."],
+	"tea": ["Shoes stay on, voices stay down. The moon in the wall never sets.", "Take tea under the moon", "Calm and company", 18, 45, {"fun": 14, "social": 10, "energy": 5}, "Nobody says a word for a whole cup. It is the best talk you had all week."],
+	"dream": ["Lie down and choose. The sea is popular. So is having no landlord.", "Dream for an hour", "A lot of fun and some energy", 45, 60, {"fun": 30, "energy": 14}, "You had a garden, and all the time in the world. Some of it is still there."],
+	"hive": ["The bees are machines. The honey is not. Nobody asks them how.", "Drink warm honey milk", "Food and mood", 16, 15, {"food": 16, "fun": 9}, "It tastes the way the old films look."],
+	"forge": ["Dead robots go in at the back. Railings, pans and new robots come out at the front.", "Watch a pour", "Fun, and it is warm", 0, 20, {"fun": 9, "energy": 3}, "Two tonnes of somebody's housekeeper turn into light, and then into a bridge."],
+	"lobster": ["They were bred for the towers uptown. They never stop looking at you.", "Eat a grilled skewer", "A good meal", 26, 20, {"food": 34, "fun": 6}, "Butter, smoke and a little seawater. You do not look at the tanks."],
+}
+
+func _business(key: String) -> Dictionary:
+	var b: Dictionary = Business.LIST[key]
+	var o: Array = SERVES[key]
+	var mine: bool = st.owns(key)
+	var serve := _act(o[1], o[2], 0 if mine else o[3], o[4], o[5], o[6])
+	if key == "casino" and not mine:
+		serve.run = _lever.bind(o[3], o[4], o[5])
+	if mine:
+		if key == "casino":
+			serve.info = "Fun. The house does not play for its own money"
+			serve.run = _do.bind(0, o[4], o[5], "Three sevens. You congratulate yourself and keep the change.", false)
+		var kept: Dictionary = st.s.biz[key]
+		return {"title": Business.title(key), "text": "This place is yours since day %d. It pays %d¢ every midnight, straight to your account, and has brought in %s¢ so far." % [int(kept.day), b.pay, Business.money(int(kept.got))], "acts": [
+			serve, _a("Go through the books", "Everything you own in Lumina Nova", func(): main.ui.open_sheet(holdings))]}
+	return {"title": Business.title(key), "text": o[0] + " For sale: %s¢. It brings in %d¢ a day without you lifting a finger." % [Business.money(b.price), b.pay], "acts": [
+		serve, _a("Buy the place  ·  %s¢" % Business.money(b.price), "%d¢ every midnight, for good" % b.pay, _buy_business.bind(key), "Clear your back rent first" if st.s.debt > 0 else _need(b.price))]}
+
+func _buy_business(key: String) -> String:
+	st.buy(key)
+	var left: int = Business.LIST.size() - st.s.biz.size()
+	main.move_in.call_deferred("%s is yours. It pays %d¢ every midnight.%s" % [Business.title(key), Business.LIST[key].pay, "" if left else " There is not a district left without your name in it."])
+	return ""
+
+## One in seven pulls pays, so the house keeps a little of every stake.
+func _lever(cost: int, mins: float, fx: Dictionary) -> String:
+	_do(cost, mins, fx, "", false)
+	if randf() < 1.0 / 7.0:
+		st.s.cr += 120
+		return "Seven. Seven. Seven. The machine coughs up 120¢, and a bell tells everybody."
+	return ["Seven, seven, lemon.", "Cherry, bell, somebody's thumbprint.", "Seven, seven, almost."].pick_random()
+
+## All the businesses, those the player owns and those still for sale, with district, price and income.
+func holdings() -> Dictionary:
+	var lines := []
+	for id in Districts.LIST:
+		for k in Business.LIST:
+			var b: Dictionary = Business.LIST[k]
+			if b.d == id:
+				lines.append(("✔ %s, %s (%s): %d¢ a day, %s¢ so far" % [Business.title(k), b.what.to_lower(), Districts.LIST[id].n.capitalize(), b.pay, Business.money(int(st.s.biz[k].got))]) if st.owns(k)
+					else "○ %s, %s (%s): %s¢, pays %d¢ a day" % [Business.title(k), b.what.to_lower(), Districts.LIST[id].n.capitalize(), Business.money(b.price), b.pay])
+	return {"title": "Businesses", "text": "%s\n\n%s" % ["Together yours bring in %s¢ a day, paid at midnight." % Business.money(st.income()) if st.income() else "None of them is yours yet. The gold ¢ on the map shows where they are.", "\n".join(lines)], "acts": []}
 
 ## The one thing to do outdoors in each district.
 func sight(id: String) -> Dictionary:
@@ -828,7 +887,7 @@ func goals() -> Dictionary:
 	var implants := State.WARE.filter(func(w): return st.s.ware.has(w.id)).map(func(w): return w.n)
 	var seen: Dictionary = st.s.get("seen", {})
 	var left := Districts.LIST.keys().filter(func(id): return not seen.has(id)).map(func(id): return Districts.LIST[id].n.capitalize())
-	var text := "%s · Rent %s\n\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n\nContacts: %s\nLocals: %s\nImplants: %s" % [
+	var text := "%s · Rent %s\n\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n\nContacts: %s\nLocals: %s\nImplants: %s" % [
 		State.JOBS[int(st.s.rank)].n + (" · %s, %d followers" % [State.ORDER[st.order_rank()].n, st.flock()] if st.leads() else ""), "never again" if st.s.loft else "every 3rd day, %d¢ owed" % int(st.s.debt),
 		tick.call(friends + locals > 0, "Make a friend"), tick.call(not st.s.ware.is_empty(), "Install cyberware"),
 		tick.call(int(st.s.rank) == 2, "Become a Systems architect"),
@@ -836,5 +895,7 @@ func goals() -> Dictionary:
 		tick.call(locals == away.size(), "Befriend a local in every outer district (%d/%d)" % [locals, away.size()]),
 		tick.call(st.partner() != "", "Find a partner" + "".join(NPCS.filter(func(c): return c.id == st.partner()).map(func(c): return " (%s)" % c.n))),
 		tick.call(seen_all(), "Visit every district for a metro pass (%d/%d)" % [seen.size(), Districts.LIST.size()] + (". Left: " + ", ".join(left) if left.size() in [1, 2, 3] else "")),
+		tick.call(st.s.get("biz", {}).size() == Business.LIST.size(), "Own the business of every district (%d/%d)" % [st.s.get("biz", {}).size(), Business.LIST.size()] + (", %s¢ a day" % Business.money(st.income()) if st.income() else "")),
 		tick.call(st.s.loft, "Buy the Skyline Loft (25,000¢)"), " · ".join(bonds), " · ".join(away), ", ".join(implants) if implants.size() else "None yet"]
-	return {"title": "%s's life" % st.s.name, "stats": ["mood", "tech", "body", "charm"], "text": text, "acts": []}
+	return {"title": "%s's life" % st.s.name, "stats": ["mood", "tech", "body", "charm"], "text": text, "acts": [
+		_a("Businesses", "One to own in every district: where, how much, and what it pays", func(): main.ui.open_sheet(holdings))]}

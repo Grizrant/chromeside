@@ -104,11 +104,32 @@ func _run() -> void:
 				main.set_process(true)
 				break
 			continue
-		if n in ["map", "metro"]: # the menus
+		if n.begins_with("front-"): # front-radio, front-radio-day: a business to own, from across the street
+			var key: String = n.get_slice("-", 1)
+			var d: Dictionary = main.city.doors[main.Business.LIST[key].door]
+			main.st.s.min = (13 if n.ends_with("-day") else 22) * 60.0
+			at(d.pos.x + d.out.x * 2.0, d.pos.z + d.out.z * 2.0, atan2(d.out.x, d.out.z), 0.1, 9)
+			await wait(6)
+			main.set_process(false)
+			var from: Array = {"radio": [9.5, 0.0], "water": [8.0, 1.0], "dream": [13.0, 3.5], "hive": [9.0, -1.0]}.get(key, [13.0, -3.5]) # clear of trees and stalls
+			main.cam.position = d.pos + d.out * from[0] + d.out.cross(Vector3.UP) * from[1] + Vector3(0, 3.4, 0)
+			main.cam.look_at(d.pos + Vector3(0, 5.6, 0))
+			await wait(8)
+			await shot(n)
+			main.set_process(true)
+			continue
+		if n in ["map", "metro", "goals", "books"]: # the menus
 			at(-131, 10.4, 0.0, 0.2, 10)
 			await wait(3)
 			if n == "map":
 				main.ui.open_map()
+			elif n == "goals":
+				main.ui.open_sheet(main.venues.goals)
+			elif n == "books": # as it looks with two of them bought
+				main.st.s.cr = 9000
+				main.st.buy("water")
+				main.st.buy("lobster")
+				main.ui.open_sheet(main.venues.holdings)
 			else:
 				main.ui.open_sheet(main.venues.metro.bind("R"))
 			await wait(4)

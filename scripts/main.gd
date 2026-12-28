@@ -15,6 +15,7 @@ const Scenes = preload("res://scripts/scenes.gd")
 const Interior = preload("res://scripts/interior.gd")
 const Games = preload("res://scripts/minigames.gd")
 const Dance = preload("res://scripts/dance.gd")
+const Business = preload("res://scripts/business.gd")
 
 const FOV := 58.0
 var city: City
@@ -63,6 +64,7 @@ var _turning := 0.0 # radians a second, up to TURN
 var _follow := 1.0
 
 func _ready() -> void:
+	get_tree().auto_accept_quit = false # see quit_game
 	_limit_frames(true)
 	print("Display: %s, v-sync mode %d, frame cap %d" % [DisplayServer.get_name(), DisplayServer.window_get_vsync_mode(), Engine.max_fps])
 	randomize()
@@ -174,6 +176,7 @@ func wear(what: String) -> void:
 func _begin() -> void:
 	district = ""
 	leave_room()
+	_show_city(true)
 	_spawn()
 	playing = true
 	yaw = 0.0
@@ -218,9 +221,20 @@ func to_title() -> void:
 	ui.close_sheet()
 	ui.show_title(State.load_save())
 
+var _quitting := false
+
 func quit_game() -> void:
+	if _quitting:
+		return
+	_quitting = true
 	print("Quitting")
 	save()
+	# sounds that still play at the very end are left over in memory: stop them, and let the mixer notice
+	for kind in ["AudioStreamPlayer", "AudioStreamPlayer3D"]:
+		for p in find_children("*", kind, true, false):
+			p.stop()
+	set_process(false)
+	await get_tree().create_timer(0.1).timeout
 	get_tree().quit()
 
 func save() -> void:
@@ -251,7 +265,7 @@ func enter_room(id: String) -> void:
 		var d: Dictionary = city.doors[id]
 		_street = d.pos
 		room.flock = st.flock() if st.leads() else 0
-		room.build(d.room, d.color, d.seed, city.font, city, night, false)
+		room.build(d.room, d.color, d.seed, city.font, city, night, st.owns(d.room))
 	room_id = id
 	room.make_env(weather.env)
 	cam.environment = room.env
@@ -303,6 +317,9 @@ func leave_room() -> void:
 	room_id = ""
 
 func _show_city(on: bool) -> void:
+	for k in city.notices if on else {}:
+		for i in 2:
+			city.notices[k][i].visible = st.owns(k) == (i == 1)
 	city.visible = on
 	traffic.visible = on
 	for c in contacts:
@@ -445,7 +462,7 @@ func _limit_frames(focused: bool) -> void:
 func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_WM_CLOSE_REQUEST:
-			save()
+			quit_game()
 		NOTIFICATION_APPLICATION_FOCUS_IN:
 			_limit_frames(true)
 			print("Window focused, frame cap %d" % Engine.max_fps)
@@ -869,6 +886,8 @@ func _update_player(dt: float) -> void:
 				best = d
 				near = {"door": id}
 				label = "Enter " + city.doors[id].sign
+				if Business.LIST.has(city.doors[id].room):
+					label += "  ·  yours" if st.owns(city.doors[id].room) else "  ·  for sale"
 		for v in city.vendors:
 			var d: float = v.pos.distance_to(player.position)
 			if d < best:

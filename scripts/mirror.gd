@@ -18,7 +18,6 @@ func _init() -> void:
 	anchor_bottom = 1.0
 	_view.own_world_3d = true
 	_view.transparent_bg = true
-	_view.msaa_3d = Viewport.MSAA_4X
 	add_child(_view)
 	var around := WorldEnvironment.new()
 	var e := Environment.new()
@@ -54,6 +53,7 @@ func _process(dt: float) -> void:
 			_who.free()
 			_who = null
 		return
+	_view.msaa_3d = get_viewport().msaa_3d # as the city: another setting makes the graphics card prepare everything twice
 	if _want and Person.fetched(State.model(_want)):
 		if not _who:
 			_who = Person.new()

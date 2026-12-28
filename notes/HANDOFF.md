@@ -93,6 +93,10 @@ The screenshot path `/tmp/shots` is set at the top of `tests/tour.gd`; change it
 
     godot --headless --path . res://tests/work.tscn           # minigames off, a parcel to every address, The Last Order
 
+`scripts/business.gd` lists the businesses a player can own: door, name, price, income. The doors are ordinary ones of the city whose room and sign
+are swapped in `_way_in`, so every other door stays where it was. `scripts/fronts.gd` hangs the large emblem over each, last of all and without the
+city's random numbers; its rooms are at the end of `interior.gd`; the rules are in `state.gd` (`buy`, `_pay_out`) and `venues.gd` (`_business`).
+Tests: `_businesses` in `tests/work.gd`, `tests/scenes.tscn -- part=own`. Pictures: `tests/views.tscn -- front-tea,front-tea-day,in-tea`.
 `scripts/vending.gd` places the vending machines after everything else, without the city's random numbers. `_fits` keeps them off the road
 and away from doors, contacts and other things to do; `city.vendors` lists them.
 
@@ -125,3 +129,7 @@ The player is put together from three files in `assets/characters/player/`: `fem
 5. Ask the owner what they want next. Ideas offered so far: apartment decorating, story quests.
    Done in build 7: 12 building shapes (`SHAPES` in `city.gd`) and an interior behind every door.
 6. Linux export preset added 2026-12-25 (`godot --headless --path . --export-release Linux build/NeonLease.x86_64`). Windows preset added 2026-12-28 (`--export-release Windows build/Chromeside.exe`, 64-bit; raise `file_version` in `export_presets.cfg` with each build).
+
+## Packages
+- `notes/package/README-Linux.txt` and `README-Windows.txt` (CRLF) are the README.txt files that ship with the game. Change them when the controls change.
+- Memory, measured 2026-12-28 with software drawing: the game's own data is about 170 MB; textures and meshes make up the rest. Entering the first room adds about 490 MB of textures that stay (the same in builds 19 and 20), trying on all 20 hairstyles about 140 MB. A viewport with another `msaa_3d` than the main one costs extra pipelines and memory at the start.
