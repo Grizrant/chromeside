@@ -32,7 +32,7 @@ Not used: hardware ray tracing and path tracing, Nanite/Lumen-style systems, DLS
 | Day/night, weather, Niagara VFX | Lightning and thunder, steam, ash in dry smog |
 | Acceleration curves, camera collision, interaction highlight | Eased start and stop; camera stays out of bridges and stall roofs; the ring you stand at grows |
 | Camera shake, rumble with an off switch | Settings: "Shake, rumble and lightning" |
-| Surface footsteps, spatial audio, occlusion, reverb zones, adaptive music | Stone, road, wet; echo in lanes; club beat muffled behind walls |
+| Surface footsteps, spatial audio, occlusion, reverb zones, adaptive music | Stone, road, wet, at 60% of their first loudness since build 35 (`STEP_DB`); echo in lanes; club beat muffled behind walls |
 | Atomic, versioned saves | Written beside the save, then swapped in; previous copy kept as `.bak` |
 
 Left out: Nanite, virtual shadow maps, contact shadows (not in Godot), level streaming and object pooling (one small map),

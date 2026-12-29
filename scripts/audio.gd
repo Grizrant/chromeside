@@ -2,6 +2,8 @@ extends Node
 ## All sound is synthesised at start-up: rain, traffic hum, interface blips, footsteps and music.
 
 const RATE := 22050
+## How loud footsteps are, for every surface, walking or running: 60% of the -17 dB they had up to build 34.
+const STEP_DB := -21.44
 
 var hum: AudioStreamWAV
 var _rain: AudioStreamPlayer
@@ -239,7 +241,7 @@ func _gen_tap(what: String) -> PackedFloat32Array:
 
 ## surface is "stone", "road" or "wet".
 func step(surface := "stone") -> void:
-	_play(_steps[surface], -17.0, randf_range(0.85, 1.15))
+	_play(_steps[surface], STEP_DB, randf_range(0.85, 1.15))
 
 func thunder(delay: float) -> void:
 	await get_tree().create_timer(delay).timeout

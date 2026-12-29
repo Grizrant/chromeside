@@ -61,5 +61,16 @@ func _run() -> void:
 				for f in 20:
 					p.animate(dt, 0.0)
 		p.free()
+	# footsteps are 60% as loud as they were, on every surface, and nothing else changed with them
+	var sound = load("res://scripts/audio.gd").new()
+	root.add_child(sound)
+	sound.build()
+	for surface in ["stone", "road", "wet"]:
+		var voice: AudioStreamPlayer = sound._voices[sound._next]
+		sound.step(surface)
+		check(voice.stream == sound._steps[surface] and absf(db_to_linear(voice.volume_db + 17.0) - 0.6) < 0.002, "footsteps on %s are not at 60%%" % surface)
+	var tap: AudioStreamPlayer = sound._voices[sound._next]
+	sound.tap("tap")
+	check(tap.volume_db == -13.0, "another sound changed as well")
 	print("STEPS OK" if ok else "STEPS FAILED")
 	quit()
