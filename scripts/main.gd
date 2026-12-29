@@ -266,7 +266,7 @@ func continue_life() -> void:
 		if moved: # a parcel was timed for the old addresses
 			d.job = {}
 			d.city = State.CITY
-		if Rescue.failed_before():
+		if Rescue.failed_before() or ui.graphics_picked: # picked on the title screen just now
 			d.quality = weather.quality
 		weather.apply_quality(int(d.get("quality", 2)))
 		city.kit.set_reach(weather.quality)
@@ -819,6 +819,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		if e.keycode == KEY_F11:
 			toggle_fullscreen()
 		elif not playing:
+			if e.keycode == KEY_ESCAPE:
+				ui.make_life(false)
 			return
 		elif e.keycode == KEY_ESCAPE:
 			if ui.sheet_open():
@@ -1119,7 +1121,7 @@ func _update_player(dt: float) -> void:
 	city.near_ring = near.get("place", "")
 	ui.prompt.visible = not near.is_empty() and not menu
 	if ui.prompt.visible:
-		ui.prompt.text = "E  ·  " + label
+		ui.offer(label)
 	beacon.visible = not s.job.is_empty() and room == null
 	if beacon.visible:
 		beacon.position = City.door(s.job.to) + Vector3(0, 30, 0)

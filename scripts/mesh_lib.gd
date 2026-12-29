@@ -193,8 +193,174 @@ static func cylinder(top: float, bottom: float, h: float, seg := 24) -> Cylinder
 		m.bottom_radius = bottom
 		m.height = h
 		m.radial_segments = seg
-		m.rings = 1
+		m.rings = 0 # nothing bends them, so no triangles in between
 		_cache[key] = m
+	return _cache[key]
+
+static func _made(v: PackedVector3Array, n: PackedVector3Array, uv: PackedVector2Array, ix: PackedInt32Array) -> ArrayMesh:
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = v
+	a[Mesh.ARRAY_NORMAL] = n
+	a[Mesh.ARRAY_TEX_UV] = uv
+	a[Mesh.ARRAY_INDEX] = ix
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	mesh.set_meta("arrays", a)
+	return mesh
+
+## Two triangles between four corners given row by row, facing `out`.
+static func _quad(ix: PackedInt32Array, v: PackedVector3Array, a: int, b: int, c: int, d: int, out: Vector3) -> void:
+	for t in [[a, b, c], [c, b, d]]:
+		if (v[t[1]] - v[t[0]]).cross(v[t[2]] - v[t[0]]).dot(out) > 0.0:
+			ix.append_array([t[0], t[2], t[1]])
+		else:
+			ix.append_array(t)
+
+## Something turned on a lathe: `side` holds (radius, height) from the foot to the top. A `span` of PI gives the half towards +z.
+static func turned(side: Array, seg := 14, span := TAU) -> ArrayMesh:
+	var key := "l%s|%d|%.1f" % [side, seg, span]
+	if _cache.has(key):
+		return _cache[key]
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var ix := PackedInt32Array()
+	for k in side.size():
+		var t: Vector2 = (side[mini(k + 1, side.size() - 1)] - side[maxi(k - 1, 0)]).normalized()
+		for i in seg + 1:
+			var a := span * i / seg
+			var out := Vector3(cos(a), 0, sin(a))
+			v.append(out * side[k].x + Vector3(0, side[k].y, 0))
+			n.append((out * t.y + Vector3(0, -t.x, 0)).normalized())
+			uv.append(Vector2(float(i) / seg, side[k].y))
+			if k and i:
+				var e := v.size() - 1
+				_quad(ix, v, e - seg - 2, e - seg - 1, e - 1, e, n[e] + n[e - seg - 1])
+	_cache[key] = _made(v, n, uv, ix)
+	return _cache[key]
+
+## One flat leaf, pointed at both ends.
+static func leaf(w: float, h: float) -> ArrayMesh:
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var uv := PackedVector2Array()
+	for p in [Vector2(0, -0.5), Vector2(-0.42, -0.14), Vector2(0.42, -0.14), Vector2(-0.36, 0.18), Vector2(0.36, 0.18), Vector2(0, 0.5)]:
+		v.append(Vector3(p.x * w, p.y * h, 0))
+		n.append(Vector3.BACK)
+		uv.append(p + Vector2(0.5, 0.5))
+	return _made(v, n, uv, PackedInt32Array([0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5]))
+
+## A strip with the cross-section `cut`, given as (inwards, up), swept along a line. `out` points away from the inside at every point of it.
+## UV.x is metres along the line.
+static func swept(line: PackedVector2Array, out: PackedVector2Array, cut: Array) -> ArrayMesh:
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var ix := PackedInt32Array()
+	var u := 0.0
+	var m := cut.size()
+	for i in line.size():
+		if i:
+			u += line[i].distance_to(line[i - 1])
+		for k in m:
+			var t: Vector2 = (cut[mini(k + 1, m - 1)] - cut[maxi(k - 1, 0)]).normalized()
+			var p: Vector2 = line[i] - out[i] * cut[k].x
+			v.append(Vector3(p.x, cut[k].y, p.y))
+			n.append(Vector3(out[i].x * t.y, t.x, out[i].y * t.y).normalized())
+			uv.append(Vector2(u, k))
+			if i and k:
+				var e := v.size() - 1
+				_quad(ix, v, e - m - 1, e - m, e - 1, e, n[e] + n[e - m - 1])
+	return _made(v, n, uv, ix)
+
+const NOSE := [Vector2(0, 0), Vector2(0, 0.1), Vector2(0.012, 0.145), Vector2(0.045, 0.182), Vector2(0.095, 0.2), Vector2(0.16, 0.206), Vector2(0.34, 0.206)]
+
+## The kerb round a block of 31.4 m, with a rounded nose. `closed`: sides that have no street, as in ground.gdshader.
+static func kerb(closed: Vector4) -> ArrayMesh:
+	var key := "kerb%s" % closed
+	if _cache.has(key):
+		return _cache[key]
+	var line := PackedVector2Array()
+	var out := PackedVector2Array()
+	var pieces: Array = []
+	for q in 5: # the first corner comes twice, to close the ring
+		for i in 13:
+			var a := (q + i / 12.0) * PI * 0.5
+			var o := Vector2(cos(a), sin(a))
+			var c: Vector2 = Vector2(1 if q % 4 in [0, 3] else -1, 1 if q % 4 < 2 else -1) * 11.5
+			var p: Vector2 = c + o * 4.2
+			var gone: bool = p.x > 11.6 and closed.x > 0.5 or p.y > 11.6 and closed.y > 0.5 or p.x < -11.6 and closed.z > 0.5 or p.y < -11.6 and closed.w > 0.5
+			if gone:
+				if line.size() > 1:
+					pieces.append(swept(line, out, NOSE))
+				line.clear()
+				out.clear()
+			else:
+				line.append(p)
+				out.append(o)
+			if q == 4:
+				break
+	if line.size() > 1:
+		pieces.append(swept(line, out, NOSE))
+	var st := SurfaceTool.new()
+	for m in pieces:
+		st.append_from(m, 0, Transform3D())
+	_cache[key] = st.commit()
+	return _cache[key]
+
+## A straight piece of the same kerb, facing +z.
+static func kerb_strip(long: float) -> ArrayMesh:
+	return swept(PackedVector2Array([Vector2(-long * 0.5, 0), Vector2(long * 0.5, 0)]), PackedVector2Array([Vector2.DOWN, Vector2.DOWN]), NOSE)
+
+## A strip of awning, `w` wide and one metre deep: bulging cloth and a scalloped edge that hangs down at the front (+z).
+static func scallop(w: float) -> ArrayMesh:
+	var key := "scallop%.2f" % w
+	if _cache.has(key):
+		return _cache[key]
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var ix := PackedInt32Array()
+	var cols := 6
+	for face in [1.0, -1.0]: # the top, and the same seen from below
+		var first := v.size()
+		for k in 9:
+			for i in cols + 1:
+				var x := float(i) / cols
+				var p := Vector3((x - 0.5) * w, 0, 0)
+				var out := Vector3.BACK
+				if k < 7:
+					var t := k / 6.0
+					p.z = sin(t * PI * 0.5) * 0.94 + t * 0.06
+					p.y = -0.4 * (1.0 - cos(t * PI * 0.42))
+					out = Vector3(0, 1.0, 0.25 + t * 1.1)
+				else:
+					p.z = 1.005
+					p.y = -0.4 * (1.0 - cos(PI * 0.42)) - 0.1 * (k - 6) - (0.1 * sqrt(maxf(0.0, 1.0 - pow(2.0 * x - 1.0, 2))) if k == 8 else 0.0)
+				v.append(p - out.normalized() * (0.0 if face > 0 else 0.015))
+				n.append(out.normalized() * face)
+				uv.append(Vector2(x, k))
+				if k and i:
+					var e := v.size() - 1
+					_quad(ix, v, e - cols - 2, e - cols - 1, e - 1, e, n[e] + n[e - cols - 1])
+	_cache[key] = _made(v, n, uv, ix)
+	return _cache[key]
+
+## A plate with round corners that stands upright and faces +z.
+static func plate(w: float, h: float, d: float, r := 0.15, bevel := 0.03) -> ArrayMesh:
+	var key := "plate%.2f|%.2f|%.2f|%.2f" % [w, h, d, r]
+	if not _cache.has(key):
+		var flat := prism(outline(w, h, r, 5), d, true, minf(bevel, d * 0.4))
+		var a: Array = flat.get_meta("arrays").duplicate()
+		var turn := Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, 0, 0))
+		a[Mesh.ARRAY_VERTEX] = turn * (a[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+		a[Mesh.ARRAY_NORMAL] = turn * (a[Mesh.ARRAY_NORMAL] as PackedVector3Array)
+		a[Mesh.ARRAY_TANGENT] = null
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		mesh.set_meta("arrays", a)
+		_cache[key] = mesh
 	return _cache[key]
 
 static func torus(inner: float, outer: float) -> TorusMesh:

@@ -45,6 +45,11 @@ func show_life(choice: Dictionary) -> void:
 	_want = State.dressed({"look": choice.look, "jk": choice.jk, "hair": choice.hair, "hc": choice.hc}, "fit:" + choice.fit)
 	Person.fetch(State.model(_want))
 
+## Somebody from a save, in what they wear there.
+func show_saved(save_: Dictionary) -> void:
+	_want = save_.duplicate()
+	Person.fetch(State.model(_want))
+
 func _process(dt: float) -> void:
 	var on := is_visible_in_tree()
 	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED

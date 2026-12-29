@@ -35,7 +35,7 @@ func _run() -> void:
 	get_tree().quit()
 
 func press_entry(starts: String) -> void:
-	for b in main.ui.sheet_box.get_children():
+	for b in main.ui.sheet.find_children("*", "Button", true, false):
 		if b is Button and b.text.begins_with(starts):
 			check(not b.disabled, "%s cannot be chosen: %s" % [starts, b.text])
 			b.pressed.emit()
@@ -54,7 +54,7 @@ func _instructions() -> void:
 		var at: float = main.st.s.min
 		main.start_game(id)
 		await wait(40)
-		var words := "\n".join(main.ui.sheet_box.get_children().map(func(c): return c.text))
+		var words := "\n".join(main.ui.sheet_box.get_children().filter(func(c): return c is Label).map(func(c): return c.text))
 		check(main.ui.game == null and main.ui.sheet_open(), id + " does not wait")
 		check(JSON.stringify(main.st.s) == before, id + " costs something before it starts")
 		var g = main.ui.waiting.game
@@ -92,13 +92,13 @@ func _switch() -> void:
 		var day: float = main.st.s.day * 1440 + main.st.s.min
 		main.start_game(id)
 		var got: int = int(main.st.s.cr) - 1000
-		print("  %s without playing: %+d¢, \"%s\"" % [id, got, main.ui.sheet_box.get_child(1).text])
+		print("  %s without playing: %+d¢, \"%s\"" % [id, got, main.ui.said.text])
 		check(main.ui.game == null and main.ui.sheet_open(), id + " is still played")
 		check(got == -15 if id == "lift" else got > 0, id + " does not pay")
 		check(main.st.s.day * 1440 + main.st.s.min > day, id + " takes no time")
 		press_entry("Back")
 		await wait(1)
-		check(main.ui.sheet_open() and main.ui.sheet_box.get_child_count() > 3, id + " does not lead back to its menu")
+		check(main.ui.sheet_open() and main.ui.sheet_box.get_child_count() > 1, id + " does not lead back to its menu")
 		for b in main.ui.sheet_box.get_children():
 			check(not (b is Button and "minigame" in b.text.to_lower() and not "No minigame" in b.text), "the menu still promises a minigame: %s" % (b.text if b is Button else ""))
 	for id in ["cards:50", "liar:50", "cups:50", "rats:50"]:
@@ -110,7 +110,7 @@ func _switch() -> void:
 		check(int(main.st.s.cr) - 1000 == main.st.ahead_today(), id + " is not in the book")
 		press_entry("Back")
 		await wait(1)
-		check(main.ui.sheet_open() and main.ui.sheet_box.get_child_count() > 3, id + " does not lead back to its menu")
+		check(main.ui.sheet_open() and main.ui.sheet_box.get_child_count() > 1, id + " does not lead back to its menu")
 	# the pay a menu names is the pay that comes
 	fresh()
 	var said: int = main.venues.auto_hack(main.venues.hack_pay(95))

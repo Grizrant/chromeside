@@ -44,10 +44,12 @@ The browser version (`../web/`) was ported to Godot with all venues, contacts, r
 | `scripts/logbook.gd` | The log of a session (`logs/chromeside-<date>_<time>.log` beside the save): system, places, menus, frame rate, memory, errors, freezes and how it ended. `main.book.note("…")` adds a line; never write the name of the character or a full path into it. The build number is `config/version` in `project.godot`: raise it with every build. Test: `tests/logbook.tscn` |
 | `scripts/venues.gd` | Menu contents and their effects, contacts, goals |
 | `scripts/minigames.gd` | Nine games as inner classes of one `Game` base. `brief()` holds the instructions and must cost nothing, `setup()` begins the game (see `show_game` and `begin_game` in `ui.gd`), `auto()` is the result when minigames are switched off |
-| `scripts/ui.gd` | HUD, minimap, sheets, title and settings |
+| `scripts/ui.gd` | HUD, sheets, title and settings, and the shared look (`_make_theme`, `_dress`, `_primary` for the main button of a screen) |
+| `scripts/widgets.gd` | The parts these are made of: colours, drawn icons, key caps, menu entries, switches, lists. Nothing depends on signs a font may lack |
+| `scripts/city_map.gd` | The small map, the city map and its legend. Names look for a free spot |
 | `scripts/city.gd` | Procedural city, decides what goes where; `PLACES` holds venue positions. One random generator throws the whole city, so a change in the middle would move every later door: new things are built last, with a seed of their own (`DICE` here and `TAKEN` in `districts.gd` skip what used to be built); `solids` is the collision list |
 | `scripts/districts.gd` | The seven districts around the core. `MAP` places them, `LIST` holds the look of each (colours, shapes, rooms, signs, air, metro and activity spots), and one function per landmark block builds it with the functions of `city.gd` |
-| `scripts/city_kit.gd` | The props. Collects parts and merges them per block, all weathered finishes in one material and all neon in another; `blockers` stop people but not the camera, `overhead` the reverse |
+| `scripts/city_kit.gd` | The props. Collects parts and merges them per block, all weathered finishes in one material and all neon in another; `blockers` stop people but not the camera, `overhead` the reverse New round shapes come from `mesh_lib.gd`: `turned` (lathe), `swept` (profile along a line), `plate`, `scallop`. Do not take random numbers from the city's generator for looks, or doors move. |
 | `shaders/facade.gdshaderinc` | Shared by `building` (walls, windows) and `shopfront` (street level); per-building data comes in as instance uniforms |
 | `scripts/revue.gd` | The stage show of the Velvet Circuit: `MARKS` and `STEPS` say who stands where and dances what in each of its parts, `update` keeps it on the beat of the music |
 | `scripts/interior.gd` | One room at a time, built on entry far outside the city (`SPOT`) and dropped on leaving; `PLANS` lists sizes and finishes, one function per kind furnishes it, `_station` marks a spot with a menu. A station with a `stage` (`_sleeper`, `_wardrobe`) is acted out alone; `_cabin` is a bed out of sight for rooms that rent them out |
@@ -95,6 +97,9 @@ The screenshot path `/tmp/shots` is set at the top of `tests/tour.gd`; change it
     godot --path . res://tests/views.tscn -- in-club,of-temple out=/tmp/shots   # in-<room kind or venue>, of-<building shape>
 
     godot --path . res://tests/districts.tscn                 # every district: metro, activity, parcel, crowd, map, saves
+
+    godot --headless --fixed-fps 30 --path . res://tests/menus.tscn        # title and menus with a real mouse, keyboard and gamepad, at four screen sizes
+    godot --path . --windowed --resolution 1600x900 res://tests/screens.tscn -- out=/tmp/ui back=/tmp/ui-back.png   # pictures of every screen; the first run only draws the city behind them
 
     godot --headless --path . res://tests/work.tscn           # minigames off, a parcel to every address, The Last Order
 

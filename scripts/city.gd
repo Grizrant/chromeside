@@ -99,6 +99,8 @@ var _normal: NoiseTexture2D
 var _soft: NoiseTexture2D
 var _wall_mat: ShaderMaterial
 var _front_mat: ShaderMaterial
+var _kerb_mat: ShaderMaterial
+var _ramp_mesh: Mesh
 var _beams: Array[MeshInstance3D] = []
 var _door_mesh := QuadMesh.new()
 var _beam_feet: Array[Vector3] = []
@@ -204,6 +206,7 @@ func build() -> void:
 	_front_mat = _facade_mat(FRONT)
 	_door_mesh.size = Vector2(3.7, 3.2)
 	kit = Kit.new(self, font, _grime, _rng)
+	kit.soft = true
 	_build_ground()
 	_rng.state = DICE
 	var used := {Vector2i(0, 0): true, PLACES.ripper.b: true}
@@ -264,13 +267,10 @@ func _build_ground() -> void:
 	plane.size = Vector2(1100, 736)
 	M.add(self, plane, _ground_mat(Color("201f24"), 0, 1), Vector3(0, 0, -182)) # ends at the quay
 	var walk := _ground_mat(Color("3b383f"), 1, 0)
-	var block := M.prism(M.outline(31, 31, 4), 0.2, true, 0.06)
-	var kerb := M.prism(M.outline(31.4, 31.4, 4.2), 0.17, true, 0.05)
 	for i in range(-2, 3):
 		for j in range(-2, 3):
 			var at := Vector3(i * 40, 0, j * 40)
-			M.add(self, block, walk, at)
-			kit.put(kerb, kit.concrete, Transform3D(Basis(), at), Kit.STRUCTURE)
+			pave(i, j, walk)
 			# what is left of the kerb lights: some stretches work, most do not
 			var tube := kit.glow([Color("ff8a2a"), Color("2fb7b0"), Color("d0336a")][absi(i + j * 2) % 3], 1.5)
 			for side in 4:
@@ -278,6 +278,28 @@ func _build_ground() -> void:
 				for k in 6:
 					if _rng.randf() < 0.2:
 						kit.box(Vector3(3.4, 0.045, 0.05), tube, f.translated_local(Vector3((k - 2.5) * 3.75, 0.1, 15.72)), Kit.GLOW)
+
+## The pavement of one block: slabs, a kerb with a rounded nose, and ramps where people cross.
+func pave(i: int, j: int, mat: Material) -> void:
+	var at := Vector3(i * 40, 0, j * 40)
+	var closed := Districts.closed(i, j)
+	M.add(self, M.prism(M.outline(31, 31, 4), 0.2, true, 0.06), mat, at).set_instance_shader_parameter("closed", closed)
+	if _kerb_mat == null:
+		_kerb_mat = _ground_mat(Color("5c5960"), 2, 0)
+	M.add(self, M.kerb(closed), _kerb_mat, at)
+	for side in 4: # east, south, west, north
+		if closed[side] > 0.5:
+			continue
+		var f := Transform3D(Basis(Vector3.UP, PI / 2 - side * PI / 2), at)
+		for s in [-1.0, 1.0]:
+			kit.put(_ramp(), kit.steel, f.translated_local(Vector3(s * 11.1, 0, 15.66)))
+
+## A small steel ramp up the kerb.
+func _ramp() -> Mesh:
+	if _ramp_mesh == null:
+		_ramp_mesh = M.swept(PackedVector2Array([Vector2(-1.0, 0), Vector2(1.0, 0)]), PackedVector2Array([Vector2.DOWN, Vector2.DOWN]),
+			[Vector2(-0.52, 0.0), Vector2(-0.5, 0.022), Vector2(-0.4, 0.06), Vector2(-0.2, 0.14), Vector2(-0.05, 0.196), Vector2(0.05, 0.215), Vector2(0.2, 0.218), Vector2(0.24, 0.2)])
+	return _ramp_mesh
 
 func _ring_strip(w: float, d: float, r: float, h: float, pos: Vector3, mat: Dictionary) -> void:
 	kit.put(M.prism(M.outline(w, d, r, 4), h, true, 0.0, true), mat, Transform3D(Basis(), pos), Kit.GLOW)
@@ -645,17 +667,19 @@ func _way_in(t: Dictionary, lx: float, c: Color) -> void:
 	if t.has("room"): # a door that always leads to the same place; the others are dealt as if it were not there
 		room = t.room
 		name_ = Business.LIST[room].n if Business.LIST.has(room) else ROOM_SIGNS[room][0]
-	kit.box(Vector3(2.7, 3.7, 0.34), kit.dark, f.translated_local(Vector3(0, 2.05, 0.1)), Kit.STRUCTURE)
+	kit.put(M.plate(2.7, 3.72, 0.34, 0.16, 0.05), kit.dark, f.translated_local(Vector3(0, 2.05, -0.07)), Kit.STRUCTURE)
 	kit.box(Vector3(2.0, 3.2, 0.1), kit.glass, f.translated_local(Vector3(0, 1.85, 0.26)), Kit.STRUCTURE)
 	kit.box(Vector3(0.05, 3.2, 0.06), kit.steel, f.translated_local(Vector3(0, 1.85, 0.32)))
 	for s in [-1.0, 1.0]:
-		kit.box(Vector3(0.07, 1.0, 0.07), kit.steel, f.translated_local(Vector3(s * 0.2, 1.7, 0.36)))
-		kit.box(Vector3(0.06, 3.3, 0.06), kit.glow(c, 2.0), f.translated_local(Vector3(s * 1.1, 1.9, 0.3)), Kit.GLOW)
+		kit.bar(f * Vector3(s * 0.2, 1.2, 0.4), f * Vector3(s * 0.2, 2.2, 0.4), 0.035, kit.steel, Kit.DETAIL, 10)
+		for yy in [1.3, 2.1]:
+			kit.bar(f * Vector3(s * 0.2, yy, 0.3), f * Vector3(s * 0.2, yy, 0.4), 0.025, kit.steel)
+		kit.bar(f * Vector3(s * 1.1, 0.27, 0.3), f * Vector3(s * 1.1, 3.53, 0.3), 0.036, kit.glow(c, 2.0), Kit.GLOW, 10)
 	kit.box(Vector3(2.2, 0.35, 0.02), kit.glow(Color("ffc48a"), 1.0), f.translated_local(Vector3(0, 3.2, 0.32)), Kit.GLOW)
 	var wide := maxf(2.7, name_.length() * 0.42 + 0.5)
-	kit.box(Vector3(wide, 0.85, 0.24), kit.dark, f.translated_local(Vector3(0, 4.55, 0.42)), Kit.STRUCTURE)
+	kit.put(M.plate(wide, 0.85, 0.24, 0.2), kit.dark, f.translated_local(Vector3(0, 4.55, 0.3)), Kit.STRUCTURE)
 	kit.text(name_, 0.56, kit.glow(c, 2.2), f.translated_local(Vector3(0, 4.53, 0.57)))
-	kit.box(Vector3(2.4, 0.04, 1.2), kit.dark, f.translated_local(Vector3(0, 0.215, 0.9)), Kit.LITTER)
+	kit.put(M.rounded_box(2.4, 0.04, 1.2, 0.12, 0.015), kit.dark, f.translated_local(Vector3(0, 0.198, 0.9)), Kit.LITTER)
 	for s in [-1.0, 1.0]:
 		kit.box(Vector3(2.4, 0.02, 0.06), kit.glow(c, 1.3), f.translated_local(Vector3(0, 0.24, 0.9 + s * 0.6)), Kit.GLOW)
 	doors[t.id] = {"pos": f * Vector3(0, 0, 1.15), "out": f.basis.z, "room": room, "shape": t.shape, "sign": name_, "color": c, "seed": _rng.randi_range(1, 99999)}
@@ -745,6 +769,7 @@ func _dress(t: Dictionary, side: int, c: Color) -> void:
 		kit.drainpipe(wall.translated_local(Vector3(-width * 0.5 + 0.45, 0, 0)), top * 0.8)
 
 	# street level: awnings, signs, posters, paint, bundles of cable
+	_columns(t, low, side, width, door_x)
 	var bays: int = t.plan[side].size()
 	for k in bays:
 		if t.get("door_side", -1) == side and t.door_bay == k:
@@ -773,6 +798,26 @@ func _dress(t: Dictionary, side: int, c: Color) -> void:
 			kit.thai_sign(wall.translated_local(Vector3(-sx * 0.6, 0, 0.1)), 5.0, neon[_rng.randi_range(0, 3)])
 		if _rng.randf() < 0.3:
 			kit.camera_(low.translated_local(Vector3(-sx, 0, 0)), 3.5)
+
+## Half-round columns between the bays, a rounded sill under every shop window and a moulding under the signs.
+func _columns(t: Dictionary, low: Transform3D, side: int, width: float, door_x: float) -> void:
+	var bays: int = t.plan[side].size()
+	var skin: Dictionary = kit.steel if t.kind == GLASS or tidy else kit.concrete
+	for k in bays + 1:
+		var x := (k - bays * 0.5) * 2.9
+		if absf(x) > width * 0.5 - 0.2:
+			continue
+		kit.put(_column(), skin, low.translated_local(Vector3(x, 0.2, 0.0)))
+	for k in bays if low.basis.z.dot(Vector3(t.o.x, 0, t.o.y)) > 0.0 else 0: # the alley does without
+		var x := (k + 0.5 - bays * 0.5) * 2.9
+		if absf(x - door_x) < 0.1:
+			continue
+		kit.bar(low * Vector3(x - 1.33, 3.24, 0.02), low * Vector3(x + 1.33, 3.24, 0.02), 0.055, skin, Kit.DETAIL, 8)
+		if t.plan[side][k] == 1:
+			kit.box(Vector3(2.6, 0.13, 0.17), skin, low.translated_local(Vector3(x, 0.68, 0.055)))
+
+func _column() -> Mesh:
+	return M.turned([Vector2(0.17, 0), Vector2(0.17, 0.3), Vector2(0.115, 0.42), Vector2(0.11, 2.62), Vector2(0.13, 2.68), Vector2(0.115, 2.76), Vector2(0.115, 2.86), Vector2(0.16, 2.98), Vector2(0.16, 3.06), Vector2(0.02, 3.1)], 7, PI)
 
 ## The lanes between the four buildings of a block.
 func _alley(cx: float, cz: float, towers: Array) -> void:
@@ -1072,15 +1117,14 @@ func _tree(x: float, z: float, c: Color) -> void:
 	M.add(self, M.cylinder(0.18, 0.34, 3.2, 12), bark, Vector3(x, 1.8, z))
 	M.add(self, M.cylinder(1.1, 0.9, 0.6), M.pbr(Color("2c2950"), 0.3, 0.6), Vector3(x, 0.5, z))
 	# thousands of small glowing leaves in one instanced draw
-	var leaf := QuadMesh.new()
-	leaf.size = Vector2(0.22, 0.22)
+	var leaf := M.leaf(0.17, 0.32)
 	var lm := StandardMaterial3D.new()
 	lm.albedo_color = c.darkened(0.45)
 	lm.emission_enabled = true
 	lm.emission = c
 	lm.emission_energy_multiplier = 0.28
 	lm.cull_mode = BaseMaterial3D.CULL_DISABLED
-	leaf.material = lm
+	leaf.surface_set_material(0, lm)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = leaf
@@ -1098,15 +1142,21 @@ func _tree(x: float, z: float, c: Color) -> void:
 
 ## A street lamp on the corner south-east of a crossing. Some no longer work.
 func _lamp(x: float, z: float, c: Color, shadow: bool, on := true) -> void:
-	var lx: float = x + 4.9
-	var lz: float = z + 4.9
-	kit.bar(Vector3(lx, 0, lz), Vector3(lx, 7.0, lz), 0.11, kit.rusty, Kit.STRUCTURE, 10)
-	kit.bar(Vector3(lx, 0, lz), Vector3(lx, 1.1, lz), 0.2, kit.steel, Kit.STRUCTURE, 8)
-	kit.bar(Vector3(lx, 6.6, lz), Vector3(lx - 1.7, 6.9, lz), 0.06, kit.rusty)
-	kit.bar(Vector3(lx, 5.5, lz), Vector3(lx - 0.9, 6.72, lz), 0.035, kit.rusty)
-	kit.box(Vector3(1.0, 0.16, 0.42), kit.steel, Kit.at(lx - 1.5, 6.86, lz))
-	kit.box(Vector3(0.8, 0.05, 0.32), kit.glow(c, 5 if on else 0.05), Kit.at(lx - 1.5, 6.76, lz), Kit.GLOW)
-	kit.box(Vector3(0.5, 0.75, 0.3), kit.green, Kit.at(lx, 2.6, lz + 0.22))
+	var lx: float = x + 5.9 # on the pavement, just inside the curve of the kerb
+	var lz: float = z + 5.9
+	kit.put(M.turned([Vector2(0.27, 0.2), Vector2(0.27, 0.3), Vector2(0.21, 0.38), Vector2(0.17, 0.5), Vector2(0.17, 1.0), Vector2(0.2, 1.06), Vector2(0.19, 1.12), Vector2(0.12, 1.2)], 16), kit.steel, Kit.at(lx, 0, lz), Kit.STRUCTURE)
+	kit.put(M.cylinder(0.075, 0.115, 5.2, 14), kit.rusty, Kit.at(lx, 3.7, lz), Kit.STRUCTURE)
+	var prev := Vector3(lx, 6.25, lz) # a swan neck
+	for k in range(1, 9):
+		var a := PI * 0.56 * k / 8.0
+		var p := Vector3(lx - 0.8 * (1.0 - cos(a)) - 0.04 * k, 6.25 + 0.72 * sin(a), lz)
+		kit.bar(prev, p, 0.066, kit.rusty, Kit.STRUCTURE, 10)
+		prev = p
+	kit.put(M.sphere(1.0), kit.steel, Kit.at(lx - 1.5, 6.86, lz) * Transform3D(Basis.from_scale(Vector3(0.6, 0.14, 0.25)), Vector3.ZERO))
+	kit.put(M.sphere(1.0), kit.glow(c, 5 if on else 0.05), Kit.at(lx - 1.55, 6.8, lz) * Transform3D(Basis.from_scale(Vector3(0.42, 0.11, 0.18)), Vector3.ZERO), Kit.GLOW)
+	kit.put(M.rounded_box(0.46, 0.75, 0.3, 0.09, 0.05), kit.green, Kit.at(lx, 2.25, lz + 0.22))
+	for yy in [2.38, 2.86]:
+		kit.put(M.cylinder(0.135, 0.135, 0.05, 14), kit.dark, Kit.at(lx, yy, lz))
 	kit.camera_(Kit.at(lx, 0, lz, PI * 0.75), 4.8)
 	solids.append(AABB(Vector3(lx - 0.2, 0, lz - 0.2), Vector3(0.4, 6, 0.4)))
 	if not on:
@@ -1146,10 +1196,10 @@ func _build_street_props() -> void:
 				var b := Kit.at(bi * 40 + k * 3.4, 0.2, bj * 40 + 15.0)
 				if _rng.randf() < 0.2:
 					b = b * Transform3D(Basis.from_euler(Vector3(_rng.randf_range(-0.4, 0.4), 0, _rng.randf_range(-0.4, 0.4))), Vector3.ZERO)
-				kit.put(M.cylinder(0.1, 0.12, 0.85, 10), kit.steel, b.translated_local(Vector3(0, 0.42, 0)))
-				kit.put(M.cylinder(0.115, 0.115, 0.1, 10), kit.yellow, b.translated_local(Vector3(0, 0.66, 0)))
+				kit.put(M.turned([Vector2(0.17, 0), Vector2(0.17, 0.05), Vector2(0.125, 0.1), Vector2(0.105, 0.2), Vector2(0.1, 0.72), Vector2(0.125, 0.76), Vector2(0.125, 0.8), Vector2(0.105, 0.87), Vector2(0.06, 0.92), Vector2(0.0, 0.94)]), kit.steel, b)
+				kit.put(M.cylinder(0.112, 0.112, 0.1, 14), kit.yellow, b.translated_local(Vector3(0, 0.58, 0)))
 				if _rng.randf() < 0.4:
-					kit.put(M.cylinder(0.105, 0.105, 0.06, 10), kit.glow(Color("ff8a2a"), 3), b.translated_local(Vector3(0, 0.78, 0)), Kit.GLOW)
+					kit.put(M.cylinder(0.129, 0.129, 0.035, 14), kit.glow(Color("ff8a2a"), 3), b.translated_local(Vector3(0, 0.78, 0)), Kit.GLOW)
 
 ## Cables, lanterns and advertising over the streets.
 func _build_overhead() -> void:

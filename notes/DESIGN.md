@@ -412,3 +412,22 @@ Owner, 2026-12-28, asked whether each district should have a terminal or the dis
   watcher sees only the light on the ground before it: 13 m, about 63 degrees, not through walls or behind its back. It stops with a "?" and needs 1.3 s to be sure; whoever steps out in time is left alone. Then "!"
   and a chase to where it last saw the player, faster than walking, slower than sprinting, over after 2 s without sight or 8 s in all; afterwards it is blind for 4 s. A bite or a lock ends it too, and nothing
   bites for 1.5 s after a lock. Cameras need 0.8 s and call the watchers within 45 m to that place. `part=stealth` of the wire test proves that every node can be reached at walking pace without anybody getting sure.
+
+## Streets without square edges (build 34)
+Layout, doors, addresses and the places of the vending machines are those of build 33; only shapes and surfaces changed.
+- **Kerbs and corners.** `M.kerb` sweeps a rounded nose round every block and leaves out sides whose street was built over (`Districts.closed`). `ground.gdshader` measures the distance to that kerb (`kerb()`), so gutter, painted line and the border of small setts all follow the corners. Crossings lie on the straight stretch before the corner, with studs on the pavement and a small steel ramp.
+- **Surfaces.** Slabs lie in running bond with worn corners, repairs in the asphalt are poured shapes, dashes and bars have round ends, and a stop line stands before each crossing.
+- **Furniture.** Lamps with a swan neck, turned bollards, barriers with the real profile, rounded bins, cabinets and stalls, striped cloth awnings (`Kit.cloth`), round planters, slatted benches, capsule cameras. The lamps stood about a metre out in the road and now stand on the pavement.
+- **Fronts.** Half columns between the bays, a moulding under the signs and a sill under each shop window on the street side, rounded door frames and sign plates.
+- **Cost.** `Kit.box` breaks the edges of boxes up to 11 m high in the city (`soft`), rooms keep plain ones. Merged parts share corners between triangles now: 17.7 million vertices became about 10 million, which more than pays for the round shapes.
+
+## Menus and display (build 34)
+- The title screen has two pages: Continue, New life, Quit and graphics; and the page where a new life is made. That page warns when it would
+  replace a saved life. The character on the right is the one from the save until a new one is being made.
+- Graphics picked on the title screen also count for the saved life.
+- A menu keeps its title and its way out in place while the rest scrolls. Prices stand on the right in amber, what is worn or chosen has a tick,
+  and an entry that cannot be chosen says why.
+- Lines of a menu text that begin with "✔ " or "○ " become a list with drawn signs; "(3/8)" in one becomes a small bar.
+- Up and Down choose in a menu, Enter or Space (A on a gamepad) takes it. Nothing is chosen until Up or Down is pressed, so that skipping a scene
+  never buys anything. Key caps show the gamepad's buttons while one is used.
+- Districts nobody has visited are dark on the city map.

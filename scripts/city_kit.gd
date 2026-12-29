@@ -12,6 +12,7 @@ const STEAM = preload("res://shaders/steam.gdshader")
 ## STRUCTURE is always drawn, DETAIL fades out at a distance, LITTER sooner. LITTER and GLOW cast no shadow.
 enum {STRUCTURE, DETAIL, LITTER, GLOW}
 const CELL := 40.0
+const SOFT_UP_TO := 11.0
 const REACH := {STRUCTURE: 0.0, DETAIL: 120.0, LITTER: 65.0, GLOW: 0.0}
 ## In the outer districts even walls and signs fade into the haze.
 const FAR := 290.0
@@ -55,14 +56,17 @@ var _glow_mat := ShaderMaterial.new()
 var _texts := {}
 var _steam: Array[Transform3D] = []
 var _unit := BoxMesh.new()
+## Out in the city every box gets its edges broken, like something cast or bent rather than cut out of card. Rooms keep the plain ones.
+var soft := false
+var _soft_boxes := {}
 var _blob := SphereMesh.new()
 
 func _init(parent: Node3D, f: Font, n: Texture2D, r: RandomNumberGenerator) -> void:
 	root = parent
 	_blob.radius = 1.0
 	_blob.height = 2.0
-	_blob.radial_segments = 10
-	_blob.rings = 5
+	_blob.radial_segments = 14
+	_blob.rings = 7
 	font = f
 	noise = n
 	rng = r
@@ -122,13 +126,19 @@ func put(mesh: Mesh, look, xf: Transform3D, group := DETAIL) -> void:
 			_tools[k] = SurfaceTool.new()
 		_tools[k].append_from(mesh, 0, xf)
 		return
+	if not _flat.has(mesh):
+		_flat[mesh] = _parts(mesh)
+	_put_parts(_flat[mesh], look, xf, group)
+
+## The same for something that is already [vertices, normals, indices].
+func _put_parts(src: Array, look: Dictionary, xf: Transform3D, group: int) -> void:
+	var size := CELL * 2.0 if group == GLOW else CELL
+	var cell := Vector2i(roundi(xf.origin.x / size), roundi(xf.origin.z / size))
 	var key := [look.mat, cell, group]
 	if not _merged.has(key):
-		_merged[key] = [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedVector2Array(), PackedVector2Array()]
-	if not _flat.has(mesh):
-		_flat[mesh] = _unindexed(mesh)
-	var src: Array = _flat[mesh]
+		_merged[key] = [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedVector2Array(), PackedVector2Array(), PackedInt32Array()]
 	var to: Array = _merged[key]
+	var first: int = to[0].size()
 	var n: int = src[0].size()
 	to[0].append_array(xf * src[0])
 	var nb := xf.basis.inverse().transposed()
@@ -142,20 +152,71 @@ func put(mesh: Mesh, look, xf: Transform3D, group := DETAIL) -> void:
 		u.resize(n)
 		u.fill(look.uv if i == 0 else look.uv2)
 		to[3 + i].append_array(u)
+	# corners are shared between triangles, which keeps rounded parts as light as the square ones were
+	var from: PackedInt32Array = src[2]
+	var ix: PackedInt32Array = to[5]
+	var k := ix.size()
+	ix.resize(k + from.size())
+	for v in from:
+		ix[k] = v + first
+		k += 1
+	to[5] = ix
 
-func _unindexed(mesh: Mesh) -> Array:
+func _parts(mesh: Mesh) -> Array:
 	# reading a finished mesh fetches it back from the graphics card, which adds up over a city: see mesh_lib.gd
 	var a: Array = mesh.get_meta("arrays") if mesh.has_meta("arrays") else mesh.surface_get_arrays(0)
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
-	if a[Mesh.ARRAY_INDEX] == null or a[Mesh.ARRAY_INDEX].is_empty():
-		return [v, n]
+	if a[Mesh.ARRAY_INDEX] != null and not a[Mesh.ARRAY_INDEX].is_empty():
+		return [v, n, a[Mesh.ARRAY_INDEX]]
+	# loose triangles: find the corners they have in common
 	var v2 := PackedVector3Array()
 	var n2 := PackedVector3Array()
-	for i in a[Mesh.ARRAY_INDEX]:
-		v2.append(v[i])
-		n2.append(n[i])
-	return [v2, n2]
+	var ix := PackedInt32Array()
+	var seen := {}
+	for i in v.size():
+		var key := [v[i].snappedf(0.0005), n[i].snappedf(0.01)]
+		if not seen.has(key):
+			seen[key] = v2.size()
+			v2.append(v[i])
+			n2.append(n[i])
+		ix.append(seen[key])
+	return [v2, n2, ix]
+
+## The corners of a box with broken edges: [vertices, normals, indices]. The normals stay those of the six sides,
+## so light rolls over the edge although it is only one narrow strip.
+static func soft_box(size: Vector3, c: float) -> Array:
+	var h := size * 0.5
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var ix := PackedInt32Array()
+	for k in 8:
+		var s := Vector3(1 if k & 1 else -1, 1 if k & 2 else -1, 1 if k & 4 else -1)
+		for axis in 3:
+			var p := h - Vector3(c, c, c)
+			p[axis] = h[axis]
+			var out := Vector3.ZERO
+			out[axis] = s[axis]
+			v.append(p * s)
+			n.append(out)
+	var tri := func(a: int, b: int, d: int) -> void:
+		var turned := (v[b] - v[a]).cross(v[d] - v[a]).dot(n[a] + n[b] + n[d]) > 0.0
+		ix.append_array([a, d, b] if turned else [a, b, d])
+	for axis in 3:
+		var u := 1 << ((axis + 1) % 3)
+		var w := 1 << ((axis + 2) % 3)
+		for side in [0, 1 << axis]:
+			tri.call(side * 3 + axis, (side | u) * 3 + axis, (side | w) * 3 + axis)
+			tri.call((side | u | w) * 3 + axis, (side | u) * 3 + axis, (side | w) * 3 + axis)
+		var o1 := (axis + 1) % 3 # the four edges that run along this axis
+		var o2 := (axis + 2) % 3
+		for corner in [0, u, w, u | w]:
+			var far: int = corner | (1 << axis)
+			tri.call(corner * 3 + o1, corner * 3 + o2, far * 3 + o1)
+			tri.call(far * 3 + o2, corner * 3 + o2, far * 3 + o1)
+	for k in 8:
+		tri.call(k * 3, k * 3 + 1, k * 3 + 2)
+	return [v, n, ix]
 
 ## A box given by its size, centred on `at`'s origin.
 ## Every box built while this is an array is noted here, for tests/rooms.gd.
@@ -164,10 +225,19 @@ static var noted = null
 func box(size: Vector3, mat, at: Transform3D, group := DETAIL) -> void:
 	if noted != null:
 		noted.append([at * AABB(size * -0.5, size), mat, absf(at.basis.y.y) > 0.999 and maxf(absf(at.basis.x.x), absf(at.basis.x.z)) > 0.999])
+	var thin := minf(size.x, minf(size.y, size.z))
+	if soft and thin >= 0.09 and at.origin.y < SOFT_UP_TO and group < LITTER and not mat is Material: # only where one gets to see the edges
+		var key := size.snappedf(0.01)
+		if not _soft_boxes.has(key):
+			_soft_boxes[key] = soft_box(size, clampf(thin * 0.24, 0.015, 0.11))
+		_put_parts(_soft_boxes[key], mat, at, group)
+		return
 	put(_unit, mat, at.scaled_local(size), group)
 
 ## A round bar from a to b.
-func bar(a: Vector3, b: Vector3, r: float, mat, group := DETAIL, seg := 6) -> void:
+func bar(a: Vector3, b: Vector3, r: float, mat, group := DETAIL, seg := 0) -> void:
+	if seg == 0:
+		seg = 6 if r < 0.045 else 9
 	var len_ := a.distance_to(b)
 	if len_ < 0.001:
 		return
@@ -209,12 +279,14 @@ func flush() -> void:
 		a[Mesh.ARRAY_COLOR] = _merged[key][2]
 		a[Mesh.ARRAY_TEX_UV] = _merged[key][3]
 		a[Mesh.ARRAY_TEX_UV2] = _merged[key][4]
+		a[Mesh.ARRAY_INDEX] = _merged[key][5]
 		var mesh := ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 		_place(mesh, key[0], key[2])
 	_tools.clear()
 	_merged.clear()
 	_flat.clear()
+	_soft_boxes.clear()
 	_texts.clear()
 	_flush_steam()
 
@@ -280,7 +352,8 @@ func chance(p: float) -> bool:
 func ac_unit(wall: Transform3D) -> void:
 	var m: Dictionary = steel if chance(0.6) else rusty
 	box(Vector3(1.0, 0.7, 0.5), m, wall.translated_local(Vector3(0, 0, 0.32)))
-	put(M.cylinder(0.27, 0.27, 0.04, 12), dark, wall * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(-0.15, 0, 0.58)))
+	put(M.cylinder(0.29, 0.29, 0.05, 14), steel, wall * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(-0.15, 0, 0.565)))
+	put(M.cylinder(0.25, 0.25, 0.04, 12), dark, wall * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(-0.15, 0, 0.575)))
 	for s in [-0.35, 0.35]:
 		box(Vector3(0.05, 0.05, 0.55), dark, wall.translated_local(Vector3(s, -0.38, 0.28)))
 
@@ -338,10 +411,18 @@ func drainpipe(wall: Transform3D, h: float) -> void:
 		y += 3.0
 
 func awning(wall: Transform3D, w: float) -> void:
-	var tilt := wall * Transform3D(Basis(Vector3.RIGHT, 0.42), Vector3(0, 3.05, 0.6))
-	box(Vector3(w, 0.05, 1.35), pick([tarp, green, rusty, plastic]), tilt)
+	cloth(wall * Transform3D(Basis.from_scale(Vector3(1, 1.25, 1.25)), Vector3(0, 3.3, 0.02)), w, pick([tarp, green, rusty, plastic]))
 	for s in [-0.48, 0.48]:
-		bar(wall * Vector3(s * w, 2.4, 0.05), wall * Vector3(s * w, 2.8, 1.15), 0.02, dark)
+		bar(wall * Vector3(s * w, 2.4, 0.05), wall * Vector3(s * w, 2.8, 1.2), 0.02, dark)
+	bar(wall * Vector3(-0.5 * w, 2.82, 1.24), wall * Vector3(0.5 * w, 2.82, 1.24), 0.022, dark)
+
+## Striped cloth that hangs out from `top` towards +z, one metre deep before scaling.
+func cloth(top: Transform3D, w: float, look: Dictionary) -> void:
+	var n := maxi(3, roundi(w / 0.5)) | 1
+	var pale := look.duplicate()
+	pale.color = look.color.lerp(Color("b8ae98"), 0.42)
+	for k in n:
+		put(M.scallop(snappedf(w / n, 0.01)), look if k % 2 == 0 else pale, top.translated_local(Vector3((k + 0.5 - n * 0.5) * w / n, 0, 0)), STRUCTURE)
 
 ## Sign that sticks out over the pavement, letters stacked or a short word laid flat.
 func blade_sign(wall: Transform3D, y: float, color: Color, live := true) -> void:
@@ -352,7 +433,7 @@ func blade_sign(wall: Transform3D, y: float, color: Color, live := true) -> void
 	stacked = stacked.strip_edges()
 	var h := s.length() * 0.62 + 0.35
 	var side := wall * Transform3D(Basis(Vector3.UP, PI / 2), Vector3(0, y, 0.75))
-	box(Vector3(0.95, h, 0.2), dark, side)
+	put(M.plate(0.99, h + 0.06, 0.2, 0.16, 0.04), dark, side.translated_local(Vector3(0, 0, -0.1)))
 	var tube := glow(color, 1.9 if live else 0.12)
 	for e in [-0.5, 0.5]:
 		box(Vector3(0.04, h + 0.06, 0.24), tube, side.translated_local(Vector3(e, 0, 0)), GLOW)
@@ -362,7 +443,7 @@ func blade_sign(wall: Transform3D, y: float, color: Color, live := true) -> void
 		text(stacked, 0.62, tube, side * Transform3D(Basis(Vector3.UP, turn), Vector3.ZERO).translated_local(Vector3(0, 0, 0.12)))
 
 func thai_sign(wall: Transform3D, y: float, color: Color) -> void:
-	box(Vector3(2.5, 0.95, 0.16), dark, wall.translated_local(Vector3(0, y, 0.2)))
+	put(M.plate(2.6, 1.02, 0.16, 0.18), dark, wall.translated_local(Vector3(0, y, 0.12)))
 	var tube := glow(color, 1.9)
 	text(pick(THAI_SIGNS), 0.6, tube, wall.translated_local(Vector3(0, y - 0.03, 0.31)))
 	for e in [-0.46, 0.46]:
@@ -385,7 +466,8 @@ func posters(wall: Transform3D) -> void:
 func camera_(wall: Transform3D, y: float) -> void:
 	bar(wall * Vector3(0, y, 0), wall * Vector3(0, y, 0.5), 0.03, steel)
 	var head := wall * Transform3D(Basis.from_euler(Vector3(0.45, rng.randf_range(-0.7, 0.7), 0)), Vector3(0, y - 0.1, 0.6))
-	box(Vector3(0.16, 0.16, 0.45), steel, head)
+	put(M.capsule(0.09, 0.46), steel, head * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3.ZERO))
+	put(M.cylinder(0.075, 0.075, 0.03, 12), glass, head * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, 0, 0.225)))
 	put(M.sphere(0.03), glow(Color("ff2030"), 5), head.translated_local(Vector3(0.05, 0.03, 0.23)), GLOW)
 
 ## An advertising wall. `mode` picks the picture (see screen.gdshader).
@@ -478,14 +560,14 @@ func litter(x: float, z: float, spread: float, n: int, y := 0.21) -> void:
 func dumpster(x: float, z: float, yaw: float) -> void:
 	var p := at(x, 0.2, z, yaw)
 	var m: Dictionary = pick([green, rusty, tarp])
-	box(Vector3(2.0, 1.05, 1.1), m, p.translated_local(Vector3(0, 0.67, 0)))
-	box(Vector3(2.1, 0.1, 1.2), m, p.translated_local(Vector3(0, 1.2, 0)))
+	put(M.rounded_box(2.0, 1.06, 1.1, 0.16, 0.03), m, p.translated_local(Vector3(0, 0.14, 0)))
+	put(M.rounded_box(2.12, 0.11, 1.22, 0.2, 0.045), m, p.translated_local(Vector3(0, 1.14, 0)))
 	for s in [-0.5, 0.5]:
-		box(Vector3(0.96, 0.05, 1.22), plastic, p * Transform3D(Basis(Vector3.RIGHT, -0.25 if s > 0 else 0.0), Vector3(s, 1.3 if s < 0 else 1.42, 0)))
+		put(M.rounded_box(0.98, 0.09, 1.2, 0.14, 0.036), plastic, p * Transform3D(Basis(Vector3.RIGHT, -0.25 if s > 0 else 0.0), Vector3(s, 1.25 if s < 0 else 1.38, 0)))
 		for f in [-0.4, 0.4]:
-			put(M.cylinder(0.08, 0.08, 0.08, 8), dark, p * Transform3D(Basis(Vector3.BACK, PI / 2), Vector3(s * 1.6, 0.08, f)))
+			put(M.cylinder(0.09, 0.09, 0.07, 14), dark, p * Transform3D(Basis(Vector3.BACK, PI / 2), Vector3(s * 1.6, 0.09, f)))
 	for k in 5:
-		box(Vector3(0.07, 0.95, 0.05), m, p.translated_local(Vector3(-0.9 + k * 0.45, 0.67, 0.57)))
+		bar(p * Vector3(-0.8 + k * 0.4, 0.24, 0.55), p * Vector3(-0.8 + k * 0.4, 1.12, 0.55), 0.035, m)
 	var turned := absf(sin(yaw)) > 0.5
 	block(x, z, 1.2 if turned else 2.1, 2.1 if turned else 1.2, 1.5)
 
@@ -501,17 +583,27 @@ func barrels(x: float, z: float, n: int) -> void:
 ## Jersey barrier with hazard stripes and a warning lamp.
 func barrier(x: float, z: float, yaw: float) -> void:
 	var p := at(x, 0.0, z, yaw)
-	box(Vector3(2.4, 0.35, 0.6), concrete, p.translated_local(Vector3(0, 0.3, 0)))
-	box(Vector3(2.4, 0.6, 0.26), concrete, p.translated_local(Vector3(0, 0.72, 0)))
-	box(Vector3(2.3, 0.2, 0.28), yellow, p.translated_local(Vector3(0, 0.82, 0)))
-	put(M.sphere(0.09), glow(Color("ff7a1a"), 5), p.translated_local(Vector3(1.0, 1.1, 0)), GLOW)
+	# the profile of the real thing, poured in one piece with rounded shoulders
+	var cut := [Vector2(-0.3, 0.02), Vector2(-0.3, 0.2), Vector2(-0.285, 0.24), Vector2(-0.17, 0.42), Vector2(-0.145, 0.5), Vector2(-0.115, 0.92), Vector2(-0.1, 0.98), Vector2(-0.06, 1.02), Vector2(0.0, 1.03)]
+	for side in [0.0, PI]:
+		put(M.swept(PackedVector2Array([Vector2(-1.2, 0), Vector2(1.2, 0)]), PackedVector2Array([Vector2.DOWN, Vector2.DOWN]), cut), concrete, p * Transform3D(Basis(Vector3.UP, side), Vector3.ZERO))
+	for e in [-1.0, 1.0]:
+		put(M.plate(0.27, 0.9, 0.08, 0.1), concrete, p * Transform3D(Basis(Vector3.UP, e * PI / 2), Vector3(e * 1.14, 0.55, 0)))
+		put(M.plate(0.58, 0.24, 0.08, 0.06), concrete, p * Transform3D(Basis(Vector3.UP, e * PI / 2), Vector3(e * 1.14, 0.14, 0)))
+	for side in [0.0, PI]:
+		put(M.plate(2.2, 0.2, 0.03, 0.09, 0.01), yellow, p * Transform3D(Basis(Vector3.UP, side), Vector3(0, 0.74, 0.115)))
+	put(M.turned([Vector2(0.07, 1.0), Vector2(0.07, 1.06), Vector2(0.03, 1.08)], 10), dark, p.translated_local(Vector3(1.0, 0, 0)))
+	put(M.sphere(0.08), glow(Color("ff7a1a"), 5), p.translated_local(Vector3(1.0, 1.13, 0)), GLOW)
 	var turned := absf(sin(yaw)) > 0.5
 	block(x, z, 0.6 if turned else 2.4, 2.4 if turned else 0.6, 1.0)
 
 func cabinet(x: float, z: float, yaw: float, color: Color) -> void:
 	var p := at(x, 0.2, z, yaw)
-	box(Vector3(1.0, 1.5, 0.5), pick([steel, green, rusty]), p.translated_local(Vector3(0, 0.75, 0)))
-	box(Vector3(0.44, 1.2, 0.03), dark, p.translated_local(Vector3(-0.24, 0.78, 0.26)))
+	var skin: Dictionary = pick([steel, green, rusty])
+	put(M.rounded_box(1.0, 1.44, 0.5, 0.09, 0.02), skin, p)
+	put(M.rounded_box(1.1, 0.12, 0.6, 0.12, 0.05), skin, p.translated_local(Vector3(0, 1.42, 0)))
+	put(M.plate(0.44, 1.2, 0.03, 0.06, 0.01), dark, p.translated_local(Vector3(-0.24, 0.78, 0.245)))
+	bar(p * Vector3(-0.08, 0.7, 0.3), p * Vector3(-0.08, 0.9, 0.3), 0.018, steel, LITTER)
 	box(Vector3(0.3, 0.2, 0.03), glow(color, 1.6), p.translated_local(Vector3(0.26, 1.15, 0.26)), GLOW)
 	for k in 5:
 		box(Vector3(0.36, 0.03, 0.03), dark, p.translated_local(Vector3(0.26, 0.3 + k * 0.09, 0.26)), LITTER)
@@ -522,13 +614,13 @@ func cabinet(x: float, z: float, yaw: float, color: Color) -> void:
 ## Street kitchen: counter, stools, tarp roof, strip light, steam.
 func stall(x: float, z: float, yaw: float, color: Color) -> void:
 	var p := at(x, 0.2, z, yaw)
-	box(Vector3(2.6, 1.0, 0.7), rusty, p.translated_local(Vector3(0, 0.5, 0.5)))
-	box(Vector3(2.8, 0.07, 0.9), steel, p.translated_local(Vector3(0, 1.03, 0.55)))
+	put(M.rounded_box(2.6, 1.0, 0.7, 0.16, 0.04), rusty, p.translated_local(Vector3(0, 0, 0.5)))
+	put(M.rounded_box(2.84, 0.08, 0.94, 0.22, 0.03), steel, p.translated_local(Vector3(0, 0.99, 0.55)))
 	box(Vector3(2.6, 1.9, 0.08), dark, p.translated_local(Vector3(0, 0.95, -0.85)))
 	for sx in [-1.32, 1.32]:
 		for sz in [-0.85, 0.95]:
 			bar(p * Vector3(sx, 0, sz), p * Vector3(sx, 2.5 if sz < 0 else 2.25, sz), 0.035, steel)
-	box(Vector3(3.1, 0.05, 2.5), pick([tarp, green]), p * Transform3D(Basis(Vector3.RIGHT, 0.14), Vector3(0, 2.42, 0.1)))
+	cloth(p * Transform3D(Basis.from_scale(Vector3(1, 1.0, 2.5)), Vector3(0, 2.62, -1.15)), 3.1, pick([tarp, green]))
 	box(Vector3(2.4, 0.06, 0.08), glow(Color("ffc890"), 4), p.translated_local(Vector3(0, 2.18, 0.4)), GLOW)
 	text(pick(["อาหาร", "SOUP", "MEAT*", "FRY"]), 0.42, glow(color, 2), p.translated_local(Vector3(0, 0.55, 0.88)))
 	for k in 3:

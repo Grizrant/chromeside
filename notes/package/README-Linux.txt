@@ -9,6 +9,7 @@ Controls: W and S or the up and down arrows walk, A and D or left and right turn
 Shift sprints, drag to look around, scroll to zoom, E interacts,
 Tab shows goals, N opens the city map, Esc opens settings or closes a menu, M mutes,
 F11 switches between fullscreen and a window, Space skips a scene.
+In a menu, Up and Down choose and Enter takes it; on a gamepad the D-pad and A.
 
 Every building can be entered: stand at a lit doorway, press E, then use the marked spots inside.
 Your Home Pod is at the harbour in The Docks. Venues are spread over the districts: N shows them all.

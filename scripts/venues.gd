@@ -1013,14 +1013,14 @@ func goals() -> Dictionary:
 			else:
 				friends += 1
 		if c.has("d"):
-			away.append("%s, %s: %d" % [c.n, Districts.LIST[c.d].n.capitalize(), int(st.bond(c.id))])
+			away.append([c.n, Districts.LIST[c.d].n.capitalize(), int(st.bond(c.id)), st.partner() == c.id])
 		else:
-			bonds.append("%s, %s: %d" % [c.n, Districts.LIST[Districts.of(Vector3(c.x, 0, c.z))].n.capitalize(), int(st.bond(c.id))])
+			bonds.append([c.n, Districts.LIST[Districts.of(Vector3(c.x, 0, c.z))].n.capitalize(), int(st.bond(c.id)), st.partner() == c.id])
 	var tick := func(done: bool, t: String) -> String: return ("✔ " if done else "○ ") + t
 	var implants := State.WARE.filter(func(w): return st.s.ware.has(w.id)).map(func(w): return w.n)
 	var seen: Dictionary = st.s.get("seen", {})
 	var left := Districts.LIST.keys().filter(func(id): return not seen.has(id)).map(func(id): return Districts.LIST[id].n.capitalize())
-	var text := "%s · Rent %s\n\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n\nContacts: %s\nLocals: %s\nImplants: %s" % [
+	var text := "%s · Rent %s\n\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n\nImplants: %s" % [
 		State.JOBS[int(st.s.rank)].n + (" · %s, %d followers" % [State.ORDER[st.order_rank()].n, st.flock()] if st.leads() else ""), "never again" if st.s.loft else "every 3rd day, %d¢ owed" % int(st.s.debt),
 		tick.call(friends + locals > 0, "Make a friend"), tick.call(not st.s.ware.is_empty(), "Install cyberware"),
 		tick.call(int(st.s.rank) == 2, "Become a Systems architect"),
@@ -1031,6 +1031,6 @@ func goals() -> Dictionary:
 		tick.call(st.s.get("biz", {}).size() == Business.LIST.size(), "Own the business of every district (%d/%d)" % [st.s.get("biz", {}).size(), Business.LIST.size()] + (", %s¢ a day" % Business.money(st.income()) if st.income() else "")),
 		tick.call(WireMap.CHAIN.all(st.cracked), "Crack every Root in the Chromewire, from the Data Den in the Slums on (%d/%d)" % [WireMap.CHAIN.filter(st.cracked).size(), WireMap.CHAIN.size()]),
 		tick.call(Order.whole(st.s), "Put the little Machine of The Last Order together (%d/%d parts)" % [Order.parts(st.s).size(), Order.PARTS.size()]),
-		tick.call(st.s.loft, "Buy the Skyline Loft (25,000¢)"), " · ".join(bonds), " · ".join(away), ", ".join(implants) if implants.size() else "None yet"]
-	return {"title": "%s's life" % st.s.name, "stats": ["mood", "tech", "body", "charm"], "text": text, "acts": [
+		tick.call(st.s.loft, "Buy the Skyline Loft (25,000¢)"), ", ".join(implants) if implants.size() else "None yet"]
+	return {"title": "%s's life" % st.s.name, "stats": ["mood", "tech", "body", "charm"], "text": text, "wide": 760.0, "people": [["Contacts and locals", bonds + away]], "acts": [
 		_a("Businesses", "One to own in every district: where, how much, and what it pays", func(): main.ui.open_sheet(holdings))]}

@@ -104,6 +104,12 @@ static func sight(id: String) -> Vector3:
 	var s: Vector2 = LIST[id].sight
 	return Vector3(s.x, 0, s.y)
 
+## Which sides of a block have no street any more: east, south, west, north, 1 for each.
+static func closed(i: int, j: int) -> Vector4:
+	var east := func(a: int, b: int) -> float: return 1.0 if SHUT_EAST.any(func(s): return s.x == a and s.y == b) else 0.0
+	var south := func(a: int, b: int) -> float: return 1.0 if SHUT_SOUTH.any(func(s): return s.x == a and s.y == b) else 0.0
+	return Vector4(east.call(i, j), south.call(i, j), east.call(i - 1, j), south.call(i, j - 1))
+
 ## Whether a point lies on a stretch of street that was built over.
 static func shut(x: float, z: float) -> bool:
 	var i := roundi(x / 40.0)
@@ -170,8 +176,7 @@ func dress_as(id: String) -> void:
 
 func _ground(i: int, j: int, paving: Material) -> void:
 	var at := Vector3(i * 40, 0, j * 40)
-	M.add(city, M.prism(M.outline(31, 31, 4), 0.2, true, 0.06), paving, at)
-	kit.put(M.prism(M.outline(31.4, 31.4, 4.2), 0.17, true, 0.05), kit.concrete, Transform3D(Basis(), at), Kit.STRUCTURE)
+	city.pave(i, j, paving)
 	var tube := kit.glow(kit.pick(city.neon), 1.7)
 	for side in 4:
 		var f := Transform3D(Basis(Vector3.UP, side * PI / 2), at)
@@ -439,10 +444,10 @@ func _shacks(i: int, j: int) -> void:
 
 ## Oil drum with a fire in it.
 func _fire(x: float, z: float) -> void:
-	kit.put(M.cylinder(0.42, 0.42, 1.1, 14), kit.rusty, Kit.at(x, 0.75, z), Kit.STRUCTURE)
+	kit.put(M.turned([Vector2(0.4, 0), Vector2(0.42, 0.03), Vector2(0.4, 0.06), Vector2(0.4, 0.33), Vector2(0.425, 0.36), Vector2(0.4, 0.39), Vector2(0.4, 0.69), Vector2(0.425, 0.72), Vector2(0.4, 0.75), Vector2(0.4, 1.04), Vector2(0.42, 1.08), Vector2(0.38, 1.1)], 20), kit.rusty, Kit.at(x, 0.2, z), Kit.STRUCTURE)
 	kit.put(M.cylinder(0.36, 0.36, 0.06, 12), kit.glow(Color("ff6a18"), 5), Kit.at(x, 1.28, z), Kit.GLOW)
 	for k in 5:
-		kit.put(M.cylinder(0.0, 0.14, 0.7, 5), kit.loose(kit.glow(Color("ff8a28"), 4.5)), Kit.at(x + _rng.randf_range(-0.2, 0.2), 1.55, z + _rng.randf_range(-0.2, 0.2)), Kit.GLOW)
+		kit.put(M.turned([Vector2(0.03, -0.35), Vector2(0.13, -0.2), Vector2(0.16, -0.05), Vector2(0.14, 0.08), Vector2(0.095, 0.2), Vector2(0.05, 0.3), Vector2(0.02, 0.37), Vector2(0.0, 0.39)], 12), kit.loose(kit.glow(Color("ff8a28"), 4.5)), Kit.at(x + _rng.randf_range(-0.2, 0.2), 1.55, z + _rng.randf_range(-0.2, 0.2)), Kit.GLOW)
 	kit.steam(Vector3(x, 1.6, z), 3.6)
 	city._light(Vector3(x, 2.4, z), Color("ff7a28"), 2.2, 9.0, 1.4)
 	kit.block(x, z, 0.9, 0.9, 1.3)
@@ -939,8 +944,13 @@ func _join(s: Vector3i, east: bool) -> void:
 	var id := letter(s.x, s.y)
 	dress_as(id)
 	var turn := 0.0 if east else PI / 2
-	M.add(city, M.prism(M.outline(17.0, 30.9, 0.4), 0.197, true, 0.02), city._ground_mat(Color(LIST[id].get("paving", "3b383f")), 1, 0), at).rotation.y = turn
+	var paving: ShaderMaterial = city._ground_mat(Color(LIST[id].get("paving", "3b383f")), 1, 0)
+	paving.set_shader_parameter("joined", 1.0 if east else 2.0)
+	M.add(city, M.prism(M.outline(17.0, 30.9, 0.4), 0.197, true, 0.02), paving, at).rotation.y = turn
 	var f := Transform3D(Basis(Vector3.UP, turn), at) # z runs along the old street
+	for half in [0.0, PI]:
+		M.add(city, M.kerb_strip(17.0), city._kerb_mat, at).basis = Basis(Vector3.UP, turn + half)
+		city.get_child(-1).position += Basis(Vector3.UP, turn + half).z * 15.7
 	for half in [-1, 1]:
 		var c := f * Vector3(0, 0, half * 7.5)
 		var here: int = signi(roundi(c.z - at.z if east else c.x - at.x))
@@ -958,20 +968,23 @@ func _join(s: Vector3i, east: bool) -> void:
 
 ## A tree in a planter with benches round it, in the middle of what is left of a street.
 func _yard_corner(c: Vector3, turn: float) -> void:
-	kit.box(Vector3(2.2, 0.7, 2.2), kit.concrete, Kit.at(c.x, 0.55, c.z), Kit.STRUCTURE)
-	kit.box(Vector3(2.3, 0.06, 2.3), kit.glow(kit.pick(city.neon), 1.6), Kit.at(c.x, 0.86, c.z), Kit.GLOW)
-	kit.bar(Vector3(c.x, 0.8, c.z), Vector3(c.x + 0.2, 4.0, c.z + 0.1), 0.13, kit.rusty, Kit.STRUCTURE, 8)
+	kit.put(M.turned([Vector2(1.0, 0.2), Vector2(1.02, 0.3), Vector2(1.1, 0.62), Vector2(1.17, 0.78), Vector2(1.17, 0.88), Vector2(1.12, 0.92), Vector2(1.0, 0.92), Vector2(0.96, 0.84), Vector2(0.0, 0.86)], 28), kit.concrete, Kit.at(c.x, 0, c.z), Kit.STRUCTURE)
+	kit.put(M.cylinder(1.185, 1.185, 0.05, 28), kit.glow(kit.pick(city.neon), 1.6), Kit.at(c.x, 0.83, c.z), Kit.GLOW)
+	kit.bar(Vector3(c.x, 0.8, c.z), Vector3(c.x + 0.2, 4.0, c.z + 0.1), 0.13, kit.rusty, Kit.STRUCTURE, 12)
 	for k in 7:
 		var a := TAU * k / 7.0
 		var r := _rng.randf_range(0.5, 1.1)
-		kit.put(M.sphere(_rng.randf_range(0.7, 1.05)), kit.green, Kit.at(c.x + cos(a) * r, 4.0 + _rng.randf_range(-0.4, 0.9), c.z + sin(a) * r), Kit.STRUCTURE)
+		kit.put(M.sphere(_rng.randf_range(0.7, 1.05)), _paint("2c5238", 0.85, 0.0, 0.0), Kit.at(c.x + cos(a) * r, 4.0 + _rng.randf_range(-0.4, 0.9), c.z + sin(a) * r), Kit.STRUCTURE)
 	_solid(c.x, c.z, 2.3, 2.3, 1.2)
 	for s in [-1.0, 1.0]:
 		var p := c + Basis(Vector3.UP, turn) * Vector3(0, 0, s * 2.3)
 		var b := Kit.at(p.x, 0, p.z, turn)
-		kit.box(Vector3(2.2, 0.12, 0.6), kit.steel, b.translated_local(Vector3(0, 0.75, 0)), Kit.STRUCTURE)
-		for e in [-0.9, 0.9]:
-			kit.box(Vector3(0.12, 0.6, 0.5), kit.dark, b.translated_local(Vector3(e, 0.45, 0)))
+		for k in 4: # slats with round edges on bent legs
+			kit.put(M.rounded_box(2.2, 0.06, 0.13, 0.06, 0.025), _paint("6a4630", 0.65), b.translated_local(Vector3(0, 0.74, (k - 1.5) * 0.155)), Kit.STRUCTURE)
+		for e in [-0.85, 0.85]:
+			kit.bar(b * Vector3(e, 0.2, -0.26), b * Vector3(e, 0.72, -0.2), 0.035, kit.dark, Kit.DETAIL, 8)
+			kit.bar(b * Vector3(e, 0.2, 0.26), b * Vector3(e, 0.72, 0.2), 0.035, kit.dark, Kit.DETAIL, 8)
+			kit.bar(b * Vector3(e, 0.71, -0.28), b * Vector3(e, 0.71, 0.28), 0.035, kit.dark, Kit.DETAIL, 8)
 		var wide := absf(cos(turn)) > 0.5
 		kit.block(p.x, p.z, 2.2 if wide else 0.6, 0.6 if wide else 2.2, 0.8)
 
