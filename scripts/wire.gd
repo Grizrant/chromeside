@@ -17,7 +17,7 @@ const TRACE := 110.0 # seconds until they find you
 const MISS := 5.0 # what a missed gap costs
 const BITE := 14.0 # and what a watcher does
 const OPEN := Color("5dff8a")
-const UI_DIM := Color("a49fd0")
+const UI_DIM := Color("a9afb8")
 const TEAL := Color("22d8c8")
 const SHUT := Color("5a6a9a") # nodes that cannot be opened yet
 const DOOR := Color("40e8ff") # the exit and open gates
@@ -500,7 +500,7 @@ func _hud() -> void:
 	var v := VBoxContainer.new()
 	v.custom_minimum_size.x = 420
 	_panel.add_child(v)
-	var name_ = ui._label("CHROMEWIRE  ·  " + WireMap.Districts.LIST[district].n, 14, UI_DIM, v)
+	var name_ = ui._label("CHROMEWIRE  ·  " + WireMap.Districts.LIST[district].n, 16, UI_DIM, v)
 	name_.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_head = ui._label("Nobody is watching", 26, accent, v, ui.bold)
 	_head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -508,13 +508,13 @@ func _hud() -> void:
 	_meter.show_percentage = false
 	_meter.max_value = TRACE
 	_meter.value = left
-	_meter.custom_minimum_size.y = 8
+	_meter.custom_minimum_size.y = 5
 	_meter.visible = hunted
-	_fill = ui._box(accent, Color.TRANSPARENT, 4, 0)
-	_meter.add_theme_stylebox_override("background", ui._box(Color("27215a"), Color.TRANSPARENT, 4, 0))
+	_fill = ui._plain(accent, 0)
+	_meter.add_theme_stylebox_override("background", ui._plain(Color(1, 1, 1, 0.16), 0))
 	_meter.add_theme_stylebox_override("fill", _fill)
 	v.add_child(_meter)
-	_todo = ui._label("", 16, Color("ece9ff"), v)
+	_todo = ui._label("", 18, ui.W.TEXT, v)
 	_todo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 ## The small map while the player is in here.
@@ -540,7 +540,7 @@ func draw_map(on: Control) -> void:
 			continue
 		var p: Vector2 = put.call(nodes[id].pos)
 		var c: Color = nodes[id].gem.material_override.get_shader_parameter("color")
-		on.draw_circle(p, 7.0, Color("0b0a1a"))
+		on.draw_circle(p, 7.0, Color("0a0c0f"))
 		on.draw_circle(p, 5.0, c)
 		if c == SHUT: # no names yet, or the map is all words
 			continue

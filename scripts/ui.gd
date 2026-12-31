@@ -10,9 +10,7 @@ const W = preload("res://scripts/widgets.gd")
 const Minimap = preload("res://scripts/city_map.gd")
 const POST = preload("res://shaders/post.gdshader")
 const INK := W.INK
-const CYAN := W.CYAN
-const PINK := W.PINK
-const AMBER := W.AMBER
+const ACCENT := W.ACCENT
 const DIM := W.DIM
 
 var main
@@ -29,6 +27,9 @@ var sheet_scroll: ScrollContainer
 var _head: VBoxContainer # the title, which stays while the rest scrolls
 var _foot: HBoxContainer # the way out, likewise
 var _around: VBoxContainer
+var side_box: VBoxContainer # the second column of a page
+var _dusk: TextureRect # darkens the street towards a menu at the side
+var _right: Control # clock and small map, which make room for such a menu
 var said: Label # the first words of the open menu
 var pad := false # the last thing touched was a gamepad
 var _prompt_key: W.KeyCap
@@ -59,71 +60,77 @@ var _over: Label
 var _saved := {}
 var graphics_picked := false # on the title screen, so it counts for the saved life too
 var bg_desc: Label
-var _center: CenterContainer
 var _hint: Label
 var _banner: Label
 var _banner_time := 0.0
 var _speech: Label
 var _speaker: Label
 var _talk: VBoxContainer
+var _talk_shade: Control
 var choice := {"bg": "street", "look": "female", "fit": "techwear", "jk": "Magenta", "q": 2, "hair": "bob", "hc": "Teal"}
 var _mirror: Control # the character on the title screen
 
 
-func _box(bg: Color, border: Color, radius := 8, pad_ := 12) -> StyleBoxFlat:
+func _box(bg: Color, border: Color, radius := 3, pad_ := 12) -> StyleBoxFlat:
 	return W.box(bg, border, radius, pad_)
 
 func _make_theme() -> void:
-	bold = load("res://assets/fonts/ChakraPetch-Bold.ttf")
-	medium = load("res://assets/fonts/ChakraPetch-Medium.ttf")
+	bold = _even(load("res://assets/fonts/Barlow-SemiBold.ttf"))
+	medium = _even(load("res://assets/fonts/Barlow-Medium.ttf"))
 	theme = Theme.new()
 	theme.default_font = medium
-	theme.default_font_size = 17
-	theme.set_stylebox("panel", "PanelContainer", _box(W.PANEL, W.LINE, 10, 14))
-	_dress(theme, "Button", W.ROW, W.LINE)
-	theme.set_color("font_color", "Button", W.TEXT)
-	for c in ["font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
-		theme.set_color(c, "Button", Color.WHITE)
-	theme.set_color("font_disabled_color", "Button", Color("7a75a0"))
-	theme.set_stylebox("normal", "LineEdit", _box(INK, Color("544a96"), 6, 10))
-	theme.set_stylebox("focus", "LineEdit", _box(Color.TRANSPARENT, CYAN, 6, 10))
-	theme.set_color("font_color", "LineEdit", Color.WHITE)
-	theme.set_color("caret_color", "LineEdit", CYAN)
-	theme.set_color("selection_color", "LineEdit", Color("12807a"))
+	theme.default_font_size = 18
+	theme.set_stylebox("panel", "PanelContainer", _plain(W.PANEL, 16))
+	_dress(theme, "Button", W.FILL, W.TEXT, W.INK)
+	theme.set_stylebox("normal", "LineEdit", _plain(W.FILL, 10))
+	var typing := _box(W.FILL, ACCENT, 3, 10)
+	theme.set_stylebox("focus", "LineEdit", typing)
+	theme.set_color("font_color", "LineEdit", W.TEXT)
+	theme.set_color("caret_color", "LineEdit", ACCENT)
+	theme.set_color("selection_color", "LineEdit", Color(ACCENT, 0.35))
 	theme.set_color("font_color", "Label", W.TEXT)
-	theme.set_stylebox("panel", "TooltipPanel", _box(Color(W.PANEL, 0.98), Color("544a96"), 8, 14))
-	for part in [["scroll", Color(1, 1, 1, 0.04)], ["grabber", Color("4a3f8f")], ["grabber_highlight", Color("6a5cc0")], ["grabber_pressed", CYAN]]:
-		var s := _box(part[1], Color.TRANSPARENT, 3, 3)
-		s.set_border_width_all(0)
-		theme.set_stylebox(part[0], "VScrollBar", s)
+	theme.set_stylebox("panel", "TooltipPanel", _box(Color(W.PANEL, 0.98), W.LINE, 3, 16))
+	for part in [["scroll", Color(1, 1, 1, 0.05)], ["grabber", Color(1, 1, 1, 0.25)], ["grabber_highlight", Color(1, 1, 1, 0.4)], ["grabber_pressed", Color(1, 1, 1, 0.55)]]:
+		theme.set_stylebox(part[0], "VScrollBar", _plain(part[1], 2))
+
+## Figures of one width, so that a clock or a sum does not wobble while it changes.
+func _even(f: Font) -> Font:
+	var v := FontVariation.new()
+	v.base_font = f
+	v.opentype_features = {TextServerManager.get_primary_interface().name_to_tag("tnum"): 1}
+	return v
+
+func _plain(bg: Color, pad_ := 12) -> StyleBoxFlat:
+	var s := _box(bg, Color.TRANSPARENT, 3, pad_)
+	s.set_border_width_all(0)
+	return s
 
 ## The looks of a button in each of its states, for the theme or for one button.
-func _dress(on, type: String, bg: Color, border: Color) -> void:
-	var looks := {"normal": _box(bg, border, 7, 10), "hover": _box(bg.lightened(0.07), CYAN, 7, 10), "pressed": _box(Color("0f5f5c"), CYAN, 7, 10),
-		"hover_pressed": _box(Color("12726d"), CYAN, 7, 10), "disabled": _box(Color(0.06, 0.053, 0.14, 0.75), Color("221d45"), 7, 10), "focus": _box(Color.TRANSPARENT, AMBER, 7, 10)}
+func _dress(on, type: String, bg: Color, words: Color, words_on: Color) -> void:
+	var looks := {"normal": _plain(bg, 10), "hover": _plain(bg.lightened(0.15) if bg.a == 1.0 else W.FILL_HOVER, 10), "pressed": _plain(W.TEXT, 10),
+		"hover_pressed": _plain(Color.WHITE, 10), "disabled": _plain(Color(1, 1, 1, 0.03), 10), "focus": _box(Color.TRANSPARENT, ACCENT, 3, 10)}
 	looks.focus.set_border_width_all(2)
 	for k in looks:
+		looks[k].content_margin_left = 16
+		looks[k].content_margin_right = 16
 		if on is Theme:
 			on.set_stylebox(k, type, looks[k])
 		else:
 			on.add_theme_stylebox_override(k, looks[k])
+	for c in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color", "font_disabled_color"]:
+		var col: Color = words_on if "pressed" in c else W.FAINT if "disabled" in c else words
+		if on is Theme:
+			on.set_color(c, type, col)
+		else:
+			on.add_theme_color_override(c, col)
 
 ## The one button of a screen that most people came for.
 func _primary(b: Button) -> Button:
-	_dress(b, "", Color("b3255f"), PINK)
-	b.add_theme_stylebox_override("hover", _box(Color("d12f72"), Color("ff9cc4"), 7, 10))
-	b.add_theme_stylebox_override("pressed", _box(Color("8a1a48"), PINK, 7, 10))
+	_dress(b, "", ACCENT, INK, INK)
 	b.add_theme_font_override("font", bold)
 	return b
 
-## Words that start a little further in, for the tall buttons of the title screen.
-func _roomy(b: Button) -> void:
-	for k in ["normal", "hover", "pressed"]:
-		var s: StyleBoxFlat = b.get_theme_stylebox(k).duplicate()
-		s.content_margin_left = 20
-		b.add_theme_stylebox_override(k, s)
-
-func _label(text: String, size := 17, color := Color("ece9ff"), parent: Node = null, font: Font = null) -> Label:
+func _label(text: String, size := 18, color := W.TEXT, parent: Node = null, font: Font = null) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.add_theme_font_size_override("font_size", size)
@@ -141,6 +148,26 @@ func _button(text: String, cb: Callable, parent: Node) -> Button:
 	b.pressed.connect(cb)
 	parent.add_child(b)
 	return b
+
+## A soft shadow over the street, dark at `from` and gone at `to` (0 to 1 across the picture), instead of a box behind the words.
+func _shadow(parent: Node, from: Vector2, to: Vector2, dark: float, round_ := false) -> TextureRect:
+	var g := Gradient.new()
+	g.colors = PackedColorArray([Color(INK, dark), Color(INK, dark * 0.72), Color(INK, 0.0)])
+	g.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.fill = GradientTexture2D.FILL_RADIAL if round_ else GradientTexture2D.FILL_LINEAR
+	t.fill_from = from
+	t.fill_to = to
+	t.width = 256
+	t.height = 256
+	var r := TextureRect.new()
+	r.texture = t
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_SCALE
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(r)
+	return r
 
 func _full(c: Control) -> Control:
 	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -164,34 +191,33 @@ func build() -> void:
 	add_child(_full(root))
 	_build_hud()
 	veil = ColorRect.new()
-	veil.color = Color(0.02, 0.015, 0.06, 0.55)
+	veil.color = Color(INK, 0.5)
 	veil.visible = false
 	root.add_child(_full(veil))
-	var center := CenterContainer.new()
-	veil.add_child(_full(center))
+	_dusk = _shadow(veil, Vector2(1, 0), Vector2(0, 0), 0.8)
+	_dusk.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
+	_dusk.offset_left = -1000
 	sheet = PanelContainer.new()
-	var paper := _box(Color(W.PANEL, 0.97), Color("4a3f8f"), 12, 24)
-	paper.content_margin_right = 12 # the rest is beside the scroll bar
-	paper.shadow_color = Color(0, 0, 0, 0.45)
-	paper.shadow_size = 24
-	sheet.add_theme_stylebox_override("panel", paper)
-	center.add_child(sheet)
-	_center = center
+	veil.add_child(sheet)
+	_talk_shade = _shadow(root, Vector2(0, 1), Vector2(0, 0), 0.85)
+	_talk_shade.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_talk_shade.offset_top = -260
+	_talk_shade.visible = false
 	_talk = VBoxContainer.new()
 	_talk.add_theme_constant_override("separation", 0)
 	_talk.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_talk)
-	_speaker = _label("", 20, CYAN, _talk, bold)
-	_speech = _label("", 28, Color("f4f1ff"), _talk, medium)
+	_speaker = _label("", 20, ACCENT, _talk, bold)
+	_speech = _label("", 29, W.TEXT, _talk, medium)
 	_speech.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_hint = _label("Space  ·  Skip", 15, DIM, root)
+	_hint = _label("Space  ·  Skip", 16, DIM, root)
 	for l in [_talk, _hint]:
 		l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 		l.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	for l in [_speaker, _speech, _hint]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.add_theme_color_override("font_outline_color", Color(0.02, 0.015, 0.06, 0.9))
-		l.add_theme_constant_override("outline_size", 10)
+		l.add_theme_color_override("font_outline_color", Color(INK, 0.55))
+		l.add_theme_constant_override("outline_size", 5)
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		l.visible = false
 	_talk.offset_left = 160
@@ -199,20 +225,22 @@ func build() -> void:
 	_talk.offset_bottom = -84
 	_hint.offset_bottom = -30
 	_around = VBoxContainer.new()
-	_around.add_theme_constant_override("separation", 14)
+	_around.add_theme_constant_override("separation", 20)
 	sheet.add_child(_around)
 	_head = VBoxContainer.new()
-	_head.add_theme_constant_override("separation", 8)
+	_head.add_theme_constant_override("separation", 0)
 	_around.add_child(_inset(_head))
 	sheet_scroll = ScrollContainer.new()
-	sheet_scroll.custom_minimum_size = Vector2(WIDE + 12, 200)
 	sheet_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sheet_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	sheet_scroll.follow_focus = true
 	_around.add_child(sheet_scroll)
-	sheet_box = VBoxContainer.new()
-	sheet_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sheet_box.add_theme_constant_override("separation", 8)
-	sheet_scroll.add_child(_inset(sheet_box))
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation", 72)
+	sheet_scroll.add_child(_inset(columns))
+	sheet_box = W.column(columns, 0, 0)
+	side_box = W.column(columns, 0, 8)
+	side_box.size_flags_horizontal = Control.SIZE_FILL
 	_foot = HBoxContainer.new()
 	_foot.add_theme_constant_override("separation", 10)
 	_around.add_child(_inset(_foot))
@@ -221,18 +249,15 @@ func build() -> void:
 		part.minimum_size_changed.connect(_fit, CONNECT_DEFERRED)
 	_build_title()
 	toast_panel = PanelContainer.new()
-	var slip := _box(Color(W.PANEL, 0.96), Color("4a3f8f"), 8, 12)
-	slip.border_width_left = 4
-	slip.border_color = CYAN
-	slip.content_margin_left = 18
-	slip.content_margin_right = 18
-	slip.set_border_width(SIDE_TOP, 0)
-	slip.set_border_width(SIDE_RIGHT, 0)
-	slip.set_border_width(SIDE_BOTTOM, 0)
+	var slip := _plain(Color(W.PANEL, 0.94), 14)
+	slip.border_width_left = 3
+	slip.border_color = ACCENT
+	slip.content_margin_left = 20
+	slip.content_margin_right = 20
 	toast_panel.add_theme_stylebox_override("panel", slip)
 	toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	toast_panel.visible = false
-	toast_label = _label("", 17)
+	toast_label = _label("", 18)
 	toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	toast_label.custom_minimum_size = Vector2(520, 0)
 	toast_panel.add_child(toast_label)
@@ -242,7 +267,8 @@ func build() -> void:
 	toast_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	toast_panel.offset_bottom = -104
 
-const WIDE := 560.0 # a menu; a page like the goals is wider
+const WIDE := 500.0 # a menu at the side
+const GAME := 600.0 # a minigame and its explanation
 
 ## Room on the right of every part of a menu, for the scroll bar.
 func _inset(c: Control) -> MarginContainer:
@@ -257,84 +283,75 @@ func _build_hud() -> void:
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.visible = false
 	root.add_child(_full(hud))
-	var vit := PanelContainer.new()
-	vit.position = Vector2(16, 16)
-	hud.add_child(vit)
+	var dark := _shadow(hud, Vector2(0, 0), Vector2(1, 0), 0.85, true)
+	dark.size = Vector2(520, 460)
 	var v := VBoxContainer.new()
-	v.custom_minimum_size = Vector2(262, 0)
-	v.add_theme_constant_override("separation", 3)
-	vit.add_child(v)
-	var purse := HBoxContainer.new()
-	v.add_child(purse)
-	money = _label("", 30, AMBER, purse, bold)
-	money.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rent = _label("", 14, PINK.lightened(0.25), purse)
-	rent.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	v.position = Vector2(32, 24)
+	v.custom_minimum_size = Vector2(270, 0)
+	v.add_theme_constant_override("separation", 4)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(v)
+	money = _label("", 36, W.TEXT, v, bold)
+	rent = _label("", 17, W.ALARM, v)
+	_space(v, 4)
 	for n in [["food", "Food"], ["energy", "Energy"], ["clean", "Hygiene"], ["fun", "Fun"], ["social", "Social"]]:
 		var row := Tips.Row.make(self, n[0], v)
-		row.add_theme_constant_override("separation", 8)
-		var icon := W.Icon.make(n[0], 15, DIM, row)
-		_label(n[1], 14, DIM, row).custom_minimum_size = Vector2(56, 0)
-		var p := W.bar(CYAN)
+		row.add_theme_constant_override("separation", 10)
+		var icon := W.Icon.make(n[0], 16, W.TEXT, row)
+		var word := _label(n[1], 17, W.TEXT, row)
+		word.custom_minimum_size = Vector2(64, 0)
+		var p := W.bar(W.TEXT, 4)
 		row.add_child(p)
-		var num := _label("", 14, W.TEXT, row)
+		var num := _label("", 17, W.TEXT, row)
 		num.custom_minimum_size = Vector2(28, 0)
 		num.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		bars[n[0]] = {"bar": p, "fill": p.get_theme_stylebox("fill"), "num": num, "icon": icon}
-	var line := ColorRect.new()
-	line.color = W.LINE
-	line.custom_minimum_size.y = 1
-	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var gap := MarginContainer.new()
-	gap.add_theme_constant_override("margin_top", 5)
-	gap.add_theme_constant_override("margin_bottom", 4)
-	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	gap.add_child(line)
-	v.add_child(gap)
+	_space(v, 6)
 	var sk := HBoxContainer.new()
+	sk.add_theme_constant_override("separation", 20)
 	v.add_child(sk)
 	for k in Tips.SKILLS:
 		var cell := Tips.Row.make(self, k, sk)
-		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		cell.add_theme_constant_override("separation", 6)
-		_label(Tips.TIPS[k].n, 14, DIM, cell)
-		skills[k] = _label("", 16, W.TEXT, cell, bold)
+		_label(Tips.TIPS[k].n, 17, DIM, cell)
+		skills[k] = _label("", 17, W.TEXT, cell, bold)
 
+	_right = Control.new()
+	_right.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(_full(_right))
+	var dark2 := _shadow(_right, Vector2(1, 0), Vector2(0, 0), 0.85, true)
+	dark2.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	dark2.offset_left = -500
+	dark2.offset_bottom = 620
 	var right := VBoxContainer.new()
-	right.add_theme_constant_override("separation", 8)
-	hud.add_child(right)
+	right.add_theme_constant_override("separation", 10)
+	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_right.add_child(right)
 	right.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	right.offset_left = -264
-	right.offset_right = -16
-	right.offset_top = 16
-	var cp := PanelContainer.new()
-	right.add_child(cp)
-	var cv := VBoxContainer.new()
-	cv.add_theme_constant_override("separation", 8)
-	cp.add_child(cv)
+	right.offset_right = -32
+	right.offset_top = 24
 	var now := HBoxContainer.new()
-	cv.add_child(now)
-	day = _label("", 14, W.TEXT, now)
+	now.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	right.add_child(now)
+	day = _label("", 17, W.TEXT, now)
 	day.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	day.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	clock = _label("", 30, CYAN, now, bold)
+	clock = _label("", 36, W.TEXT, now, bold)
 	minimap = Minimap.new()
 	minimap.main = main
-	minimap.custom_minimum_size = Vector2(220, 220)
+	minimap.custom_minimum_size = Vector2(232, 232)
 	minimap.clip_contents = true
-	cv.add_child(minimap)
-	var ways := PanelContainer.new()
-	ways.add_theme_stylebox_override("panel", _box(W.PANEL, W.LINE, 10, 6))
-	right.add_child(ways)
+	right.add_child(minimap)
 	var list := VBoxContainer.new()
 	list.add_theme_constant_override("separation", 0)
-	ways.add_child(list)
+	right.add_child(list)
 	_way("N", "City map", func(): open_map(), list)
 	_way("Tab", "Goals & contacts", func(): main.open_goals(), list)
 	_way("Esc", "Settings & controls", func(): open_settings(), list)
 
 	job_panel = PanelContainer.new()
-	job_panel.add_theme_stylebox_override("panel", _box(W.PANEL, Color("8a5a24"), 10, 11))
+	job_panel.add_theme_stylebox_override("panel", _plain(Color(W.PANEL, 0.88), 12))
 	job_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	job_panel.visible = false
 	hud.add_child(job_panel)
@@ -344,28 +361,29 @@ func _build_hud() -> void:
 	var jr := HBoxContainer.new()
 	jr.add_theme_constant_override("separation", 12)
 	job_panel.add_child(jr)
-	W.Icon.make("parcel", 20, Color("ff8a30"), jr)
+	W.Icon.make("parcel", 20, W.TEXT, jr)
 	job_label = _label("", 18, W.TEXT, jr, bold)
-	_job_time = _label("", 22, AMBER, jr, bold)
+	_job_time = _label("", 22, ACCENT, jr, bold)
 	_job_time.custom_minimum_size.x = 56
 	_job_time.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_job_pay = _label("", 16, DIM, jr)
-	_banner = _label("", 46, Color.WHITE, hud, bold)
+	_job_pay = _label("", 18, DIM, jr)
+	_banner = _label("", 44, W.TEXT, hud, bold)
 	_banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_banner.offset_top = 92
-	_banner.add_theme_color_override("font_outline_color", Color(0.02, 0.015, 0.06, 0.9))
-	_banner.add_theme_constant_override("outline_size", 12)
+	_banner.offset_top = 88
+	_banner.add_theme_color_override("font_outline_color", Color(INK, 0.6))
+	_banner.add_theme_constant_override("outline_size", 6)
 	_banner.modulate.a = 0.0
 	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	prompt = _button("", func(): main.interact(), hud)
 	for k in ["normal", "hover", "pressed"]:
-		var face := _box(Color(W.PANEL, 0.96) if k == "normal" else Color("221c54"), Color("544a96") if k == "normal" else CYAN, 10, 14)
+		var face := _plain(Color(W.PANEL, 0.88) if k == "normal" else Color("23272e"), 13)
 		face.content_margin_left = 56
 		face.content_margin_right = 20
 		prompt.add_theme_stylebox_override(k, face)
-	prompt.add_theme_font_size_override("font_size", 18)
-	_prompt_key = W.KeyCap.make("E", prompt, 17)
+	prompt.add_theme_font_size_override("font_size", 20)
+	prompt.add_theme_color_override("font_pressed_color", W.TEXT)
+	_prompt_key = W.KeyCap.make("E", prompt, 17, ACCENT)
 	_prompt_key.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
 	_prompt_key.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_prompt_key.offset_left = 13
@@ -378,17 +396,16 @@ func _build_hud() -> void:
 ## A flat line with a key on it, under the small map.
 func _way(key: String, words: String, cb: Callable, parent: Node) -> void:
 	var b := _button("", cb, parent)
-	b.custom_minimum_size.y = 34
+	b.custom_minimum_size.y = 32
 	for k in ["normal", "hover", "pressed"]:
-		b.add_theme_stylebox_override(k, _box(Color.TRANSPARENT if k == "normal" else Color("221c54"), Color.TRANSPARENT, 6, 6))
+		b.add_theme_stylebox_override(k, _plain(Color.TRANSPARENT if k == "normal" else W.FILL_HOVER, 4))
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", 10)
 	b.add_child(row)
 	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	row.offset_left = 8
-	W.KeyCap.make(key, row, 12).custom_minimum_size.x = 38
-	_label(words, 15, W.TEXT, row).size_flags_vertical = Control.SIZE_EXPAND_FILL
+	W.KeyCap.make(key, row, 14, DIM).custom_minimum_size.x = 38
+	_label(words, 17, W.TEXT, row).size_flags_vertical = Control.SIZE_EXPAND_FILL
 	row.get_child(-1).vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 
 ## What E does here. A gamepad shows its own button.
@@ -397,7 +414,10 @@ func offer(words: String) -> void:
 	_prompt_key.label.text = "A" if pad else "E"
 
 func _picker(parent: Node, options: Array, key: String) -> void:
-	var row := HBoxContainer.new()
+	var row := GridContainer.new()
+	row.columns = 4
+	row.add_theme_constant_override("h_separation", 4)
+	row.add_theme_constant_override("v_separation", 4)
 	parent.add_child(row)
 	var group := ButtonGroup.new()
 	for o in options:
@@ -407,6 +427,7 @@ func _picker(parent: Node, options: Array, key: String) -> void:
 		b.button_group = group
 		b.button_pressed = choice[key] == o[0]
 		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(120 if options.size() > 4 else 95, 42)
 		b.pressed.connect(func():
 			choice[key] = o[0]
 			if key == "look" and choice.hair in State.OWN_HAIR.values(): # not chosen yet, so it goes with the body
@@ -419,45 +440,46 @@ func _picker(parent: Node, options: Array, key: String) -> void:
 				main.weather.apply_quality(o[0]))
 		row.add_child(b)
 
+## One line of the page where a life is made: what it is about on the left, the choices beside it.
+func _field(title: String, parent: Node) -> VBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 0)
+	parent.add_child(row)
+	var l := _label(title, 18, DIM, row)
+	l.custom_minimum_size = Vector2(150, 42)
+	l.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	return W.column(row, 0, 8)
+
 ## Hairstyles, one at a time with arrows beside it.
 func _hair_style(parent: Node) -> void:
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 8)
-	parent.add_child(v)
-	W.heading("Hairstyle", v)
 	var row := HBoxContainer.new()
-	v.add_child(row)
+	row.add_theme_constant_override("separation", 4)
+	_field("Hairstyle", parent).add_child(row)
 	var names := State.HAIRS.keys()
 	var step := func(by: int):
 		_style(names[posmod(names.find(choice.hair) + by, names.size())])
 		_mirror.show_life(choice)
 	_button("‹", step.bind(-1), row).tooltip_text = "Previous hairstyle"
-	_hair_name = _label("", 17, W.TEXT, row)
-	_hair_name.custom_minimum_size.x = 170
+	_hair_name = _label("", 18, W.TEXT, row)
+	_hair_name.custom_minimum_size.x = 200
 	_hair_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hair_name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_button("›", step.bind(1), row).tooltip_text = "Next hairstyle"
 	for b in [row.get_child(0), row.get_child(2)]:
-		b.custom_minimum_size.x = 38
+		b.custom_minimum_size = Vector2(46, 42)
 	_style(choice.hair)
 
-## A row of colours to pick from, with the name of the picked one beside the heading.
+## A row of colours to pick from, with the name of the picked one after them.
 func _swatches(title: String, colours: Dictionary, key: String, parent: Node) -> void:
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 8)
-	parent.add_child(v)
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 8)
-	v.add_child(head)
-	W.heading(title, head)
-	var now := _label(choice[key], 14, W.TEXT, head)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 7)
-	v.add_child(row)
+	row.add_theme_constant_override("separation", 5)
+	_field(title, parent).add_child(row)
+	var now := _label(choice[key], 18, W.TEXT)
 	var group := ButtonGroup.new()
 	for k in colours:
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(36, 40)
+		b.custom_minimum_size = Vector2(36, 42)
 		b.toggle_mode = true
 		b.button_group = group
 		b.button_pressed = choice[key] == k
@@ -465,7 +487,7 @@ func _swatches(title: String, colours: Dictionary, key: String, parent: Node) ->
 		b.tooltip_text = k
 		var fill := Color(colours[k]).lightened(0.12)
 		for state in ["normal", "hover", "pressed", "hover_pressed"]:
-			var box := _box(fill, Color.WHITE if "pressed" in state else CYAN if state == "hover" else fill.lightened(0.15), 7, 4)
+			var box := _box(fill, Color.WHITE if state != "normal" else Color(1, 1, 1, 0.12), 3, 4)
 			box.set_border_width_all(3 if "pressed" in state else 1)
 			b.add_theme_stylebox_override(state, box)
 		b.pressed.connect(func():
@@ -473,6 +495,10 @@ func _swatches(title: String, colours: Dictionary, key: String, parent: Node) ->
 			now.text = k
 			_mirror.show_life(choice))
 		row.add_child(b)
+	row.add_child(now)
+	now.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_space(row, 0)
+	row.move_child(row.get_child(-1), now.get_index())
 
 var _hair_name: Label
 
@@ -484,38 +510,29 @@ func _style(name_: String) -> void:
 func _build_title() -> void:
 	title_screen = Control.new()
 	root.add_child(_full(title_screen))
-	var shade := TextureRect.new()
-	var grad := Gradient.new()
-	grad.colors = PackedColorArray([Color(0.03, 0.025, 0.08, 0.96), Color(0.03, 0.025, 0.08, 0.9), Color(0.03, 0.025, 0.08, 0.0)])
-	grad.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
-	var gt := GradientTexture2D.new()
-	gt.gradient = grad
-	gt.width = 256
-	gt.height = 4
-	shade.texture = gt
-	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	shade.stretch_mode = TextureRect.STRETCH_SCALE
-	title_screen.add_child(shade)
+	var shade := _shadow(title_screen, Vector2(0, 0), Vector2(1, 0), 0.97)
+	shade.texture.gradient.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+	shade.texture.gradient.colors = PackedColorArray([Color(INK, 0.97), Color(INK, 0.9), Color(INK, 0.0)])
 	shade.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
-	shade.offset_right = 1150
+	shade.offset_right = 1250
 	_mirror = preload("res://scripts/mirror.gd").new()
 	title_screen.add_child(_mirror)
 	_build_front()
 	_build_maker()
-	var version := _label("Build %s" % ProjectSettings.get_setting("application/config/version", ""), 13, W.FAINT, title_screen)
+	var version := _label("Build %s" % ProjectSettings.get_setting("application/config/version", ""), 15, W.FAINT, title_screen)
 	version.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	version.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	version.offset_left = 90
-	version.offset_bottom = -20
+	version.offset_left = 96
+	version.offset_bottom = -28
 
 func _page() -> VBoxContainer:
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 8)
+	v.add_theme_constant_override("separation", 14)
 	title_screen.add_child(v)
 	v.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
 	v.grow_vertical = Control.GROW_DIRECTION_BOTH
-	v.offset_left = 90
-	v.offset_right = 90
+	v.offset_left = 96
+	v.offset_right = 96
 	return v
 
 func _logo(parent: Node, scale_: float) -> void:
@@ -541,15 +558,12 @@ func _build_front() -> void:
 	var v := _page()
 	_front = v
 	_logo(v, 1.0)
-	_space(v, 10)
-	var intro := _label("Lumina Nova charges rent every third day. Eat, sleep, hustle, make friends, and buy your way up to the Skyline Loft.", 18, W.TEXT, v)
+	_space(v, 2)
+	var intro := _label("Lumina Nova charges rent every third day. Eat, sleep, hustle, make friends, and buy your way up to the Skyline Loft.", 20, DIM, v)
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_space(v, 22)
-	var list := VBoxContainer.new()
+	_space(v, 28)
+	var list := W.column(v, 392, 6)
 	list.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	list.custom_minimum_size.x = 360
-	list.add_theme_constant_override("separation", 10)
-	v.add_child(list)
 	cont_button = _button("Continue", func(): main.continue_life(), list)
 	_fresh_button = _button("New life", func(): make_life(true), list)
 	var leave := _button("Quit", func(): main.quit_game(), list)
@@ -557,7 +571,7 @@ func _build_front() -> void:
 		b.custom_minimum_size.y = 56
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.add_theme_font_size_override("font_size", 21)
-	_space(v, 18)
+	_space(v, 28)
 	W.heading("Graphics", v)
 	_picker(v, [[0, "Low"], [1, "Medium"], [2, "High"], [3, "Ultra"]], "q")
 
@@ -567,48 +581,33 @@ func _build_maker() -> void:
 	var v := _page()
 	_maker = v
 	v.visible = false
-	_label("New life", 38, Color("f4f1ff"), v, bold)
-	v.add_child(W.Neon.new())
-	_space(v, 6)
-	W.heading("Your handle", v)
+	v.add_theme_constant_override("separation", 20)
+	_label("New life", 44, W.TEXT, v, bold)
 	name_edit = LineEdit.new()
 	name_edit.text = "Nyx"
 	name_edit.max_length = 14
-	name_edit.custom_minimum_size.x = 320
+	name_edit.custom_minimum_size = Vector2(300, 42)
 	name_edit.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	v.add_child(name_edit)
-	_space(v, 4)
-	W.heading("Background", v)
-	_picker(v, State.BGS.keys().map(func(k): return [k, State.BGS[k].n]), "bg")
-	var about := HBoxContainer.new()
-	about.add_theme_constant_override("separation", 14)
-	v.add_child(about)
-	bg_desc = _label(State.BGS.street.d, 15, W.TEXT, about)
-	_label("What do these do?", 15, CYAN, Tips.Row.make(self, "skills", about))
-	_space(v, 4)
-	W.heading("Character", v)
-	_picker(v, State.LOOKS.keys().map(func(k): return [k, State.LOOKS[k]]), "look")
-	_space(v, 4)
-	W.heading("Clothes", v)
-	_picker(v, State.FITS.keys().map(func(k): return [k, State.FITS[k][0]]), "fit")
-	_space(v, 4)
-	var pair := HBoxContainer.new()
-	pair.add_theme_constant_override("separation", 44)
-	v.add_child(pair)
-	_swatches("Colour", State.JACKETS, "jk", pair)
-	_hair_style(pair)
-	_space(v, 4)
+	_field("Your handle", v).add_child(name_edit)
+	var past := _field("Background", v)
+	_picker(past, State.BGS.keys().map(func(k): return [k, State.BGS[k].n]), "bg")
+	bg_desc = _label(State.BGS.street.d, 17, W.TEXT, past)
+	_label("What do Tech, Body and Charm do?", 17, ACCENT, Tips.Row.make(self, "skills", past))
+	_picker(_field("Character", v), State.LOOKS.keys().map(func(k): return [k, State.LOOKS[k]]), "look")
+	_picker(_field("Clothes", v), State.FITS.keys().map(func(k): return [k, State.FITS[k][0]]), "fit")
+	_swatches("Colour", State.JACKETS, "jk", v)
+	_hair_style(v)
 	_swatches("Hair colour", State.DYES, "hc", v)
-	_space(v, 14)
+	_space(v, 6)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	v.add_child(row)
 	var back := _button("Back", func(): make_life(false), row)
 	var go := _primary(_button("Start this life", func(): main.new_life(), row))
 	for b in [back, go]:
-		b.custom_minimum_size = Vector2(120 if b == back else 220, 54)
+		b.custom_minimum_size = Vector2(140 if b == back else 240, 54)
 		b.add_theme_font_size_override("font_size", 20)
-	_over = _label("", 15, AMBER, row)
+	_over = _label("", 17, ACCENT, row)
 	_over.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
 ## Goes to the page where a new life is made, or back to the front page.
@@ -632,11 +631,8 @@ func show_title(saved: Dictionary) -> void:
 		_over.text = "This replaces %s, day %d." % [saved.name, int(saved.day)]
 	_primary(_fresh_button if saved.is_empty() else cont_button)
 	if not saved.is_empty():
-		_dress(_fresh_button, "", W.ROW, W.LINE)
+		_dress(_fresh_button, "", W.FILL, W.TEXT, INK)
 		_fresh_button.remove_theme_font_override("font")
-	for b in _front.find_children("*", "Button", true, false):
-		if b.alignment == HORIZONTAL_ALIGNMENT_LEFT:
-			_roomy(b)
 	make_life(false)
 
 func show_hud() -> void:
@@ -652,14 +648,16 @@ func toast(text: String) -> void:
 	toast_time = 6.0
 
 ## The name of a district, for a few seconds after walking into it.
-func banner(text: String, color: Color) -> void:
+func banner(text: String, _color: Color) -> void:
 	_banner.text = text
-	_banner.add_theme_color_override("font_color", color.lerp(Color.WHITE, 0.45))
 	_banner_time = 3.6
 
 func open_map() -> void:
 	if not sheet_open():
-		open_sheet(func(): return {"title": "Lumina Nova", "text": "", "map": true, "acts": []})
+		open_sheet(_map)
+
+func _map() -> Dictionary:
+	return {"title": "Lumina Nova", "page": "map", "text": "", "map": true, "acts": []}
 
 # ---------- sheets ----------
 func sheet_open() -> bool:
@@ -669,13 +667,55 @@ func _clear() -> void:
 	if waiting.get("game"): # explained, but never begun
 		waiting.game.free()
 	waiting = {}
-	for part in [_head, sheet_box, _foot]:
+	for part in [_head, sheet_box, side_box, _foot]:
 		for c in part.get_children():
 			part.remove_child(c)
 			c.queue_free()
-		part.get_parent().visible = part == sheet_box
-	sheet_scroll.custom_minimum_size.x = WIDE + 12
+	_head.get_parent().visible = false
+	_foot.get_parent().visible = false
+	side_box.visible = false
+	sheet_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	said = null
+
+## Where the menu stands: "side" is a panel along the right edge, "page" takes the whole screen, "mid" floats in the middle.
+func _stand(how: String, wide: float) -> void:
+	_how = how
+	var paper := _plain(W.PANEL, 32)
+	paper.content_margin_right = 20 # the rest is beside the scroll bar
+	paper.set_corner_radius_all(3 if how == "mid" else 0)
+	sheet_scroll.custom_minimum_size = Vector2(wide + 12, 0)
+	_dusk.visible = how == "side"
+	_right.visible = how == "mid"
+	veil.color.a = {"side": 0.0, "page": 0.0, "mid": 0.6}[how]
+	match how:
+		"side":
+			sheet.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
+			sheet.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+			sheet.grow_vertical = Control.GROW_DIRECTION_BOTH
+			sheet.offset_left = 0
+		"page":
+			paper.bg_color = INK
+			var rim := maxf(64.0, (root.size.x - PAGE) * 0.5)
+			paper.content_margin_left = rim
+			paper.content_margin_right = rim - 12
+			sheet_scroll.custom_minimum_size.x = 0
+			_full(sheet)
+		"mid":
+			sheet.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+			sheet.grow_horizontal = Control.GROW_DIRECTION_BOTH
+			sheet.grow_vertical = Control.GROW_DIRECTION_BOTH
+	sheet.add_theme_stylebox_override("panel", paper)
+	_make_room((wide + 64) * 0.5 if how == "side" else 0.0)
+
+## What stands in the middle moves over to the middle of what a panel at the side leaves free.
+func _make_room(by: float) -> void:
+	_banner.visible = by == 0.0
+	for c in [toast_panel, job_panel]:
+		c.offset_left = -by
+		c.offset_right = -by
+
+const PAGE := 1320.0 # the widest a page gets
+var _how := "side"
 
 func open_sheet(b: Callable) -> void:
 	builder = b
@@ -697,48 +737,50 @@ var _title := "" # of the menu, for the log
 func _draw_sheet() -> void:
 	var d: Dictionary = builder.call()
 	_title = "The life" if d.has("stats") else d.title # that title holds the name
-	# beside the two people talking, instead of on top of them
-	var talking: bool = main.scenes.other != null or main.scenes.stage.get("kind", "") in ["wardrobe", "table"]
-	_center.anchor_left = 0.5 if talking else 0.0
-	veil.color.a = 0.12 if talking else 0.6
 	_clear()
-	_titled(d.title)
-	sheet_scroll.custom_minimum_size.x = d.get("wide", WIDE) + 12
+	_stand("page" if d.has("page") else "side", minf(d.get("wide", WIDE), 640.0))
+	if d.has("page"):
+		_tabs(d.page)
+		side_box.visible = true
+		side_box.custom_minimum_size.x = 420
+	else:
+		_titled(d.title)
 	if d.has("stats"):
+		_label(d.title, 24, W.TEXT, side_box, bold)
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 26)
-		sheet_box.add_child(row)
+		row.add_theme_constant_override("separation", 36)
+		side_box.add_child(row)
 		for k in d.stats:
 			var cell := Tips.Row.make(self, k, row)
-			cell.add_theme_constant_override("separation", 7)
-			_label(Tips.TIPS[k].n, 16, DIM, cell)
-			_label(str(Tips.value(main.st, k)), 19, W.TEXT, cell, bold)
+			var pair := W.column(cell, 0, -4)
+			pair.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_label(str(Tips.value(main.st, k)), 30, W.TEXT, pair, bold)
+			_label(Tips.TIPS[k].n, 17, DIM, pair)
+		_space(side_box, 12)
 	var first := []
-	W.lines(d.text, 16, sheet_box, first)
+	W.lines(d.text, 18, sheet_box, first)
 	if first:
 		said = first[0]
+	if d.text:
+		_space(sheet_box, 18)
 	for g in d.get("people", []):
-		_space(sheet_box, 4)
-		W.heading(g[0], sheet_box)
-		W.people(g[1], sheet_box)
+		W.heading(g[0], side_box)
+		W.people(g[1], W.column(side_box, 0, 10))
 	if d.get("map", false):
-		var pair := HBoxContainer.new()
-		pair.add_theme_constant_override("separation", 24)
-		sheet_box.add_child(pair)
 		var m := Minimap.new()
 		m.main = main
 		m.whole = true
-		var side := clampf(root.size.y - 230.0, 320.0, 720.0)
+		var side := clampf(root.size.y - 214.0, 320.0, 800.0)
 		m.custom_minimum_size = Vector2(side, side)
 		m.clip_contents = true
-		pair.add_child(m)
+		sheet_box.add_child(m)
+		sheet_box.size_flags_horizontal = Control.SIZE_FILL
 		var key := Minimap.Legend.new()
-		pair.add_child(key)
+		side_box.add_child(key)
 		key.fill(main)
 	for p in d.get("picks", []):
 		_pick_row(p)
-	if d.has("picks") or d.has("people"):
-		_space(sheet_box, 2)
+		_space(sheet_box, 20)
 	for a in d.acts:
 		if a.get("scene", []) and a.scene[0] == "wear" and a.scene[1].get_slice(":", 0) in ["jk", "lc", "hc"]:
 			var dyes: Dictionary = State.DYES if a.scene[1].begins_with("hc") else State.JACKETS
@@ -748,19 +790,22 @@ func _draw_sheet() -> void:
 		b.pressed.connect(_run.bind(a))
 		sheet_box.add_child(b)
 	if d.has("keys"):
-		_space(sheet_box, 4)
-		W.heading("Controls", sheet_box)
-		W.keys(d.keys, sheet_box)
-		_wrap(_label(d.about, 14, DIM, sheet_box))
+		_label("Controls", 24, W.TEXT, side_box, bold)
+		W.keys(d.keys, W.column(side_box, 0))
+		_space(side_box, 4)
+		_wrap(_label(d.about, 16, DIM, side_box))
 	if note:
 		var slip := PanelContainer.new()
-		var face := _box(Color(AMBER, 0.08), Color(AMBER, 0.4), 7, 12)
+		var face := _plain(W.FILL, 14)
+		face.border_width_left = 3
+		face.border_color = ACCENT
 		slip.add_theme_stylebox_override("panel", face)
-		_wrap(_label(note, 16, AMBER.lightened(0.25), slip))
+		_wrap(_label(note, 18, W.TEXT, slip))
+		_space(sheet_box, 16)
 		sheet_box.add_child(slip)
 		_show_end.call_deferred(slip)
 	_foot.get_parent().visible = true
-	_leave_key = _face(_button("", close_sheet, _foot), "Leave", "B" if pad else "Esc")
+	_leave_key = _face(_button("", close_sheet, _foot), "Close" if d.has("page") else "Leave", "B" if pad else "Esc")
 	for a in d.get("foot", []):
 		_button(a[0], a[1], _foot)
 	_fit.call_deferred()
@@ -773,8 +818,33 @@ func _show_end(what: Control) -> void:
 		sheet_scroll.ensure_control_visible(what)
 
 func _titled(words: String) -> void:
-	_wrap(_label(words, 30, Color("f4f1ff"), _head, bold))
-	_head.add_child(W.Neon.new())
+	_wrap(_label(words, 34, W.TEXT, _head, bold))
+	_head.get_parent().visible = true
+
+## The three pages about the whole life share one bar at the top.
+func _tabs(open: String) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 36)
+	_head.add_child(row)
+	for t in [["map", "Map", func(): open_sheet(_map)], ["goals", "Goals", func(): main.open_goals()], ["settings", "Settings", func(): open_sheet(_settings)]]:
+		var b := _button(t[1], t[2], row)
+		for k in ["normal", "hover", "pressed"]:
+			var face := _plain(Color.TRANSPARENT, 0)
+			face.content_margin_bottom = 10
+			face.set_corner_radius_all(0)
+			if t[0] == open:
+				face.border_width_bottom = 3
+				face.border_color = ACCENT
+			b.add_theme_stylebox_override(k, face)
+		b.add_theme_font_override("font", bold)
+		b.add_theme_font_size_override("font_size", 28)
+		b.add_theme_color_override("font_color", W.TEXT if t[0] == open else W.FAINT)
+		b.add_theme_color_override("font_pressed_color", W.TEXT)
+	var now := _label("%s   %s   %s" % [day.text, clock.text, money.text], 18, DIM, row)
+	now.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	now.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	now.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	W.rule(_head)
 	_head.get_parent().visible = true
 
 ## A button with its key drawn on it.
@@ -785,17 +855,19 @@ func _face(b: Button, words: String, key: String) -> W.KeyCap:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	b.add_child(row)
 	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var cap := W.KeyCap.make(key, row, 13)
-	var l := _label(words, 17, W.TEXT, row)
+	var ink: Color = b.get_theme_color("font_color")
+	var cap := W.KeyCap.make(key, row, 15, ink)
+	var l := _label(words, 18, ink, row)
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	b.custom_minimum_size = Vector2(118, 44)
+	b.custom_minimum_size = Vector2(132, 46)
 	return cap
 
 ## One of several, side by side: {"name", "options": [[words, on, what to do]], "info"}.
 func _pick_row(p: Dictionary) -> void:
-	W.heading(p.name, sheet_box)
+	_label(p.name, 19, W.TEXT, sheet_box)
+	_space(sheet_box, 8)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
+	row.add_theme_constant_override("separation", 4)
 	sheet_box.add_child(row)
 	for o in p.options:
 		var b := _button(o[0], func():
@@ -804,18 +876,23 @@ func _pick_row(p: Dictionary) -> void:
 			_draw_sheet(), row)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if o[1]:
-			b.add_theme_stylebox_override("normal", b.get_theme_stylebox("pressed"))
+			for k in ["normal", "hover"]:
+				b.add_theme_stylebox_override(k, b.get_theme_stylebox("pressed"))
+			for k in ["font_color", "font_hover_color"]:
+				b.add_theme_color_override(k, INK)
 	if p.get("info", ""):
-		_wrap(_label(p.info, 14, DIM, sheet_box))
+		_space(sheet_box, 8)
+		_wrap(_label(p.info, 16, DIM, sheet_box))
 
 func _fit() -> void:
+	if _how != "mid": # these always have the height of the screen
+		return
 	var h := sheet_box.get_combined_minimum_size().y
-	var rest := 48.0
+	var rest := 64.0
 	for part in [_head, _foot]:
 		if part.get_parent().visible:
-			rest += part.get_combined_minimum_size().y + 14
+			rest += part.get_combined_minimum_size().y + 20
 	sheet_scroll.custom_minimum_size.y = minf(h, root.size.y - 48 - rest)
-	_center.queue_sort.call_deferred() # else the panel keeps the height it had while the words were still being wrapped
 
 ## Up and down choose in a menu, on the keyboard and on a gamepad. The first press only shows where the choice stands,
 ## so that nobody buys something by hurrying through a scene.
@@ -892,15 +969,14 @@ func instruct(title: String, rows: Array, g = null) -> void:
 	waiting = {"game": g}
 	# where the game itself will be, so that whoever sits at a table stays in view
 	var side: bool = g != null and g.aside
-	_center.anchor_left = 0.5 if side else 0.0
-	veil.color.a = 0.1 if side else 0.6
+	_stand("side" if side else "mid", GAME)
 	veil.visible = true
 	_titled(title)
 	for r in rows:
 		if r[1]:
-			_label(r[0], 14, AMBER, sheet_box, bold)
-			_wrap(_label(r[1], 17, W.TEXT, sheet_box))
-			_space(sheet_box, 4)
+			_label(r[0], 17, DIM, sheet_box)
+			_wrap(_label(r[1], 20, W.TEXT, sheet_box))
+			_space(sheet_box, 16)
 	_foot.get_parent().visible = true
 	var go := _primary(_button("", begin_game, _foot))
 	_face(go, "Start", "A" if pad else "Space")
@@ -923,14 +999,14 @@ func begin_game() -> void:
 	_clear()
 	if not g.get("table"):
 		main.scenes.part(false)
-	_center.anchor_left = 0.5 if g.aside else 0.0
-	veil.color.a = 0.1 if g.aside else 0.6
+	_stand("side" if g.aside else "mid", GAME)
 	veil.visible = true
 	toast_panel.visible = false
 	game = g
 	g.setup()
 	_titled(g.title)
-	_wrap(_label("%s %s" % [g.how, g.keys], 16, DIM, sheet_box))
+	_wrap(_label("%s %s" % [g.how, g.keys], 17, DIM, sheet_box))
+	_space(sheet_box, 14)
 	sheet_box.add_child(g)
 	_foot.get_parent().visible = true
 	_leave_key = _face(_button("", close_sheet, _foot), "Quit", "B" if pad else "Esc")
@@ -946,6 +1022,8 @@ func close_sheet() -> void:
 	builder = Callable()
 	_clear()
 	veil.visible = false
+	_right.visible = true
+	_make_room(0.0)
 	main.scenes.part()
 	if g:
 		main.after_action()
@@ -957,7 +1035,7 @@ func _settings() -> Dictionary:
 	var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 	var info := ["Fastest. Upscaled, no global illumination.", "Reflections and ambient occlusion.", "Global illumination, volumetric fog, TAA.", "Longer light bounce and reflections, 4x MSAA."]
 	var names := ["Low", "Medium", "High", "Ultra"]
-	return {"title": "Settings", "text": "", "wide": 760.0,
+	return {"title": "Settings", "page": "settings", "text": "",
 		"picks": [
 			{"name": "Character", "options": State.LOOKS.keys().map(func(k): return [State.LOOKS[k], main.st.s.get("look", "female") == k, func(): main.set_look(k)])},
 			{"name": "Graphics", "info": info[main.weather.quality], "options": range(4).map(func(i): return [names[i], main.weather.quality == i, func(): main.set_quality(i)])}],
@@ -988,6 +1066,7 @@ func _open_logs() -> String:
 func scene_mode(on: bool) -> void:
 	veil.visible = not on and builder.is_valid()
 	hud.visible = not on
+	_talk_shade.visible = on
 	_hint.visible = on
 	if on:
 		_hint.text = "%s  ·  Skip" % ("A" if pad else "Space")
@@ -1024,11 +1103,12 @@ func refresh() -> void:
 		bars[k].goal = v
 		bars[k].bar.step = 0.1
 		bars[k].num.text = str(int(round(v)))
-		bars[k].num.add_theme_color_override("font_color", PINK.lightened(0.25) if low else W.TEXT)
-		bars[k].icon.color = PINK if low else DIM
-		bars[k].fill.bg_color = PINK if low else CYAN
+		bars[k].num.add_theme_color_override("font_color", W.ALARM if low else W.TEXT)
+		bars[k].icon.color = W.ALARM if low else W.TEXT
+		bars[k].fill.bg_color = W.ALARM if low else W.TEXT
 	for k in skills:
 		skills[k].text = str(int(s.sk[k]))
+	rent.visible = s.debt > 0
 	rent.text = "Rent owed %s¢" % thousands(int(s.debt)) if s.debt > 0 else ""
 	clock.text = "%02d:%02d" % [int(s.min) / 60, int(s.min) % 60]
 	day.text = "Day %d · %s" % [int(s.day), "Rain" if s.weather else "Smog"]
@@ -1037,7 +1117,7 @@ func refresh() -> void:
 	if s.job:
 		var left := ceili(s.job.left)
 		_job_time.text = "%d:%02d" % [left / 60, left % 60]
-		_job_time.add_theme_color_override("font_color", PINK if left <= 15 else AMBER)
+		_job_time.add_theme_color_override("font_color", W.ALARM if left <= 15 else ACCENT)
 		_job_pay.text = "%d¢" % int(s.job.pay)
 		job_panel.offset_top = 150.0 if main.room and main.room.has_method("draw_map") else 16.0 # under the panel of the Chromewire
 	minimap.queue_redraw()
@@ -1047,4 +1127,3 @@ static func thousands(n: int) -> String:
 	for i in range(t.length() - 3, 0, -3):
 		t = t.insert(i, ",")
 	return ("-" if n < 0 else "") + t
-

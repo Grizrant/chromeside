@@ -25,6 +25,7 @@ listed below.
    - Godot Engine, which runs the Game and is part of the playable builds:
      MIT license, https://godotengine.org/license
    - Chakra Petch font: SIL Open Font License 1.1, see assets/fonts/OFL.txt
+   - Barlow font: SIL Open Font License 1.1, see assets/fonts/OFL-Barlow.txt
    - Character models, clothes, hair and textures derived from MakeHuman and
      its community asset packs: CC0 1.0, see assets/characters/LICENSE.txt
    - Motion data from the CMU Graphics Lab Motion Capture Database: free to use

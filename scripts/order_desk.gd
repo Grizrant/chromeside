@@ -169,7 +169,7 @@ func _board() -> Dictionary:
 			main.ui.open_sheet(_choose.bind(m)), why))
 	var text := "Order slips on a rail, and a table with the whole city on it. "
 	if Order.crew(st.s).is_empty():
-		text += "What is missing is somebody to send. People who might join stand about in every district: orange dots on the map."
+		text += "What is missing is somebody to send. People who might join stand about in every district: blue dots on the map."
 	elif out.is_empty():
 		text += "Nobody is out."
 	else:

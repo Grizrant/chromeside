@@ -14,9 +14,12 @@ func _run() -> void:
 		else:
 			pick = a.split(",")
 	if not FileAccess.file_exists(back):
+		main.ui.root.visible = false
+		await wait(12)
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(back.replace(".png", "-title.png"))
 		main.new_life()
 		main.st.s.min = 22 * 60.0
-		main.ui.root.visible = false
 		at(9, 24, 0.55, 0.3, 13)
 		await wait(30)
 		await RenderingServer.frame_post_draw
@@ -28,7 +31,7 @@ func _run() -> void:
 	var under := CanvasLayer.new()
 	under.layer = -1
 	var pic := TextureRect.new()
-	pic.texture = ImageTexture.create_from_image(Image.load_from_file(back))
+	pic.texture = ImageTexture.create_from_image(Image.load_from_file(back.replace(".png", "-title.png")))
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	under.add_child(pic)
 	add_child(under)
@@ -44,6 +47,7 @@ func _run() -> void:
 	await wait(60)
 	await snap("new-life")
 	main.new_life()
+	pic.texture = ImageTexture.create_from_image(Image.load_from_file(back))
 	var ui = main.ui
 	var s: Dictionary = main.st.s
 	s.min = 22 * 60.0 + 14

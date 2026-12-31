@@ -87,18 +87,18 @@ class Row extends HBoxContainer:
 		v.add_theme_constant_override("separation", 6)
 		if key == "skills":
 			for k in Tips.SKILLS:
-				ui._label(Tips.TIPS[k].n, 18, ui.CYAN, v, ui.bold)
+				ui._label(Tips.TIPS[k].n, 18, ui.W.TEXT, v, ui.bold)
 				_line(v, Tips.TIPS[k].what, "what")
 			return v
 		var st = ui.main.st
 		if st.s.is_empty():
 			return null
-		ui._label("%s  %d%s" % [Tips.TIPS[key].n, Tips.value(st, key), "" if key in Tips.SKILLS else "/100"], 20, ui.CYAN, v, ui.bold)
+		ui._label("%s  %d%s" % [Tips.TIPS[key].n, Tips.value(st, key), "" if key in Tips.SKILLS else "/100"], 20, ui.W.TEXT, v, ui.bold)
 		for l in Tips.lines(st, key):
 			_line(v, l[0], l[1])
 		return v
 
 	func _line(v: Node, text: String, kind: String) -> void:
-		var color: Color = {"what": Color("ece9ff"), "warn": ui.AMBER}.get(kind, ui.DIM)
-		var l: Label = ui._wrap(ui._label(text, 15, color, v))
+		var color: Color = {"what": ui.W.TEXT, "warn": ui.ACCENT}.get(kind, ui.DIM)
+		var l: Label = ui._wrap(ui._label(text, 17, color, v))
 		l.custom_minimum_size = Vector2(340, 0) # wrapped text needs its width before it can tell its height

@@ -15,7 +15,7 @@ In a menu, Up and Down choose and Enter takes it; on a gamepad the D-pad and A.
 Every building can be entered: stand at a lit doorway, press E, then use the marked spots inside.
 Your Home Pod is at the harbour in The Docks. Venues are spread over the districts: N shows them all.
 Metro stations (M on the map) link the eight districts.
-Vending machines (blue squares on the map) sell food and drinks. Every bed can be slept in till morning.
+Vending machines (small grey squares on the map) sell food and drinks. Every bed can be slept in till morning.
 Change clothes and hair at the wardrobe in your Home Pod: tops and bottoms are picked and coloured separately,
 and there are 20 hairstyles and 12 hair colours.
 Rest the mouse on a meter or a skill to read what it does and what changes it.
@@ -39,7 +39,7 @@ own. Every district has a table like this one, which wakes the first time you ge
 
 Tired of minigames? Switch them off under Settings (Esc).
 The Last Order in the Lantern Quarter (O on the map) is looking for a leader.
-Its leader can win over ten people in the streets (orange dots on the map) and send them on errands
+Its leader can win over ten people in the streets (blue dots on the map) and send them on errands
 from the rooms behind the hall.
 
 If it runs slowly, choose Medium or Low on the title screen or under Settings.

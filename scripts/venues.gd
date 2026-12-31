@@ -229,7 +229,7 @@ func holdings() -> Dictionary:
 			if b.d == id:
 				lines.append(("✔ %s, %s (%s): %d¢ a day, %s¢ so far" % [Business.title(k), b.what.to_lower(), Districts.LIST[id].n.capitalize(), b.pay, Business.money(int(st.s.biz[k].got))]) if st.owns(k)
 					else "○ %s, %s (%s): %s¢, pays %d¢ a day" % [Business.title(k), b.what.to_lower(), Districts.LIST[id].n.capitalize(), Business.money(b.price), b.pay])
-	return {"title": "Businesses", "text": "%s\n\n%s" % ["Together yours bring in %s¢ a day, paid at midnight." % Business.money(st.income()) if st.income() else "None of them is yours yet. The gold ¢ on the map shows where they are.", "\n".join(lines)], "acts": []}
+	return {"title": "Businesses", "wide": 640.0, "text": "%s\n\n%s" % ["Together yours bring in %s¢ a day, paid at midnight." % Business.money(st.income()) if st.income() else "None of them is yours yet. The gold ¢ on the map shows where they are.", "\n".join(lines)], "acts": []}
 
 ## The one thing to do outdoors in each district.
 func sight(id: String) -> Dictionary:
@@ -1032,5 +1032,5 @@ func goals() -> Dictionary:
 		tick.call(WireMap.CHAIN.all(st.cracked), "Crack every Root in the Chromewire, from the Data Den in the Slums on (%d/%d)" % [WireMap.CHAIN.filter(st.cracked).size(), WireMap.CHAIN.size()]),
 		tick.call(Order.whole(st.s), "Put the little Machine of The Last Order together (%d/%d parts)" % [Order.parts(st.s).size(), Order.PARTS.size()]),
 		tick.call(st.s.loft, "Buy the Skyline Loft (25,000¢)"), ", ".join(implants) if implants.size() else "None yet"]
-	return {"title": "%s's life" % st.s.name, "stats": ["mood", "tech", "body", "charm"], "text": text, "wide": 760.0, "people": [["Contacts and locals", bonds + away]], "acts": [
+	return {"title": "%s's life" % st.s.name, "stats": ["mood", "tech", "body", "charm"], "text": text, "page": "goals", "people": [["Contacts and locals", bonds + away]], "acts": [
 		_a("Businesses", "One to own in every district: where, how much, and what it pays", func(): main.ui.open_sheet(holdings))]}

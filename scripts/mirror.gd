@@ -22,14 +22,14 @@ func _init() -> void:
 	var around := WorldEnvironment.new()
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color(0.03, 0.025, 0.08, 0.0)
+	e.background_color = Color(0.04, 0.047, 0.06, 0.0)
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color("c9c4ff")
+	e.ambient_light_color = Color("d8dce4")
 	e.ambient_light_energy = 0.35
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	around.environment = e
 	_view.add_child(around)
-	for light in [[Vector3(-0.5, 0.6, 0), Color("fff1e0"), 1.1], [Vector3(-0.2, 2.6, 0), Color("ff4fa0"), 0.7], [Vector3(-0.2, -2.3, 0), Color("35f2e0"), 0.6]]:
+	for light in [[Vector3(-0.5, 0.6, 0), Color("fff1e0"), 1.1], [Vector3(-0.2, 2.6, 0), Color("ffb8a0"), 0.6], [Vector3(-0.2, -2.3, 0), Color("a8d8ff"), 0.6]]:
 		var l := DirectionalLight3D.new()
 		l.rotation = light[0]
 		l.light_color = light[1]

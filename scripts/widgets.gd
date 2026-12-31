@@ -2,21 +2,21 @@ extends RefCounted
 ## The small parts the menus and the display are made of: drawn icons, key caps, menu entries, switches and lists.
 ## Everything here is drawn or built from the colours below, so no letter depends on a font the computer may not have.
 
-const INK := Color("0b0a1a")
-const PANEL := Color(0.043, 0.037, 0.098, 0.93)
-const ROW := Color("17133a")
-const ROW_HOVER := Color("221c54")
-const LINE := Color("322b60")
-const TEXT := Color("ece9ff")
-const DIM := Color("a49fd0")
-const FAINT := Color("6f6a98")
-const CYAN := Color("35f2e0")
-const PINK := Color("ff3d8b")
-const AMBER := Color("ffc04d")
-const TRACK := Color("27215a")
+## One neutral dark, white in three strengths, one accent for what is chosen, costs or matters most, and one colour for alarm.
+const INK := Color("0a0c0f")
+const PANEL := Color(0.043, 0.051, 0.063, 0.985)
+const LINE := Color(1, 1, 1, 0.1)
+const FILL := Color(1, 1, 1, 0.07)
+const FILL_HOVER := Color(1, 1, 1, 0.13)
+const TEXT := Color("f1f2f4")
+const DIM := Color("a9afb8")
+const FAINT := Color("737a85")
+const ACCENT := Color("f2b35b")
+const ALARM := Color("f4705c")
+const TRACK := Color(1, 1, 1, 0.16)
 
 
-static func box(bg: Color, border: Color, radius := 8, pad := 12) -> StyleBoxFlat:
+static func box(bg: Color, border: Color, radius := 3, pad := 12) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = bg
 	s.border_color = border
@@ -51,21 +51,6 @@ static func bar(color: Color, thick := 6) -> ProgressBar:
 		s.set_border_width_all(0)
 		p.add_theme_stylebox_override(part[0], s)
 	return p
-
-
-## A line in the colours of the logo, fading out: under the title of every menu.
-class Neon extends Control:
-	func _init() -> void:
-		custom_minimum_size = Vector2(0, 2)
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	func _draw() -> void:
-		var stops := [[0.0, Color("ff3d8b")], [0.35, Color("ff9a5a")], [0.7, Color("35f2e0")], [1.0, Color("35f2e0", 0.0)]]
-		for i in 3:
-			var a: float = stops[i][0] * size.x
-			var b: float = stops[i + 1][0] * size.x
-			draw_polygon(PackedVector2Array([Vector2(a, 0), Vector2(b, 0), Vector2(b, size.y), Vector2(a, size.y)]),
-				PackedColorArray([stops[i][1], stops[i + 1][1], stops[i + 1][1], stops[i][1]]))
 
 
 ## A small drawn sign.
@@ -136,19 +121,18 @@ class KeyCap extends PanelContainer:
 	const Parts = preload("res://scripts/widgets.gd")
 	var label: Label
 
-	static func make(words: String, parent: Node, size := 13) -> KeyCap:
+	static func make(words: String, parent: Node, size := 14, color := TEXT) -> KeyCap:
 		var k := KeyCap.new()
-		var s := Parts.box(Color("0f0c26"), Color("544a96"), 5, 0)
-		s.border_width_bottom = 3
-		s.content_margin_left = 7
-		s.content_margin_right = 7
-		s.content_margin_top = 1
-		s.content_margin_bottom = 3
+		var s := Parts.box(Color(0, 0, 0, 0.25), Color(color, 0.45), 3, 0)
+		s.content_margin_left = 6
+		s.content_margin_right = 6
+		s.content_margin_top = 0
+		s.content_margin_bottom = 1
 		k.add_theme_stylebox_override("panel", s)
 		k.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		k.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		k.custom_minimum_size.x = size + 13
-		k.label = Parts.text(words, size, TEXT, k)
+		k.custom_minimum_size.x = size + 10
+		k.label = Parts.text(words, size, color, k)
 		k.label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		parent.add_child(k)
 		return k
@@ -164,9 +148,9 @@ class Switch extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func _draw() -> void:
-		var s := Parts.box(Color("12807a") if on else TRACK, CYAN if on else Color("544a96"), 11, 0)
+		var s := Parts.box(ACCENT if on else TRACK, Color.TRANSPARENT, 11, 0)
 		draw_style_box(s, Rect2(Vector2.ZERO, size))
-		draw_circle(Vector2(size.x - 11 if on else 11.0, 11), 6.5, Color.WHITE if on else DIM, true, -1.0, true)
+		draw_circle(Vector2(size.x - 11 if on else 11.0, 11), 7.5, INK if on else TEXT, true, -1.0, true)
 
 
 ## One entry of a menu: what it is, a line about it, and on the right what it costs, a tick, a switch or a colour.
@@ -199,8 +183,19 @@ class Entry extends Button:
 		name_ = name_.trim_prefix("✔ ").trim_prefix("○ ").trim_suffix("✔").strip_edges()
 		_in = MarginContainer.new()
 		_in.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		for side in [["left", 14], ["right", 14], ["top", 9], ["bottom", 9]]:
-			_in.add_theme_constant_override("margin_" + side[0], side[1])
+		for k in ["normal", "hover", "pressed", "focus", "disabled"]:
+			var face := Parts.box(FILL if k in ["hover", "focus"] else FILL_HOVER if k == "pressed" else Color.TRANSPARENT, LINE, 0, 0)
+			face.set_border_width_all(0)
+			if k in ["hover", "pressed", "focus"]:
+				face.border_width_left = 3
+				face.border_color = ACCENT
+			else:
+				face.border_width_bottom = 1
+			add_theme_stylebox_override(k, face)
+		_in.add_theme_constant_override("margin_top", 10)
+		_in.add_theme_constant_override("margin_bottom", 11)
+		for on in [mouse_entered, mouse_exited, focus_entered, focus_exited]:
+			on.connect(_lean)
 		add_child(_in)
 		_in.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		var row := HBoxContainer.new()
@@ -212,10 +207,10 @@ class Entry extends Button:
 			dot.custom_minimum_size = Vector2(22, 22)
 			dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			dot.add_theme_stylebox_override("panel", Parts.box(a.colour, Color(1, 1, 1, 0.35), 11, 0))
+			dot.add_theme_stylebox_override("panel", Parts.box(a.colour, Color(1, 1, 1, 0.3), 3, 0))
 			row.add_child(dot)
 		if pick:
-			Icon.make("tick" if chosen else "open", 16, CYAN if chosen else FAINT, row)
+			Icon.make("tick" if chosen else "open", 16, ACCENT if chosen else FAINT, row)
 		var words := VBoxContainer.new()
 		words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -223,28 +218,36 @@ class Entry extends Button:
 		words.add_theme_constant_override("separation", 0)
 		row.add_child(words)
 		var off := disabled and not chosen
-		Parts.text(name_, 17, FAINT.lightened(0.15) if off else TEXT, words, true)
+		Parts.text(name_, 19, FAINT if off else TEXT, words, true)
 		var about: String = a.why if a.why and not chosen else a.info
 		if about:
-			Parts.text(about, 14, Color("b08c5a") if off else DIM, words, true)
+			Parts.text(about, 16, DIM, words, true)
 		if price:
-			var p := Parts.text(price, 18, FAINT if off else AMBER, row)
+			var p := Parts.text(price, 19, FAINT if off else ACCENT, row)
 			p.add_theme_font_override("font", bold)
 			p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		if chosen and not pick:
-			Icon.make("tick", 18, CYAN, row)
+			Icon.make("tick", 18, ACCENT, row)
 		if a.has("on"):
 			var s := Switch.new()
 			s.on = a.on
 			row.add_child(s)
 		if a.has("key"):
-			KeyCap.make(a.key, row)
+			KeyCap.make(a.key, row, 14, DIM)
 			row.move_child(row.get_child(-1), words.get_index() + 1)
 		_in.minimum_size_changed.connect(_grow)
 		_grow()
 
+	## The words stand in line with everything else and move in a little when the entry is under the mouse or chosen.
+	func _lean() -> void:
+		var to := 14 if not disabled and (is_hovered() or has_focus()) else 0
+		var t := create_tween()
+		t.tween_method(func(m: float):
+			for side in ["left", "right"]:
+				_in.add_theme_constant_override("margin_" + side, int(m)), float(_in.get_theme_constant("margin_left")), float(to), 0.09)
+
 	func _grow() -> void:
-		custom_minimum_size.y = maxf(_in.get_combined_minimum_size().y, 44.0)
+		custom_minimum_size.y = maxf(_in.get_combined_minimum_size().y, 48.0)
 
 
 ## Lines of a menu text that begin with a tick or a ring become a list, with a small bar where they count something.
@@ -257,6 +260,8 @@ static func lines(words: String, size: int, parent: Node, first: Array) -> void:
 		plain.clear()
 		if said:
 			first.append(text(said, size, DIM, parent, true))
+			if words.contains("\n○ ") or words.contains("\n✔ "): # room above and below a list
+				_gap(parent, 16)
 	for line in words.split("\n"):
 		var done := line.begins_with("✔ ")
 		if not done and not line.begins_with("○ "):
@@ -265,12 +270,13 @@ static func lines(words: String, size: int, parent: Node, first: Array) -> void:
 		if list == null or not plain.is_empty():
 			flush.call()
 			list = VBoxContainer.new()
-			list.add_theme_constant_override("separation", 5)
+			list.add_theme_constant_override("separation", 12)
 			parent.add_child(list)
+			_gap(parent, 18)
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
 		list.add_child(row)
-		Icon.make("tick" if done else "open", 15, CYAN if done else FAINT, row)
+		Icon.make("tick" if done else "open", 15, ACCENT if done else FAINT, row)
 		var what := line.substr(2)
 		var m := count.search(what)
 		if m:
@@ -278,61 +284,73 @@ static func lines(words: String, size: int, parent: Node, first: Array) -> void:
 			if not m.get_string().ends_with(")"):
 				rest = rest.trim_suffix(")")
 			what = what.left(m.get_start()) + rest
-		text(what, 16, TEXT if done else Color("c4bfe6"), row, true)
+		text(what, size, DIM if done else TEXT, row, true)
 		if m:
-			var b := bar(CYAN if done else AMBER, 4)
+			var b := bar(ACCENT if done else TEXT, 3)
 			b.size_flags_horizontal = Control.SIZE_SHRINK_END
 			b.custom_minimum_size.x = 70
 			b.max_value = maxf(1.0, float(m.get_string(2)))
 			b.value = float(m.get_string(1))
 			row.add_child(b)
-			var n := text("%s/%s" % [m.get_string(1), m.get_string(2)], 14, DIM, row)
-			n.custom_minimum_size.x = 46
+			var n := text("%s/%s" % [m.get_string(1), m.get_string(2)], 16, DIM, row)
+			n.custom_minimum_size.x = 44
 			n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	flush.call()
 
 
+static func _gap(parent: Node, high: float) -> void:
+	var c := Control.new()
+	c.custom_minimum_size.y = high
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(c)
+
 static func heading(words: String, parent: Node) -> Label:
-	var l := text(words, 14, DIM, parent)
-	return l
+	return text(words, 16, DIM, parent)
+
+## A line across, between things that do not belong together.
+static func rule(parent: Node) -> void:
+	var c := ColorRect.new()
+	c.color = LINE
+	c.custom_minimum_size.y = 1
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(c)
+
+static func column(parent: Node, wide: float, gap := 0) -> VBoxContainer:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", gap)
+	if wide > 0.0:
+		v.custom_minimum_size.x = wide
+	else:
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(v)
+	return v
 
 ## People and how close they are: [name, where, bond, whether they are the partner].
 static func people(who: Array, parent: Node) -> void:
-	var g := GridContainer.new()
-	g.columns = 2
-	g.add_theme_constant_override("h_separation", 32)
-	g.add_theme_constant_override("v_separation", 3)
-	parent.add_child(g)
 	for p in who:
 		var row := HBoxContainer.new()
-		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_theme_constant_override("separation", 10)
-		g.add_child(row)
-		text(p[0], 16, PINK.lightened(0.3) if p[3] else TEXT, row).custom_minimum_size.x = 62
-		text(p[1], 14, DIM, row).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var b := bar(PINK if p[3] else CYAN if p[2] >= 60 else AMBER, 4)
+		row.add_theme_constant_override("separation", 12)
+		parent.add_child(row)
+		text(p[0], 18, ACCENT if p[3] else TEXT, row).custom_minimum_size.x = 66
+		text(p[1], 16, DIM, row).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var b := bar(ACCENT if p[2] >= 60 or p[3] else TEXT, 3)
 		b.size_flags_horizontal = Control.SIZE_SHRINK_END
-		b.custom_minimum_size.x = 70
+		b.custom_minimum_size.x = 80
 		b.value = p[2]
 		row.add_child(b)
-		var n := text(str(p[2]), 14, DIM, row)
-		n.custom_minimum_size.x = 28
+		var n := text(str(p[2]), 16, DIM, row)
+		n.custom_minimum_size.x = 30
 		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
 ## Keys and what they do: [[keys], what].
 static func keys(list: Array, parent: Node) -> void:
-	var g := GridContainer.new()
-	g.columns = 3
-	g.add_theme_constant_override("h_separation", 18)
-	g.add_theme_constant_override("v_separation", 6)
-	parent.add_child(g)
 	for k in list:
 		var row := HBoxContainer.new()
-		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		g.add_child(row)
-		var caps := HBoxContainer.new()
-		caps.custom_minimum_size.x = 92
-		row.add_child(caps)
+		row.custom_minimum_size.y = 34
+		row.add_theme_constant_override("separation", 6)
+		parent.add_child(row)
+		text(k[1], 18, TEXT, row).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.get_child(0).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		for c in k[0]:
-			KeyCap.make(c, caps)
-		text(k[1], 15, DIM, row, true)
+			KeyCap.make(c, row, 15, DIM)
+		rule(parent)

@@ -20,7 +20,7 @@ class Game extends VBoxContainer:
 		add_theme_constant_override("separation", 8)
 		status = Label.new()
 		status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		status.add_theme_color_override("font_color", Color("ffc04d"))
+		status.add_theme_color_override("font_color", Color("f2b35b"))
 
 	func btn(text: String, cb: Callable, parent: Node, size := Vector2(0, 52)) -> Button:
 		var b := Button.new()
@@ -143,7 +143,7 @@ class Sequence extends Hack:
 
 	func flash(i: int) -> void:
 		var b := buttons[i]
-		b.modulate = Color(3.0, 1.0, 1.8)
+		b.modulate = Color(2.2, 1.1, 0.8)
 		b.create_tween().tween_property(b, "modulate", Color.WHITE, 0.4)
 		main.audio.beep(300 + i * 70)
 
@@ -182,7 +182,7 @@ class Tile extends Button:
 
 	func _draw() -> void:
 		var c := size * 0.5
-		var col := Color("5dff8a") if lit else Color("6d66a8")
+		var col := Color("7fd6a2") if lit else Color("737a85")
 		var ends := [Vector2(c.x, 4), Vector2(size.x - 4, c.y), Vector2(c.x, size.y - 4), Vector2(4, c.y)]
 		for i in 4:
 			if mask & (1 << i):
@@ -249,7 +249,7 @@ class Circuit extends Hack:
 			l.text = "▶" if r == at else ""
 			l.custom_minimum_size = Vector2(18, 62)
 			l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			l.add_theme_color_override("font_color", Color("5dff8a"))
+			l.add_theme_color_override("font_color", Color("7fd6a2"))
 			v.add_child(l)
 		return v
 
@@ -353,7 +353,7 @@ class Cipher extends Hack:
 		current = Label.new()
 		current.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		current.add_theme_font_size_override("font_size", 34)
-		current.add_theme_color_override("font_color", Color("35f2e0"))
+		current.add_theme_color_override("font_color", Color("f1f2f4"))
 		add_child(current)
 		var g := grid(4)
 		for v in range(1, 7):
@@ -479,7 +479,7 @@ class Ice extends Hack:
 				var bad := randf() < 0.72
 				on[i] = {"bad": bad, "t": 1.15}
 				cells[i].text = "ICE" if bad else "user"
-				cells[i].modulate = Color(2.4, 0.6, 1.2) if bad else Color(0.7, 1.9, 1.2)
+				cells[i].modulate = Color(2.2, 0.8, 0.7) if bad else Color(0.7, 1.9, 1.2)
 		status.text = "Zapped %d / 15 · %ds" % [score, ceili(left)]
 		if left <= 0:
 			lose()
@@ -496,8 +496,8 @@ class Meter extends Control:
 	var w := 0.2
 
 	func _draw() -> void:
-		draw_rect(Rect2(0, 6, size.x, size.y - 12), Color("27215a"))
-		draw_rect(Rect2(a * size.x, 6, w * size.x, size.y - 12), Color("2f9e6a"))
+		draw_rect(Rect2(0, 6, size.x, size.y - 12), Color("262a31"))
+		draw_rect(Rect2(a * size.x, 6, w * size.x, size.y - 12), Color("4c9a6f"))
 		draw_rect(Rect2(x * size.x - 3, 0, 6, size.y), Color.WHITE)
 
 
@@ -579,25 +579,25 @@ class Lift extends Game:
 
 
 class Floor extends Control:
-	const COLORS := [Color("ff3d8b"), Color("35f2e0"), Color("ffc04d"), Color("8d7bff")]
+	const COLORS := [Color("f4705c"), Color("7fd6a2"), Color("f2b35b"), Color("9fc3e8")]
 	const ARROWS := ["←", "↓", "↑", "→"]
 	var notes := []
 	var time := 0.0
 	var flash := [0.0, 0.0, 0.0, 0.0]
 
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), Color("0b0a1a"))
+		draw_rect(Rect2(Vector2.ZERO, size), Color("0a0c0f"))
 		var lane := size.x / 4.0
 		var line := size.y - 46.0
 		var font := get_theme_default_font()
 		for l in 4:
-			draw_rect(Rect2(l * lane + 8, line - 3, lane - 16, 6), COLORS[l] if flash[l] > 0 else Color("2a2462"))
+			draw_rect(Rect2(l * lane + 8, line - 3, lane - 16, 6), COLORS[l] if flash[l] > 0 else Color("2b3038"))
 		for n in notes:
 			var y: float = line - (n.t - time) * 165.0
 			if n.s == 0 and y > -24:
 				var c := Vector2(n.l * lane + lane * 0.5, y)
 				draw_circle(c, 24, COLORS[n.l], true, -1.0, true)
-				draw_string(font, c + Vector2(-16, 11), ARROWS[n.l], HORIZONTAL_ALIGNMENT_CENTER, 32, 30, Color("0b0a1a"))
+				draw_string(font, c + Vector2(-16, 11), ARROWS[n.l], HORIZONTAL_ALIGNMENT_CENTER, 32, 30, Color("0a0c0f"))
 
 
 ## The player dances along on the floor behind the panel; every arrow has its own move.
@@ -886,7 +886,7 @@ class Voice extends Control:
 		return size.y * (1.0 - v)
 
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), Color("0b0a1a"))
+		draw_rect(Rect2(Vector2.ZERO, size), Color("0a0c0f"))
 		var top := PackedVector2Array()
 		var low := PackedVector2Array()
 		for i in 41:
@@ -896,15 +896,15 @@ class Voice extends Control:
 			low.append(Vector2(x, _y(maxf(mid - half, 0.0))))
 		var edge := low.duplicate()
 		edge.reverse()
-		draw_colored_polygon(top + edge, Color("7a4a14") if inside else Color("3a2a4a"))
-		draw_polyline(top, Color("ffc04d"), 2.0, true)
-		draw_polyline(low, Color("ffc04d"), 2.0, true)
+		draw_colored_polygon(top + edge, Color("6b4e24") if inside else Color("2b3038"))
+		draw_polyline(top, Color("f2b35b"), 2.0, true)
+		draw_polyline(low, Color("f2b35b"), 2.0, true)
 		var line := PackedVector2Array()
 		for p in trail:
 			line.append(Vector2(_x(p.x), _y(p.y)))
 		if line.size() > 1:
-			draw_polyline(line, Color("f4f1ff"), 3.0, true)
-		draw_circle(Vector2(_x(time), _y(level)), 9.0, Color("5dff8a") if inside else Color("ff3d8b"), true, -1.0, true)
+			draw_polyline(line, Color("f1f2f4"), 3.0, true)
+		draw_circle(Vector2(_x(time), _y(level)), 9.0, Color("7fd6a2") if inside else Color("f4705c"), true, -1.0, true)
 
 
 class Sermon extends Game:

@@ -23,19 +23,19 @@ class Dial extends Control:
 		var step := (minf(size.x, size.y) * 0.5 - 44.0) / gaps.size()
 		for k in gaps.size():
 			var r := 34.0 + step * (gaps.size() - k)
-			var hue := Color("5dff8a") if k < at else (Color("35f2e0").lerp(Color("ff3d5a"), bad) if k == at else Color("3c4a78"))
+			var hue := Color("7fd6a2") if k < at else (Color("f1f2f4").lerp(Color("f4705c"), bad) if k == at else Color("4a515c"))
 			draw_arc(c, r, gaps[k] + HALF, gaps[k] + TAU - HALF, 72, hue, 7.0 if k == at else 4.0, true)
 			if k < at: # the way in
-				draw_line(c + Vector2.from_angle(gaps[k]) * (r + step * 0.5), c + Vector2.from_angle(gaps[k]) * (r - step * 0.5), Color("5dff8a"), 4.0, true)
+				draw_line(c + Vector2.from_angle(gaps[k]) * (r + step * 0.5), c + Vector2.from_angle(gaps[k]) * (r - step * 0.5), Color("7fd6a2"), 4.0, true)
 			elif k == at:
 				for s in [-HALF, HALF]:
 					var d := Vector2.from_angle(gaps[k] + s)
-					draw_line(c + d * (r - 9), c + d * (r + 9), Color("ffc04d"), 4.0, true)
+					draw_line(c + d * (r - 9), c + d * (r + 9), Color("f2b35b"), 4.0, true)
 				var p := c + Vector2.from_angle(angle) * r
 				draw_circle(p, 15.0, Color(1, 1, 1, 0.18))
 				draw_circle(p, 8.0, Color.WHITE)
-		draw_circle(c, 24.0, Color("5dff8a") if at >= gaps.size() else Color("1d1847"))
-		draw_arc(c, 24.0, 0, TAU, 40, Color("35f2e0"), 2.0, true)
+		draw_circle(c, 24.0, Color("7fd6a2") if at >= gaps.size() else Color("262a31"))
+		draw_arc(c, 24.0, 0, TAU, 40, Color("f1f2f4"), 2.0, true)
 
 
 func brief() -> void:

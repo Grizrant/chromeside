@@ -431,3 +431,10 @@ Layout, doors, addresses and the places of the vending machines are those of bui
 - Up and Down choose in a menu, Enter or Space (A on a gamepad) takes it. Nothing is chosen until Up or Down is pressed, so that skipping a scene
   never buys anything. Key caps show the gamepad's buttons while one is used.
 - Districts nobody has visited are dark on the city map.
+
+## Interface (build 36)
+- The owner asked for a professional look. Neutral dark, white text in three strengths, one accent (amber: the main button, what is chosen, prices) and one alarm colour. The neon belongs to the city and the logo.
+- Barlow for everything on the interface; Chakra Petch stays on the signs of the city.
+- No boxes around boxes: the display lies on soft shadows, lists are separated by hairlines, only the entry under the mouse or the choice is filled.
+- A place or person opens at the right edge, so the street and the meters stay in view. The clock and small map make room for it.
+- Smallest text is 15 at 1600x900, normal text 17 to 19.
